@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "244f814a-04d1-4c2e-8c21-11bfac9e8dca",
+  "issue_id": "tcts-d6c82a1e-acd1-4d9c-a5c0-df684603a6b3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-06T18:35:59.334Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Governed Autonomy in Tactus",
+    "description": "Add declarative, independently enforced behavioral policies and portable execution sandboxes without a mandatory cloud dependency. Build on bounded autonomy, durable checkpoints, human supervision and BDD. Native Dogwood and pluggable sandboxes can proceed in parallel; portable layered enforcement integrates both. Greenlight and Lean are optional investigations.\n\nDone when a reference governed-publishing application demonstrates approval bound to the exact revision, denial before side effects, durable resume without duplicated authorization events, and equivalent decisions on supported backends. Keep the core policy path usable without an AWS account.\n\nSources: https://github.com/dogwood-policy/dogwood ; https://github.com/dogwood-policy/dogwood-local-engine ; https://github.com/strands-agents/box ; https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-get-started-box.html ; https://docs.aws.amazon.com/greenlight/latest/userguide/what-is-greenlight.html . Preliminary planning only; no implementation, cloud resources, deployment, or release authorized.",
+    "issue_type": "initiative",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2",
+      "name": "the dot"
+    }
+  }
+}

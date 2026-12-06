@@ -1,0 +1,25 @@
+{
+  "id": "tcts-a16b7191-0ce9-4e44-a06b-700d239dcf1a",
+  "title": "Native Dogwood policy support",
+  "description": "Make declarative behavioral policy first-class in Tactus, independently of AWS. Evaluate embedded Rust, Python bindings and a local service. Design a Policy primitive for inline or external definitions; map typed tools, procedures and human interactions to events; authorize governed actions before execution. Persist authorization history across suspend, recovery and replay. Add BDD, validation, diagnostics, syntax highlighting and docs.\n\nAcceptance: unapproved revisions are denied and logged; approval for the exact revision permits the action; approval survives suspension without duplicate events or permitting a previously denied operation.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-d6c82a1e-acd1-4d9c-a5c0-df684603a6b3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T18:35:59.369223Z",
+  "updated_at": "2026-12-06T18:35:59.369249Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2",
+    "name": "the dot"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

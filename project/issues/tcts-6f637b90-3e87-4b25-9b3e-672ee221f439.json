@@ -1,0 +1,25 @@
+{
+  "id": "tcts-6f637b90-3e87-4b25-9b3e-672ee221f439",
+  "title": "Pluggable cloud sandbox backends",
+  "description": "Review the existing Docker implementation and define a common backend interface so application logic does not change with the environment. Prove local Strands Box and evaluate managed AWS AgentCore Runtime, including preview constraints; evaluate Nitro Sandboxes on ECS/EKS as a separate alternative. Keep credentials out of untrusted processes and expose lifecycle, cancellation, timeouts, cleanup, usage and telemetry.\n\nAcceptance: the same Tactus procedure runs on supported sandbox backends; tests demonstrate isolation, credential boundaries, cancellation, cleanup and useful diagnostics. Evaluation is not approval to deploy.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-d6c82a1e-acd1-4d9c-a5c0-df684603a6b3",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-06T18:35:59.403774Z",
+  "updated_at": "2026-12-06T18:35:59.403796Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "codex",
+    "model": "gpt-6.2",
+    "name": "the dot"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

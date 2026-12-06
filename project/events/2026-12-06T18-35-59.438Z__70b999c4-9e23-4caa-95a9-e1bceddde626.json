@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "70b999c4-9e23-4caa-95a9-e1bceddde626",
+  "issue_id": "tcts-dd6b149a-c87a-47ce-a091-5fd16238d5b0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-06T18:35:59.438Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Portable, layered policy enforcement",
+    "description": "Integrates tcts-a16b71 and tcts-6f637b. Package portable Dogwood policies and schemas; specify the boundary between Tactus semantic checks and sandbox-mediated actions (including direct filesystem grants). Use authenticated, ordered events with trustworthy source and timing. Investigate policy composition and optional Greenlight/Lean. Accept when equivalent governed operations give equivalent outcomes across supported backends and a Papyrus-style workflow demonstrates approval, denial and durable replay.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-d6c82a1e-acd1-4d9c-a5c0-df684603a6b3",
+    "labels": [],
+    "agent": {
+      "platform": "codex",
+      "model": "gpt-6.2",
+      "name": "the dot"
+    }
+  }
+}
