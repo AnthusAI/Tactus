@@ -333,6 +333,24 @@ class SystemAlertEvent(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
 
+class PolicyDecisionEvent(BaseModel):
+    """Event emitted by the broker for every policy decision on a privileged action."""
+
+    event_type: str = Field(default="policy.decision", description="Event type")
+    action: str = Field(..., description="Policy action kind, such as tool.call")
+    resource: Dict[str, Any] = Field(..., description="Resource type, identifier and attributes")
+    decision: str = Field(..., description="permit or deny")
+    rule_id: str = Field(..., description="Identifier of the rule that made the decision")
+    rule_description: str = Field(default="", description="Description of that rule")
+    engine: str = Field(default="", description="Policy engine that made the decision")
+    run_id: Optional[str] = Field(None, description="Run identifier")
+    broker_request_id: Optional[str] = Field(None, description="Broker request identifier")
+    timestamp: datetime = Field(default_factory=utc_now, description="Event timestamp")
+    procedure_id: Optional[str] = Field(None, description="Procedure identifier")
+
+    model_config = {"arbitrary_types_allowed": True}
+
+
 class CheckpointCreatedEvent(BaseModel):
     """Event emitted when a checkpoint is created during execution."""
 

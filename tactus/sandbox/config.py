@@ -99,6 +99,21 @@ class SandboxConfig(BaseModel):
         description="TLS private key file for broker (PEM). Required when broker_transport='tls'",
     )
 
+    policy_file: Optional[str] = Field(
+        default=None,
+        description=(
+            "Policy file governing model calls, tool calls, MCP tool calls and gateway requests. "
+            "No policy file means the built-in default policy, which preserves existing behavior."
+        ),
+    )
+    policy_history_directory: Optional[str] = Field(
+        default="~/.tactus/policy-history",
+        description=(
+            "Where per-run action history for history-aware policy rules is kept, so limits "
+            "survive suspend and resume. Null keeps history in memory only."
+        ),
+    )
+
     # Resource limits
     limits: SandboxLimits = Field(
         default_factory=SandboxLimits,

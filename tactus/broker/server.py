@@ -27,6 +27,16 @@ from tactus.broker.protocol import (
     write_message,
     write_message_anyio,
 )
+from tactus.policy.broker_requests import (
+    broker_error_event_for_policy_denial,
+    policy_request_for_broker_method,
+)
+from tactus.policy.decision_point import (
+    PolicyDecisionPoint,
+    build_default_policy_decision_point,
+    registered_host_tool_names_of,
+)
+from tactus.policy.engine import PolicyDeniedError
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +180,9 @@ class HostToolRegistry:
             return {"echo": args}
 
         return cls({"host.ping": host_ping, "host.echo": host_echo})
+
+    def registered_tool_names(self) -> frozenset[str]:
+        return frozenset(self._tools)
 
     def call(self, name: str, args: dict[str, Any]) -> Any:
         if name not in self._tools:
@@ -367,6 +380,19 @@ def _extract_text_and_tool_calls_from_completion(
         return "", None
 
 
+class OutcomeObservingEventWriter:
+    def __init__(self, write_event: BrokerEventWriter):
+        self._write_event = write_event
+        self.completed_successfully = False
+
+    async def __call__(self, event: dict[str, Any]) -> None:
+        if event.get("event") == "done":
+            self.completed_successfully = True
+        elif event.get("event") == "error":
+            self.completed_successfully = False
+        await self._write_event(event)
+
+
 class _BaseBrokerServer:
     """
     Transport-independent request handling shared by every broker transport.
@@ -385,11 +411,16 @@ class _BaseBrokerServer:
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
+        policy_decision_point: Optional[PolicyDecisionPoint] = None,
     ):
         self._listener = None
         self._serve_task: Optional[asyncio.Task[None]] = None
         self._openai = openai_backend or OpenAIChatBackend()
         self._tools = tool_registry or HostToolRegistry.default()
+        self._policy_decision_point = policy_decision_point or build_default_policy_decision_point(
+            registered_host_tool_names=registered_host_tool_names_of(self._tools),
+            event_handler=event_handler,
+        )
         if mcp_manager is None:
             if broker_mcp_servers is None:
                 broker_mcp_servers = _load_broker_mcp_servers_from_user_config()
@@ -474,7 +505,28 @@ class _BaseBrokerServer:
             )
             return
 
-        await request_handler(request_id, request_params, write_event)
+        policy_request = policy_request_for_broker_method(request_method, request_params)
+        if policy_request is None:
+            await request_handler(request_id, request_params, write_event)
+            return
+
+        try:
+            self._policy_decision_point.authorize(
+                policy_request, broker_request_identifier=request_id
+            )
+        except PolicyDeniedError as policy_denied_error:
+            await write_event(broker_error_event_for_policy_denial(request_id, policy_denied_error))
+            return
+
+        outcome_observing_writer = OutcomeObservingEventWriter(write_event)
+        try:
+            await request_handler(request_id, request_params, outcome_observing_writer)
+        finally:
+            self._policy_decision_point.record_action_outcome(
+                policy_request,
+                broker_request_identifier=request_id,
+                succeeded=outcome_observing_writer.completed_successfully,
+            )
 
     async def _read_and_dispatch_one_request(
         self, read_request: Callable[[], Awaitable[dict[str, Any]]], write_event: BrokerEventWriter
@@ -791,6 +843,7 @@ class BrokerServer(_BaseBrokerServer):
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
+        policy_decision_point: Optional[PolicyDecisionPoint] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -799,6 +852,7 @@ class BrokerServer(_BaseBrokerServer):
             broker_mcp_servers=broker_mcp_servers,
             event_handler=event_handler,
             control_handler=control_handler,
+            policy_decision_point=policy_decision_point,
         )
         self.socket_path = Path(socket_path)
         self._server: Optional[asyncio.AbstractServer] = None
@@ -859,6 +913,7 @@ class TcpBrokerServer(_BaseBrokerServer):
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
+        policy_decision_point: Optional[PolicyDecisionPoint] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -867,6 +922,7 @@ class TcpBrokerServer(_BaseBrokerServer):
             broker_mcp_servers=broker_mcp_servers,
             event_handler=event_handler,
             control_handler=control_handler,
+            policy_decision_point=policy_decision_point,
         )
         self.host = host
         self.port = port

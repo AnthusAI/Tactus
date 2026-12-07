@@ -3,16 +3,29 @@
   "title": "Define the PolicyEngine interface and the action and resource vocabulary",
   "description": "Write the interface and the stable names for actions, resources and context fields, since policies written by users will depend on them. Shape them so they map directly onto Cedar's principal, action, resource and context (milestone 5). Register engines through entry points so core never imports an optional engine.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "e6005f18-18f0-4616-a1a1-20f02d07b954",
+      "author": "unknown",
+      "text": "Implemented in tactus/policy: vocabulary.py (actions llm.chat, tool.call, mcp.call_tool, egress.request; resource types Model, Tool, McpTool, Destination with their attributes; principal Procedure; context run_id, argument_names, history), engine.py (PolicyEngine.decide -> PolicyDecision with rule id and description; PolicyDeniedError; PolicyConfigurationError with location), engine_registry.py (built-in engine in core; others through the tactus.policy_engines entry point group, so core never imports an optional engine).",
+      "created_at": "2026-12-07T19:23:41.436908Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-07T17:34:58.649707Z",
-  "updated_at": "2026-12-07T17:34:58.650098Z",
+  "updated_at": "2026-12-07T19:23:48.537877Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

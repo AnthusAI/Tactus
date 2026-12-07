@@ -630,6 +630,11 @@ def run(
         "--sandbox-broker-host",
         help="Broker hostname from inside the sandbox container (tcp/tls only).",
     ),
+    sandbox_policy: Optional[Path] = typer.Option(
+        None,
+        "--sandbox-policy",
+        help="Policy file for the sandbox broker (overrides sandbox.policy_file).",
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -858,6 +863,8 @@ def run(
         sandbox_config_dict["network"] = sandbox_network
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
+    if sandbox_policy is not None:
+        sandbox_config_dict["policy_file"] = str(sandbox_policy)
 
     if "dev_mode" not in sandbox_config_dict:
         repo_root = None
@@ -898,6 +905,23 @@ def run(
 
     # Determine if we should use sandbox
     use_sandbox = sandbox_config.should_use_sandbox(docker_available)
+
+    if sandbox_config.policy_file:
+        from tactus.policy import PolicyConfigurationError
+        from tactus.policy.sandbox_setup import build_sandbox_policy_decision_point
+
+        try:
+            build_sandbox_policy_decision_point(
+                policy_file_path=sandbox_config.policy_file, policy_history_directory=None
+            )
+        except PolicyConfigurationError as policy_configuration_error:
+            console.print(f"[red][POLICY ERROR] {policy_configuration_error}[/red]")
+            raise typer.Exit(1)
+        if not use_sandbox:
+            console.print(
+                "[yellow][POLICY] The sandbox policy is enforced by the sandbox broker; "
+                "without the sandbox it does not apply.[/yellow]"
+            )
 
     if not use_sandbox:
         if sandbox_config.is_explicitly_disabled():
@@ -1274,6 +1298,56 @@ def sandbox_status():
         console.print("[dim]Run 'tactus sandbox rebuild' to build the image[/dim]")
 
     console.print()
+
+
+@sandbox_app.command("validate-policy")
+def sandbox_validate_policy(
+    policy_file: Path = typer.Argument(..., help="Policy file to check"),
+):
+    """
+    Check a sandbox policy file without running anything.
+
+    Parses the file, checks every action, resource attribute and history fact,
+    and loads the engine it selects. Exits non-zero when the policy is invalid.
+    """
+    from tactus.policy import PolicyConfigurationError
+    from tactus.policy.sandbox_setup import build_sandbox_policy_decision_point
+
+    try:
+        policy_decision_point = build_sandbox_policy_decision_point(
+            policy_file_path=str(policy_file), policy_history_directory=None
+        )
+    except PolicyConfigurationError as policy_configuration_error:
+        console.print(f"[red]Invalid policy:[/red] {policy_configuration_error}")
+        raise typer.Exit(1)
+    console.print(
+        f"[green]Policy is valid[/green] ({policy_file}, "
+        f"engine: {policy_decision_point.policy_engine.engine_name})"
+    )
+
+
+@sandbox_app.command("policy-schema")
+def sandbox_policy_schema(
+    policy_file: Optional[Path] = typer.Argument(
+        None, help="Policy file whose declared history facts the schema should include"
+    ),
+):
+    """
+    Print the Cedar schema that Cedar policies are validated against.
+
+    Includes the history facts the given policy file declares. Needs no Cedar
+    installation.
+    """
+    from tactus.policy import PolicyConfigurationError
+    from tactus.policy.cedar_engine import generate_cedar_schema_text
+    from tactus.policy.sandbox_setup import load_policy_document_or_default
+
+    try:
+        policy_document = load_policy_document_or_default(str(policy_file) if policy_file else None)
+    except PolicyConfigurationError as policy_configuration_error:
+        console.print(f"[red]Invalid policy:[/red] {policy_configuration_error}")
+        raise typer.Exit(1)
+    typer.echo(generate_cedar_schema_text(policy_document.history_queries), nl=False)
 
 
 @sandbox_app.command("rebuild")

@@ -141,7 +141,7 @@ async def test_handle_connection_dispatches_control_and_tool(monkeypatch):
     async def fake_read(_buffered_stream):
         if called["control"] == 0:
             return {"id": "req", "method": "control.request", "params": {"request": {}}}
-        return {"id": "req", "method": "tool.call", "params": {"name": "x", "args": {}}}
+        return {"id": "req", "method": "tool.call", "params": {"name": "host.ping", "args": {}}}
 
     monkeypatch.setattr(broker_server, "read_message_anyio", fake_read)
     monkeypatch.setattr(server, "_handle_control_request", fake_control)

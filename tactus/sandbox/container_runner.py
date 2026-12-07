@@ -19,6 +19,20 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from tactus.policy.broker_requests import (
+    broker_error_event_for_policy_denial,
+    policy_request_for_broker_method,
+)
+from tactus.policy.decision_point import (
+    build_default_policy_decision_point,
+    registered_host_tool_names_of,
+)
+from tactus.policy.engine import PolicyDeniedError
+from tactus.policy.sandbox_setup import (
+    build_sandbox_policy_decision_point,
+    procedure_identifier_from_source,
+)
+
 from .config import SandboxConfig
 from .docker_manager import (
     DockerManager,
@@ -149,6 +163,23 @@ class ContainerRunner:
         self.docker_manager = DockerManager(
             image_name=image_name,
             image_tag=image_tag,
+        )
+
+    def _build_policy_decision_point(
+        self,
+        *,
+        event_handler: Optional[Callable[[Dict[str, Any]], None]],
+        run_identifier: str,
+        procedure_identifier: str,
+    ):
+        _, _, HostToolRegistry, _ = _import_broker_server_components()
+        return build_sandbox_policy_decision_point(
+            policy_file_path=self.config.policy_file,
+            policy_history_directory=self.config.policy_history_directory,
+            registered_host_tool_names=registered_host_tool_names_of(HostToolRegistry.default()),
+            event_handler=event_handler,
+            run_identifier=run_identifier,
+            procedure_identifier=procedure_identifier,
         )
 
     def _ensure_sandbox_up_to_date(self, skip_for_ide: bool = False) -> None:
@@ -519,6 +550,12 @@ class ContainerRunner:
                             shutil.copytree(item, working_dir / item.name)
 
         try:
+            policy_decision_point = self._build_policy_decision_point(
+                event_handler=event_handler,
+                run_identifier=run_id or execution_identifier,
+                procedure_identifier=procedure_identifier_from_source(source_file_path, task_name),
+            )
+
             # Get MCP servers path
             mcp_path = self.config.get_mcp_servers_path()
 
@@ -584,6 +621,7 @@ class ContainerRunner:
                     broker_mcp_servers=broker_mcp_servers,
                     event_handler=event_handler,
                     control_handler=control_handler,
+                    policy_decision_point=policy_decision_point,
                 )
                 await broker_server.start()
                 if broker_server.bound_port is None:
@@ -649,6 +687,7 @@ class ContainerRunner:
                         control_handler=control_handler,
                         llm_backend_config=llm_backend_config,
                         broker_mcp_servers=broker_mcp_servers,
+                        policy_decision_point=policy_decision_point,
                     )
                 finally:
                     try:
@@ -671,6 +710,7 @@ class ContainerRunner:
                     control_handler=control_handler,
                     llm_backend_config=llm_backend_config,
                     broker_mcp_servers=broker_mcp_servers,
+                    policy_decision_point=policy_decision_point,
                 )
 
             result.duration_seconds = time.time() - start_timestamp
@@ -710,6 +750,7 @@ class ContainerRunner:
         control_handler: Optional[Callable[[dict], Any]] = None,
         llm_backend_config: Optional[Dict[str, Any]] = None,
         broker_mcp_servers: Optional[Dict[str, Any]] = None,
+        policy_decision_point: Optional[Any] = None,
     ) -> ExecutionResult:
         """
         Run the container and communicate via stdio.
@@ -753,8 +794,10 @@ class ContainerRunner:
                 except (BrokenPipeError, ConnectionResetError):
                     return
 
-            async def handle_broker_request(
-                writer: asyncio.StreamWriter, request_payload: dict[str, Any]
+            async def handle_broker_request_after_policy_check(
+                writer: asyncio.StreamWriter,
+                request_payload: dict[str, Any],
+                send_event: Callable[[asyncio.StreamWriter, dict[str, Any]], Any] = send_event,
             ) -> None:
                 request_id = request_payload.get("id") or ""
                 request_method = request_payload.get("method")
@@ -1196,6 +1239,60 @@ class ContainerRunner:
                             "event": "error",
                             "error": {"type": type(e).__name__, "message": str(e)},
                         },
+                    )
+
+            stdio_policy_decision_point = policy_decision_point or (
+                build_default_policy_decision_point(
+                    registered_host_tool_names=registered_host_tool_names_of(tool_registry),
+                    event_handler=event_handler,
+                )
+            )
+
+            async def handle_broker_request(
+                writer: asyncio.StreamWriter, request_payload: dict[str, Any]
+            ) -> None:
+                request_id = request_payload.get("id") or ""
+                request_method = request_payload.get("method")
+                request_params = request_payload.get("params") or {}
+                policy_request = (
+                    policy_request_for_broker_method(request_method, request_params)
+                    if isinstance(request_id, str)
+                    and isinstance(request_method, str)
+                    and isinstance(request_params, dict)
+                    else None
+                )
+                if policy_request is None:
+                    await handle_broker_request_after_policy_check(writer, request_payload)
+                    return
+                try:
+                    stdio_policy_decision_point.authorize(
+                        policy_request, broker_request_identifier=request_id
+                    )
+                except PolicyDeniedError as policy_denied_error:
+                    await send_event(
+                        writer,
+                        broker_error_event_for_policy_denial(request_id, policy_denied_error),
+                    )
+                    return
+                observed_outcome = {"completed_successfully": False}
+                original_send_event = send_event
+
+                async def send_event_observing_outcome(
+                    target_writer: asyncio.StreamWriter, event: dict[str, Any]
+                ) -> None:
+                    if event.get("event") in ("done", "error"):
+                        observed_outcome["completed_successfully"] = event.get("event") == "done"
+                    await original_send_event(target_writer, event)
+
+                try:
+                    await handle_broker_request_after_policy_check(
+                        writer, request_payload, send_event_observing_outcome
+                    )
+                finally:
+                    stdio_policy_decision_point.record_action_outcome(
+                        policy_request,
+                        broker_request_identifier=request_id,
+                        succeeded=observed_outcome["completed_successfully"],
                     )
 
         else:

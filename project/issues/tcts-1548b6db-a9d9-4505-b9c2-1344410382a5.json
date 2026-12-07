@@ -3,16 +3,29 @@
   "title": "Evaluate Cedar Python bindings and pin a choice",
   "description": "Compare available Cedar bindings for Python (maintenance, wheels for Linux and macOS on x86_64 and arm64, schema validation support, licence). Record the choice and the fallback as a comment. The engine must work fully offline.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "211dd8a1-3b93-447b-9505-91cea790f287",
+      "author": "unknown",
+      "text": "Choice: cedarpy (PyPI cedarpy 4.12.2, k9securityio/cedar-py, Apache-2.0). Wraps the Rust Cedar engine; prebuilt wheels for Linux and macOS on x86_64 and arm64 plus Windows for CPython 3.10-3.13; fully offline and in-process; exposes is_authorized, PolicySet parsing, validate_policies against a schema, and policies_to_json_str which gives @id/@description annotations so denials can name the rule. Pinned as cedarpy>=4.12,<5 in the tactus[cedar] extra (and in dev so CI runs the Cedar tests). Fallback: cedarling-python (Gluu, Apache-2.0) behind the same PolicyEngine interface, or shelling out to the cedar CLI; neither needed now.",
+      "created_at": "2026-12-07T19:23:41.040629Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-07T17:35:02.326300Z",
-  "updated_at": "2026-12-07T17:35:02.326734Z",
+  "updated_at": "2026-12-07T19:23:48.204140Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

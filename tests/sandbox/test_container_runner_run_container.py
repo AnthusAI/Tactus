@@ -364,7 +364,12 @@ async def test_run_container_handles_stdio_broker_requests(monkeypatch):
     )
 
     assert result.status == ExecutionStatus.SUCCESS
-    assert events == [{"type": "ping"}]
+    procedure_events = [event for event in events if event.get("event_type") != "policy.decision"]
+    policy_decision_events = [
+        event for event in events if event.get("event_type") == "policy.decision"
+    ]
+    assert procedure_events == [{"type": "ping"}]
+    assert {event["action"] for event in policy_decision_events} == {"tool.call", "llm.chat"}
 
     payload_lines = [line for line in process.stdin.buffer.split(b"\n") if line.strip()]
     response_lines = [line.decode("utf-8") for line in payload_lines[1:]]
