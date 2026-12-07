@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "eb457b60-a406-406f-b0a0-36114d472c16",
+  "issue_id": "tcts-d3334e66-ee41-490e-8c18-b05b89ad7d1a",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T15:22:00.824Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As a Tactus author, I want to hand one bounded step to a Claude Agent SDK coding session from inside a procedure, so that I get Hankweave-style autonomous coding steps while keeping Lua control flow, Human.approve, budgets and tests. Done when: a documented primitive runs a coding-agent session in a sandboxed workspace, checkpoints its result, counts its spend toward the run budget, and is mockable in specs. Needs a design pass first.",
+        "to": "As a Tactus author, I want to hand one bounded step to a Pi-durable coding-agent session from inside a procedure, so that I get Hankweave-style autonomous coding steps while keeping Lua control flow, Human.approve, budgets and tests. Pi-durable is the agent platform adopted in Chatticus and elsewhere, so Tactus aligns with it rather than the Claude Agent SDK. Done when: a documented primitive runs a Pi-durable coding-agent session in a sandboxed workspace, checkpoints its result, counts its spend toward the run budget, and is mockable in specs. Needs a design pass first."
+      }
+    }
+  }
+}
