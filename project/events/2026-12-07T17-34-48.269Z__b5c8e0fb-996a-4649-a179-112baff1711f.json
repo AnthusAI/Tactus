@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "b5c8e0fb-996a-4649-a179-112baff1711f",
+  "issue_id": "tcts-461f04e3-7116-447b-b347-f7f709b45310",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:48.269Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Only allow-listed environment variables enter the sandbox",
+    "description": "As an operator, I want an allow list of environment variables for the container, so that a secret under an unexpected name cannot leak in the way a deny list permits.\n\nFeature: Environment allow list\n\nScenario: Unlisted host variable is absent\n  Given the host environment contains a variable that is not declared in sandbox configuration\n  When a procedure runs in the sandbox\n  Then that variable is not present in the container\n\nScenario: Declared variable is present\n  Given a variable is declared in sandbox configuration\n  When a procedure runs in the sandbox\n  Then that variable is present in the container with the configured value\n\nScenario: Declared variable that looks like a credential is refused\n  Given a declared variable whose name matches a known credential name\n  When the run starts\n  Then the run refuses to pass it and explains that credentials belong at the gateway",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-6174e762-bea1-4094-a92c-88d464d57c9e",
+  "title": "A Cedar policy governs a procedure when the Cedar extra is installed",
+  "description": "As an operator, I want to write policy in Cedar, so that I can express conditions on tools, destinations and arguments in a standard language.\n\nFeature: Cedar policy engine\n\nScenario: Cedar permit and forbid are enforced\n  Given the Cedar extra is installed and a procedure selects the Cedar engine\n  And a Cedar policy permits one tool and forbids another\n  When an agent calls each tool\n  Then the permitted call succeeds\n  And the forbidden call is denied with the policy's identifier\n\nScenario: Cedar engine selected without the extra\n  Given the Cedar extra is not installed\n  When a procedure selects the Cedar engine\n  Then the run fails before executing and names the extra to install\n\nScenario: Core has no Cedar dependency\n  Given Tactus installed without extras\n  When a procedure with the built-in engine runs\n  Then it succeeds and no Cedar package is imported",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:00.465691Z",
+  "updated_at": "2026-12-07T17:35:00.466056Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

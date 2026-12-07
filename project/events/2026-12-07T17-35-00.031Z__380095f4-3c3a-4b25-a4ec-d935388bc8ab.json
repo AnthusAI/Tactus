@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "380095f4-3c3a-4b25-a4ec-d935388bc8ab",
+  "issue_id": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:00.031Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Milestone 5: Cedar policy engine and history-aware rules as an optional extra",
+    "description": "Purpose: offer a real policy language for operators who need more than the built-in allow list, and add rules that depend on what a run has already done, such as rate caps and ordering constraints.\n\nReasoning: Cedar is mature, open source under Apache 2.0, evaluates in-process and has Python bindings, so it needs no service and no AWS account. Dogwood's distinguishing feature is temporal rules, and Dogwood compiles them to standard Cedar by filling context values at evaluation time. Tactus can do the same thing directly: record each decision and outcome, compute counts and has-occurred facts, and supply them as Cedar context. Policies written this way stay close to Dogwood, which keeps adoption open once Dogwood has a production-ready release.\n\nHow: (a) package a Cedar engine as the extra tactus[cedar] implementing PolicyEngine, selected by policy.engine: cedar; (b) publish a Cedar schema generated from the milestone 4 vocabulary; (c) maintain a per-run action history in the broker (action, resource, outcome, timestamp) and expose derived context: count of an action for a resource within a window, and whether an action has occurred in this run; (d) count only completed successful actions toward limits so refused attempts do not consume quota, matching Box's behavior; (e) persist history with the run's checkpoints and rebuild it on resume so limits hold across suspend and replay.\n\nDefinition of done: with the extra installed a Cedar policy governs all four action kinds, a rate cap and an after-this-then-not-that rule can be written and enforced, limits survive checkpoint and resume, and Tactus without the extra installs and runs with no Cedar dependency.\n\nNot included: Dogwood syntax; cross-run history; a hosted policy store.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

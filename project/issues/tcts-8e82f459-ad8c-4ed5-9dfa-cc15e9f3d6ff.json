@@ -1,0 +1,25 @@
+{
+  "id": "tcts-8e82f459-ad8c-4ed5-9dfa-cc15e9f3d6ff",
+  "title": "A credential can be referenced from AWS Secrets Manager",
+  "description": "As an operator running on AWS, I want credential bindings to reference Secrets Manager, so that secrets stay in the store I already manage.\n\nFeature: Secrets Manager secret source\n\nScenario: Secrets Manager reference resolves on the host\n  Given the AWS extra is installed and a binding references a secret in Secrets Manager\n  When the run starts\n  Then the gateway holds the secret value and the container does not\n\nScenario: Reference used without the extra\n  Given the AWS extra is not installed\n  When a binding references Secrets Manager\n  Then the run fails before executing and names the extra to install",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:04.919119Z",
+  "updated_at": "2026-12-07T17:35:04.919544Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

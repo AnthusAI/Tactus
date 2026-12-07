@@ -1,0 +1,25 @@
+{
+  "id": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+  "title": "Milestone 1: Sealed sandbox with closed egress and a least-privilege container",
+  "description": "Purpose: restore the invariant the broker design set out in planning/BROKER_AND_TOOL_RUNNERS.md, that the runtime container has no network path except to the broker, and tighten the container itself. This is the cheapest and most valuable step: it closes a live gap and needs no new concepts.\n\nReasoning: the networkless goal was lost when the default moved from the stdio broker transport to TCP, which needs a routable network. The fix is not to revive stdio (deprecated for buffering problems) but to put the container on a network whose only reachable peer is the broker endpoint. That endpoint becomes the home of the egress gateway in milestone 2, so this work is not thrown away.\n\nHow: (a) per run, create a Docker network with no outside route (docker network create --internal) and attach the runtime container to it; (b) because an internal network cannot reach the host, run a small dual-homed relay container on both the internal network and the default bridge that forwards only the broker port to the host broker, and point TACTUS broker host at it; (c) add --cap-drop ALL, --security-opt no-new-privileges, --pids-limit, and --read-only with tmpfs for /tmp and a writable /workspace; (d) replace _BLOCKED_CONTAINER_ENV_KEYS with an allow list of variable names from sandbox.env plus the TACTUS_ variables the entrypoint needs; (e) keep an explicit opt-out (sandbox.network: bridge) that logs a warning, so existing deployments that rely on open egress can migrate deliberately.\n\nDefinition of done: with default settings a sandboxed procedure cannot connect to any internet host or LAN address, LLM calls and event streaming still work through the broker, the container runs with no capabilities and a read-only root, and only allow-listed environment variables are present inside it. Verified by Docker-marked behavior specs on Linux and Docker Desktop for macOS.\n\nNot included: allowing any outbound destination (milestone 2); orchestrator deployments (ECS, Kubernetes), where the same invariant is expressed with security groups or NetworkPolicy and is documented, not implemented, here.",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:46.383040Z",
+  "updated_at": "2026-12-07T17:34:46.383509Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

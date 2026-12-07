@@ -1,0 +1,25 @@
+{
+  "id": "tcts-459fb5d7-6272-40c2-9cd5-aa778f4f1c21",
+  "title": "Design per-run policy history storage and its replay semantics",
+  "description": "Specify what is recorded per action, how it is stored alongside checkpoints, how replay rebuilds it without double counting, and which derived context fields are exposed to policy. Keep field names aligned with Dogwood's temporal concepts (since, once, counts) to ease later adoption.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:02.866123Z",
+  "updated_at": "2026-12-07T17:35:02.866461Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

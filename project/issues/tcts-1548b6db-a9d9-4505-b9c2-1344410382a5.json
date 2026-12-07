@@ -1,0 +1,25 @@
+{
+  "id": "tcts-1548b6db-a9d9-4505-b9c2-1344410382a5",
+  "title": "Evaluate Cedar Python bindings and pin a choice",
+  "description": "Compare available Cedar bindings for Python (maintenance, wheels for Linux and macOS on x86_64 and arm64, schema validation support, licence). Record the choice and the fallback as a comment. The engine must work fully offline.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:02.326300Z",
+  "updated_at": "2026-12-07T17:35:02.326734Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

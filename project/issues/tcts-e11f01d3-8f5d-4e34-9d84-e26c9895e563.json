@@ -1,0 +1,25 @@
+{
+  "id": "tcts-e11f01d3-8f5d-4e34-9d84-e26c9895e563",
+  "title": "Every gateway request is recorded in the run's events",
+  "description": "As an operator, I want an audit trail of what a sandboxed run tried to reach, so that I can review behavior and tune the destination list.\n\nFeature: Egress audit events\n\nScenario: Allowed request is recorded\n  Given a run that makes an allowed request\n  When the run completes\n  Then its events include the destination, method and an allowed decision\n\nScenario: Refused request is recorded\n  Given a run that makes a refused request\n  When the run completes\n  Then its events include the destination and a refused decision\n\nScenario: Recorded events contain no request bodies or credentials\n  Given a run that sends a request with a body and an authorization header\n  When the run completes\n  Then the recorded event contains neither the body nor the header value",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:50.845017Z",
+  "updated_at": "2026-12-07T17:34:50.845341Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

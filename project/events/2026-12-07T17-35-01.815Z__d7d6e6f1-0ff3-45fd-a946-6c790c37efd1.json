@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d7d6e6f1-0ff3-45fd-a946-6c790c37efd1",
+  "issue_id": "tcts-9f5800a1-82da-461f-bf11-4bea837ac378",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:01.815Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "History-aware limits hold across checkpoint and resume",
+    "description": "As an operator, I want limits to survive suspension and replay, so that a durable procedure cannot reset its quota by pausing for human input.\n\nFeature: Durable policy history\n\nScenario: Quota persists across a human-in-the-loop pause\n  Given a rate cap that has been reached\n  When the procedure suspends for approval and later resumes within the window\n  Then the next capped action is still denied\n\nScenario: Replay does not double-count\n  Given a procedure that resumes and replays completed steps\n  When the history is rebuilt\n  Then each completed action is counted once",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

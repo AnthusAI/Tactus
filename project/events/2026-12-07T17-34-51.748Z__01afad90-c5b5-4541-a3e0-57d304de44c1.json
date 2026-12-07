@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "01afad90-c5b5-4541-a3e0-57d304de44c1",
+  "issue_id": "tcts-093f70fe-6028-4b6a-ac81-1f9864de0b97",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:51.748Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Implement the gateway proxy listener in the broker",
+    "description": "Add an HTTP proxy listener to the broker server supporting CONNECT for HTTPS and absolute-form requests for HTTP, with size limits and timeouts, sharing the broker's event emission. Keep it a separate module from broker/server.py, which is already close to 2,000 lines. Bind it only where the relay can reach it.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

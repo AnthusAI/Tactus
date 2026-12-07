@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3ff79579-93f9-4db6-88ae-87fdc65a78fd",
+  "issue_id": "tcts-f0173a2a-36b7-4451-896f-c6477434cd62",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:53.145Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A bound destination receives the real credential while the sandbox holds a placeholder",
+    "description": "As a procedure author, I want sandboxed tools to authenticate to a declared service using a placeholder, so that the tool works without the real secret being present in the sandbox.\n\nFeature: Credential injection\n\nScenario: Bearer token is injected\n  Given a destination bound to a bearer credential stored on the host\n  And the sandbox holds only a placeholder token for it\n  When sandboxed code sends a request to that destination with the placeholder\n  Then the destination receives the real credential\n  And the request succeeds\n\nScenario: Other auth forms are supported\n  Given a destination bound to a credential as a named header, HTTP Basic, or query parameter\n  When sandboxed code sends a request with the placeholder in that location\n  Then the destination receives the real credential in that location\n\nScenario: TLS verification still protects the upstream connection\n  Given a bound destination that presents an invalid certificate\n  When sandboxed code sends a request to it\n  Then the gateway refuses the request and the credential is not sent",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

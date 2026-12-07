@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3ebd6172-d37c-4e06-acca-cd4cb444de89",
+  "issue_id": "tcts-61909420-a07d-4c03-a40e-cb02adfef4f4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:53.546Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The real secret is never observable inside the sandbox",
+    "description": "As an operator, I want proof that the real secret cannot be read from inside the sandbox, so that a prompt-injected or malicious procedure cannot exfiltrate it.\n\nFeature: Secret stays on the host\n\nScenario: Secret is absent from the container\n  Given a procedure with a bound credential\n  When sandboxed code inspects its environment, filesystem and process list\n  Then the real secret value does not appear\n\nScenario: Placeholder is not substituted for an unbound destination\n  Given a credential bound to one destination and a second declared destination\n  When sandboxed code sends the placeholder to the second destination\n  Then the second destination receives the placeholder, not the real credential\n\nScenario: Secret echoed by the upstream is scrubbed\n  Given a bound destination that echoes request headers in its response\n  When sandboxed code calls it\n  Then the response delivered to the sandbox does not contain the real secret",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

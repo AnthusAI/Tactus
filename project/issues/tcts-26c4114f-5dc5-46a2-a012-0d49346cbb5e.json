@@ -1,0 +1,25 @@
+{
+  "id": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "title": "Policy-governed sandbox: sealed egress, credential-injecting gateway, pluggable policy",
+  "description": "As a Tactus operator, I want sandboxed procedures to reach only what I declared, with credentials they never hold, under rules I can read in one place, so that untrusted or AI-written procedure code cannot leak data or misuse access even when it misbehaves.\n\nWhy now: a review of AWS's Strands Box and its Dogwood policy language (analysis: https://claude.ai/artifact/3xoAGEk2CiN5oyq9Mqho4N) showed that Tactus already matches Box on its central invariant, secrets never enter the sandbox, but is behind on what sandboxed code can still do. Today the runtime container has open internet access (the default TCP broker requires bridge networking and container_runner.py rejects network none with it), runs without dropped capabilities, filters secrets with a seven-name deny list, and has no way to give sandboxed code authenticated network access short of writing an MCP server. Policy is scattered across allow lists in code.\n\nReasoning: keep Docker as the hard boundary, because it runs where Tactus runs in production and is a stronger wall than Box's macOS Seatbelt profile. Take Box's ideas for the layer above the wall and build them into the broker, which is already the trusted host-side process: (1) seal the container so the broker is its only peer, (2) add a deny-by-default egress gateway with declared destinations, (3) inject credentials at the gateway so the sandbox holds only placeholders, (4) route every privileged action through one policy decision point.\n\nIndependence from AWS: nothing in Tactus core may require an AWS account, AWS package, or AWS-originated dependency. Cedar, Dogwood, SigV4 signing and Secrets Manager are optional extras behind Tactus interfaces. Dogwood is not adopted yet: its repository has no release and calls its reference interpreter not intended for production use. Dogwood policies compile to standard Cedar, so a Cedar engine fed with history that Tactus records keeps a migration path open.\n\nMilestones, in order (each is an epic, each leaves the sandbox strictly safer and is shippable on its own):\n1. Sealed sandbox: closed egress and least-privilege container.\n2. Egress gateway: declared destinations only.\n3. Credential injection at the gateway.\n4. Policy decision point in the broker.\n5. Cedar engine and history-aware rules (optional extra).\n6. AWS options and re-evaluation of Dogwood and Strands Box (optional extras).\n\nDefinition of done: a sandboxed procedure with default settings cannot open a connection to any host it did not declare; a declared destination can be called with a credential the container never sees; an operator can state what a procedure may do in one policy file and every decision is recorded with the rule that made it; Tactus core installs and passes its suite with no AWS packages present.\n\nNot included: replacing Docker with Strands Box; adopting Box's Monty or Strands Shell interpreters (the Lua sandbox fills that role); the coding-agent step (tcts-d3334e), which is a separate feature that will benefit from this work; microVM backends.",
+  "type": "initiative",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:45.871521Z",
+  "updated_at": "2026-12-07T17:34:45.873257Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}
