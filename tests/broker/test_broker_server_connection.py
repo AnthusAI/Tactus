@@ -60,7 +60,7 @@ async def test_broker_server_connection_dispatches_events_emit(monkeypatch, tmp_
         await write_event({"id": req_id, "event": "done", "data": {"ok": True}})
 
     monkeypatch.setattr(broker_server, "read_message", fake_read_message)
-    monkeypatch.setattr(server, "_handle_events_emit_asyncio", fake_handle)
+    monkeypatch.setattr(server, "_handle_events_emit", fake_handle)
 
     await server._handle_connection_asyncio(object(), writer)
 

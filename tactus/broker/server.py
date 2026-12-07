@@ -291,7 +291,91 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
+_OPTIONAL_CHAT_ARGUMENT_NAMES = ("temperature", "max_tokens", "num_retries", "tools", "tool_choice")
+
+BrokerEventWriter = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+def anyio_stream_event_writer(byte_stream: anyio.abc.ByteStream) -> BrokerEventWriter:
+    async def write_event_to_anyio_stream(event: dict[str, Any]) -> None:
+        await _write_event_anyio(byte_stream, event)
+
+    return write_event_to_anyio_stream
+
+
+def asyncio_stream_event_writer(writer: asyncio.StreamWriter) -> BrokerEventWriter:
+    async def write_event_to_asyncio_stream(event: dict[str, Any]) -> None:
+        await _write_event_asyncio(writer, event)
+
+    return write_event_to_asyncio_stream
+
+
+def _broker_error_event(request_id: str, error_type: str, message: str) -> dict[str, Any]:
+    return {"id": request_id, "event": "error", "error": {"type": error_type, "message": message}}
+
+
+def _broker_error_event_from_exception(request_id: str, error: BaseException) -> dict[str, Any]:
+    return _broker_error_event(request_id, type(error).__name__, str(error))
+
+
+def _empty_usage() -> dict[str, int]:
+    return {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+
+
+def _merge_streamed_tool_call_deltas(
+    tool_calls_accumulator: list[dict[str, Any]], delta_tool_calls: list[Any]
+) -> None:
+    for tool_call_delta in delta_tool_calls:
+        tool_call_index = tool_call_delta.index
+        while len(tool_calls_accumulator) <= tool_call_index:
+            tool_calls_accumulator.append(
+                {"id": "", "type": "function", "function": {"name": "", "arguments": ""}}
+            )
+        accumulated_tool_call = tool_calls_accumulator[tool_call_index]
+        if tool_call_delta.id:
+            accumulated_tool_call["id"] = tool_call_delta.id
+        if tool_call_delta.type:
+            accumulated_tool_call["type"] = tool_call_delta.type
+        if hasattr(tool_call_delta, "function") and tool_call_delta.function:
+            if tool_call_delta.function.name:
+                accumulated_tool_call["function"]["name"] += tool_call_delta.function.name
+            if tool_call_delta.function.arguments:
+                accumulated_tool_call["function"]["arguments"] += tool_call_delta.function.arguments
+
+
+def _extract_text_and_tool_calls_from_completion(
+    completion: Any,
+) -> tuple[str, Optional[list[dict[str, Any]]]]:
+    try:
+        message = completion.choices[0].message
+        text = message.content or ""
+        if not (hasattr(message, "tool_calls") and message.tool_calls):
+            return text, None
+        tool_calls_data = [
+            {
+                "id": tool_call.id,
+                "type": tool_call.type,
+                "function": {
+                    "name": tool_call.function.name,
+                    "arguments": tool_call.function.arguments,
+                },
+            }
+            for tool_call in message.tool_calls
+        ]
+        return text, tool_calls_data
+    except Exception:
+        return "", None
+
+
 class _BaseBrokerServer:
+    """
+    Transport-independent request handling shared by every broker transport.
+
+    Each transport reads one request per connection and hands it to
+    `_dispatch_request` together with a function that writes response events
+    back to that connection, so every method is handled by exactly one code path.
+    """
+
     def __init__(
         self,
         *,
@@ -334,7 +418,6 @@ class _BaseBrokerServer:
             try:
                 await task
             except BaseExceptionGroup as eg:
-                # AnyIO raises ClosedResourceError during normal listener shutdown.
                 leaves = _flatten_exceptions(eg)
                 if leaves and all(isinstance(e, anyio.ClosedResourceError) for e in leaves):
                     return
@@ -350,9 +433,6 @@ class _BaseBrokerServer:
 
     async def __aenter__(self) -> "_BaseBrokerServer":
         await self.start()
-
-        # AnyIO listeners (TCP/TLS) require an explicit serve loop. Run it in the background
-        # so `async with TcpBrokerServer(...)` is sufficient to accept connections.
         if self._listener is not None:
             self._serve_task = asyncio.create_task(self.serve(), name="tactus-broker-serve")
         return self
@@ -360,86 +440,69 @@ class _BaseBrokerServer:
     async def __aexit__(self, exc_type, exc, tb) -> None:
         await self.aclose()
 
-    async def _handle_connection(self, byte_stream: anyio.abc.ByteStream) -> None:
-        # For TLS connections, wrap the stream with TLS
-        # Note: TcpBrokerServer subclass can override self.ssl_context
-        if hasattr(self, "ssl_context") and self.ssl_context is not None:
-            byte_stream = await TLSStream.wrap(
-                byte_stream, ssl_context=self.ssl_context, server_side=True
+    def _request_handlers_by_method(
+        self,
+    ) -> dict[str, Callable[[str, dict[str, Any], BrokerEventWriter], Awaitable[None]]]:
+        return {
+            "events.emit": self._handle_events_emit,
+            "control.request": self._handle_control_request,
+            "llm.chat": self._handle_llm_chat,
+            "tool.call": self._handle_tool_call,
+            "mcp.list_tools": self._handle_mcp_list_tools,
+            "mcp.call_tool": self._handle_mcp_call_tool,
+        }
+
+    async def _dispatch_request(
+        self, request_payload: dict[str, Any], write_event: BrokerEventWriter
+    ) -> None:
+        request_id = request_payload.get("id")
+        request_method = request_payload.get("method")
+        request_params = request_payload.get("params") or {}
+
+        if not request_id or not request_method:
+            await write_event(
+                _broker_error_event(request_id or "", "BadRequest", "Missing id/method")
             )
+            return
 
-        # Wrap the stream for buffered reading
-        buffered_stream = BufferedByteReceiveStream(byte_stream)
-
-        try:
-            # Use length-prefixed protocol to handle arbitrarily large messages
-            request_payload = await read_message_anyio(buffered_stream)
-            request_id = request_payload.get("id")
-            request_method = request_payload.get("method")
-            request_params = request_payload.get("params") or {}
-
-            if not request_id or not request_method:
-                await _write_event_anyio(
-                    byte_stream,
-                    {
-                        "id": request_id or "",
-                        "event": "error",
-                        "error": {"type": "BadRequest", "message": "Missing id/method"},
-                    },
+        request_handler = self._request_handlers_by_method().get(request_method)
+        if request_handler is None:
+            await write_event(
+                _broker_error_event(
+                    request_id, "MethodNotFound", f"Unknown method: {request_method}"
                 )
-                return
-
-            if request_method == "events.emit":
-                await self._handle_events_emit(request_id, request_params, byte_stream)
-                return
-
-            if request_method == "control.request":
-                await self._handle_control_request(request_id, request_params, byte_stream)
-                return
-
-            if request_method == "llm.chat":
-                await self._handle_llm_chat(request_id, request_params, byte_stream)
-                return
-
-            if request_method == "tool.call":
-                await self._handle_tool_call(request_id, request_params, byte_stream)
-                return
-
-            if request_method == "mcp.list_tools":
-                await self._handle_mcp_list_tools(request_id, request_params, byte_stream)
-                return
-
-            if request_method == "mcp.call_tool":
-                await self._handle_mcp_call_tool(request_id, request_params, byte_stream)
-                return
-
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": request_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MethodNotFound",
-                        "message": f"Unknown method: {request_method}",
-                    },
-                },
             )
+            return
 
+        await request_handler(request_id, request_params, write_event)
+
+    async def _read_and_dispatch_one_request(
+        self, read_request: Callable[[], Awaitable[dict[str, Any]]], write_event: BrokerEventWriter
+    ) -> None:
+        try:
+            request_payload = await read_request()
+            await self._dispatch_request(request_payload, write_event)
         except Exception as error:
             logger.debug("[BROKER] Connection handler error", exc_info=True)
             try:
-                await _write_event_anyio(
-                    byte_stream,
-                    {
-                        "id": "",
-                        "event": "error",
-                        "error": {"type": type(error).__name__, "message": str(error)},
-                    },
-                )
+                await write_event(_broker_error_event_from_exception("", error))
             except Exception:
-                logger.debug(
-                    "[BROKER] Failed writing error response to AnyIO stream", exc_info=True
-                )
+                logger.debug("[BROKER] Failed writing error response", exc_info=True)
+
+    async def _handle_connection(self, byte_stream: anyio.abc.ByteStream) -> None:
+        if getattr(self, "ssl_context", None) is not None:
+            byte_stream = await TLSStream.wrap(
+                byte_stream, ssl_context=self.ssl_context, server_side=True
+            )
+        buffered_stream = BufferedByteReceiveStream(byte_stream)
+
+        async def read_request_from_anyio_stream() -> dict[str, Any]:
+            return await read_message_anyio(buffered_stream)
+
+        try:
+            await self._read_and_dispatch_one_request(
+                read_request_from_anyio_stream, anyio_stream_event_writer(byte_stream)
+            )
         finally:
             try:
                 await byte_stream.aclose()
@@ -449,75 +512,13 @@ class _BaseBrokerServer:
     async def _handle_connection_asyncio(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
-        """
-        Handle a single broker request over asyncio streams.
+        async def read_request_from_asyncio_stream() -> dict[str, Any]:
+            return await read_message(reader)
 
-        UDS uses asyncio's StreamReader/StreamWriter APIs, while TCP uses AnyIO streams.
-        """
         try:
-            request_payload = await read_message(reader)
-            request_id = request_payload.get("id")
-            request_method = request_payload.get("method")
-            request_params = request_payload.get("params") or {}
-
-            if not request_id or not request_method:
-                await _write_event_asyncio(
-                    writer,
-                    {
-                        "id": request_id or "",
-                        "event": "error",
-                        "error": {"type": "BadRequest", "message": "Missing id/method"},
-                    },
-                )
-                return
-
-            if request_method == "events.emit":
-                await self._handle_events_emit_asyncio(request_id, request_params, writer)
-                return
-
-            if request_method == "llm.chat":
-                await self._handle_llm_chat_asyncio(request_id, request_params, writer)
-                return
-
-            if request_method == "tool.call":
-                await self._handle_tool_call_asyncio(request_id, request_params, writer)
-                return
-
-            if request_method == "mcp.list_tools":
-                await self._handle_mcp_list_tools_asyncio(request_id, request_params, writer)
-                return
-
-            if request_method == "mcp.call_tool":
-                await self._handle_mcp_call_tool_asyncio(request_id, request_params, writer)
-                return
-
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": request_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MethodNotFound",
-                        "message": f"Unknown method: {request_method}",
-                    },
-                },
+            await self._read_and_dispatch_one_request(
+                read_request_from_asyncio_stream, asyncio_stream_event_writer(writer)
             )
-        except Exception as error:
-            logger.debug("[BROKER] asyncio connection handler error", exc_info=True)
-            try:
-                await _write_event_asyncio(
-                    writer,
-                    {
-                        "id": "",
-                        "event": "error",
-                        "error": {"type": type(error).__name__, "message": str(error)},
-                    },
-                )
-            except Exception:
-                logger.debug(
-                    "[BROKER] Failed writing error response to asyncio stream",
-                    exc_info=True,
-                )
         finally:
             try:
                 writer.close()
@@ -525,363 +526,13 @@ class _BaseBrokerServer:
             except Exception:
                 logger.debug("[BROKER] Failed closing asyncio writer", exc_info=True)
 
-    async def _handle_events_emit_asyncio(
-        self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
-    ) -> None:
-        event_payload = params.get("event")
-        if not isinstance(event_payload, dict):
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
-                },
-            )
-            return
-
-        try:
-            if self._event_handler is not None:
-                self._event_handler(event_payload)
-        except Exception:
-            logger.debug("[BROKER] event_handler raised", exc_info=True)
-
-        await _write_event_asyncio(writer, {"id": req_id, "event": "done", "data": {"ok": True}})
-
-    async def _handle_llm_chat_asyncio(
-        self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
-    ) -> None:
-        provider_name = params.get("provider") or "openai"
-        if provider_name != "openai":
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "UnsupportedProvider",
-                        "message": f"Unsupported provider: {provider_name}",
-                    },
-                },
-            )
-            return
-
-        model = params.get("model")
-        messages = params.get("messages")
-        stream = bool(params.get("stream", False))
-        temperature = params.get("temperature")
-        max_tokens = params.get("max_tokens")
-        num_retries = params.get("num_retries")
-        tools = params.get("tools")
-        tool_choice = params.get("tool_choice")
-
-        if not isinstance(model, str) or not model:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.model must be a string"},
-                },
-            )
-            return
-        if not isinstance(messages, list):
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.messages must be a list"},
-                },
-            )
-            return
-
-        try:
-            if stream:
-                stream_iterator = await self._openai.chat(
-                    model=model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    num_retries=num_retries,
-                    stream=True,
-                    tools=tools,
-                    tool_choice=tool_choice,
-                )
-
-                accumulated_text = ""
-                tool_calls_accumulator: list[dict[str, Any]] = []
-                async for chunk in stream_iterator:
-                    try:
-                        delta = chunk.choices[0].delta
-                        delta_text = getattr(delta, "content", None)
-                        delta_tool_calls = getattr(delta, "tool_calls", None)
-                    except Exception:
-                        delta_text = None
-                        delta_tool_calls = None
-
-                    if delta_text:
-                        accumulated_text += delta_text
-                        await _write_event_asyncio(
-                            writer,
-                            {
-                                "id": req_id,
-                                "event": "delta",
-                                "data": {"text": delta_text},
-                            },
-                        )
-
-                    # Accumulate tool calls from deltas
-                    if delta_tool_calls:
-                        logger.info(
-                            "[LITELLM_BACKEND] Received delta_tool_calls: %s",
-                            delta_tool_calls,
-                        )
-                        for tool_call_delta in delta_tool_calls:
-                            tool_call_index = tool_call_delta.index
-                            # Extend tool_calls_data list if needed
-                            while len(tool_calls_accumulator) <= tool_call_index:
-                                tool_calls_accumulator.append(
-                                    {
-                                        "id": "",
-                                        "type": "function",
-                                        "function": {"name": "", "arguments": ""},
-                                    }
-                                )
-
-                            # Merge delta into accumulated tool call
-                            if tool_call_delta.id:
-                                tool_calls_accumulator[tool_call_index]["id"] = tool_call_delta.id
-                            if tool_call_delta.type:
-                                tool_calls_accumulator[tool_call_index][
-                                    "type"
-                                ] = tool_call_delta.type
-                            if hasattr(tool_call_delta, "function") and tool_call_delta.function:
-                                if tool_call_delta.function.name:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "name"
-                                    ] += tool_call_delta.function.name
-                                if tool_call_delta.function.arguments:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "arguments"
-                                    ] += tool_call_delta.function.arguments
-
-                # Build final response data
-                logger.info(
-                    "[LITELLM_BACKEND] Streaming complete. tool_calls_data=%s, "
-                    "full_text length=%s",
-                    tool_calls_accumulator,
-                    len(accumulated_text),
-                )
-                done_data = {
-                    "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
-                }
-                if tool_calls_accumulator:
-                    done_data["tool_calls"] = tool_calls_accumulator
-
-                await _write_event_asyncio(
-                    writer,
-                    {
-                        "id": req_id,
-                        "event": "done",
-                        "data": done_data,
-                    },
-                )
-                return
-
-            resp = await self._openai.chat(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                num_retries=num_retries,
-                stream=False,
-                tools=tools,
-                tool_choice=tool_choice,
-            )
-            text = ""
-            tool_calls_data = None
-            try:
-                message = resp.choices[0].message
-                text = message.content or ""
-
-                # Extract tool calls if present
-                if hasattr(message, "tool_calls") and message.tool_calls:
-                    tool_calls_data = []
-                    for tc in message.tool_calls:
-                        tool_calls_data.append(
-                            {
-                                "id": tc.id,
-                                "type": tc.type,
-                                "function": {
-                                    "name": tc.function.name,
-                                    "arguments": tc.function.arguments,
-                                },
-                            }
-                        )
-            except Exception:
-                text = ""
-                tool_calls_data = None
-
-            # Build response data
-            done_data = {
-                "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            }
-            if tool_calls_data:
-                done_data["tool_calls"] = tool_calls_data
-
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "done",
-                    "data": done_data,
-                },
-            )
-        except Exception as error:
-            logger.debug("[BROKER] llm.chat error", exc_info=True)
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
-
-    async def _handle_tool_call_asyncio(
-        self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
-    ) -> None:
-        tool_name = params.get("name")
-        tool_args = params.get("args") or {}
-
-        if not isinstance(tool_name, str) or not tool_name:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.name must be a string"},
-                },
-            )
-            return
-        if not isinstance(tool_args, dict):
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.args must be an object"},
-                },
-            )
-            return
-
-        try:
-            result = self._tools.call(tool_name, tool_args)
-        except KeyError:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "ToolNotAllowed",
-                        "message": f"Tool not allowlisted: {tool_name}",
-                    },
-                },
-            )
-            return
-        except Exception as error:
-            logger.debug("[BROKER] tool.call error", exc_info=True)
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
-            return
-
-        await _write_event_asyncio(
-            writer, {"id": req_id, "event": "done", "data": {"result": result}}
-        )
-
-    async def _handle_mcp_list_tools_asyncio(
-        self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
-    ) -> None:
-        server_name = params.get("server")
-        if not isinstance(server_name, str) or not server_name:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.server must be a string"},
-                },
-            )
-            return
-
-        if self._mcp_manager is None:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MCPNotConfigured",
-                        "message": "No broker MCP servers configured",
-                    },
-                },
-            )
-            return
-
-        try:
-            tools = await self._mcp_manager.list_tools(server_name)
-        except KeyError as error:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "NotFound", "message": str(error)},
-                },
-            )
-            return
-        except Exception as error:
-            logger.debug("[BROKER] mcp.list_tools error", exc_info=True)
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
-            return
-
-        await _write_event_asyncio(
-            writer, {"id": req_id, "event": "done", "data": {"tools": tools}}
-        )
-
     async def _handle_events_emit(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
         event_payload = params.get("event")
         if not isinstance(event_payload, dict):
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.event must be an object")
             )
             return
 
@@ -891,552 +542,237 @@ class _BaseBrokerServer:
         except Exception:
             logger.debug("[BROKER] event_handler raised", exc_info=True)
 
-        await _write_event_anyio(byte_stream, {"id": req_id, "event": "done", "data": {"ok": True}})
+        await write_event({"id": request_id, "event": "done", "data": {"ok": True}})
 
     async def _handle_control_request(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
-        """Handle control.request method for HITL requests from container."""
         request_data = params.get("request")
         if not isinstance(request_data, dict):
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.request must be an object"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.request must be an object")
             )
             return
 
         if self._control_handler is None:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "NoControlHandler",
-                        "message": "No control handler configured",
-                    },
-                },
+            await write_event(
+                _broker_error_event(request_id, "NoControlHandler", "No control handler configured")
             )
             return
 
         try:
-            # Send delivered event
-            await _write_event_anyio(byte_stream, {"id": req_id, "event": "delivered"})
-
-            # Call control handler and await response
+            await write_event({"id": request_id, "event": "delivered"})
             response_data = await self._control_handler(request_data)
-
-            # Send response event
-            await _write_event_anyio(
-                byte_stream, {"id": req_id, "event": "response", "data": response_data}
-            )
+            await write_event({"id": request_id, "event": "response", "data": response_data})
         except asyncio.TimeoutError:
-            await _write_event_anyio(
-                byte_stream, {"id": req_id, "event": "timeout", "data": {"timed_out": True}}
-            )
+            await write_event({"id": request_id, "event": "timeout", "data": {"timed_out": True}})
         except Exception as error:
             logger.debug("[BROKER] control.request handler raised", exc_info=True)
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event_from_exception(request_id, error))
 
     async def _handle_llm_chat(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
         provider_name = params.get("provider") or "openai"
         if provider_name != "openai":
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "UnsupportedProvider",
-                        "message": f"Unsupported provider: {provider_name}",
-                    },
-                },
+            await write_event(
+                _broker_error_event(
+                    request_id, "UnsupportedProvider", f"Unsupported provider: {provider_name}"
+                )
             )
             return
 
         model = params.get("model")
         messages = params.get("messages")
-        stream = bool(params.get("stream", False))
-        temperature = params.get("temperature")
-        max_tokens = params.get("max_tokens")
-        num_retries = params.get("num_retries")
-        tools = params.get("tools")
-        tool_choice = params.get("tool_choice")
-
         if not isinstance(model, str) or not model:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.model must be a string"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.model must be a string")
             )
             return
         if not isinstance(messages, list):
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.messages must be a list"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.messages must be a list")
             )
             return
 
+        stream = bool(params.get("stream", False))
+        chat_arguments: dict[str, Any] = {"model": model, "messages": messages, "stream": stream}
+        for optional_chat_argument_name in _OPTIONAL_CHAT_ARGUMENT_NAMES:
+            optional_chat_argument_value = params.get(optional_chat_argument_name)
+            if optional_chat_argument_value is not None:
+                chat_arguments[optional_chat_argument_name] = optional_chat_argument_value
+
         try:
             if stream:
-                stream_iterator = await self._openai.chat(
-                    model=model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    num_retries=num_retries,
-                    stream=True,
-                    tools=tools,
-                    tool_choice=tool_choice,
+                done_data = await self._stream_llm_chat_deltas(
+                    request_id, chat_arguments, write_event
                 )
-
-                accumulated_text = ""
-                tool_calls_accumulator: list[dict[str, Any]] = []
-                async for chunk in stream_iterator:
-                    try:
-                        delta = chunk.choices[0].delta
-                        delta_text = getattr(delta, "content", None)
-                        delta_tool_calls = getattr(delta, "tool_calls", None)
-                    except Exception:
-                        delta_text = None
-                        delta_tool_calls = None
-
-                    if delta_text:
-                        accumulated_text += delta_text
-                        await _write_event_anyio(
-                            byte_stream,
-                            {
-                                "id": req_id,
-                                "event": "delta",
-                                "data": {"text": delta_text},
-                            },
-                        )
-
-                    # Accumulate tool calls from deltas
-                    if delta_tool_calls:
-                        logger.info(
-                            "[LITELLM_BACKEND] Received delta_tool_calls: %s",
-                            delta_tool_calls,
-                        )
-                        for tool_call_delta in delta_tool_calls:
-                            tool_call_index = tool_call_delta.index
-                            # Extend tool_calls_data list if needed
-                            while len(tool_calls_accumulator) <= tool_call_index:
-                                tool_calls_accumulator.append(
-                                    {
-                                        "id": "",
-                                        "type": "function",
-                                        "function": {"name": "", "arguments": ""},
-                                    }
-                                )
-
-                            # Merge delta into accumulated tool call
-                            if tool_call_delta.id:
-                                tool_calls_accumulator[tool_call_index]["id"] = tool_call_delta.id
-                            if tool_call_delta.type:
-                                tool_calls_accumulator[tool_call_index][
-                                    "type"
-                                ] = tool_call_delta.type
-                            if hasattr(tool_call_delta, "function") and tool_call_delta.function:
-                                if tool_call_delta.function.name:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "name"
-                                    ] += tool_call_delta.function.name
-                                if tool_call_delta.function.arguments:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "arguments"
-                                    ] += tool_call_delta.function.arguments
-
-                # Build final response data
-                logger.info(
-                    "[LITELLM_BACKEND] Streaming complete. tool_calls_data=%s, "
-                    "full_text length=%s",
-                    tool_calls_accumulator,
-                    len(accumulated_text),
-                )
-                done_data = {
-                    "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
-                }
-                if tool_calls_accumulator:
-                    done_data["tool_calls"] = tool_calls_accumulator
-
-                await _write_event_anyio(
-                    byte_stream,
-                    {
-                        "id": req_id,
-                        "event": "done",
-                        "data": done_data,
-                    },
-                )
-                return
-
-            resp = await self._openai.chat(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                num_retries=num_retries,
-                stream=False,
-                tools=tools,
-                tool_choice=tool_choice,
-            )
-            text = ""
-            tool_calls_data = None
-            try:
-                message = resp.choices[0].message
-                text = message.content or ""
-
-                # Extract tool calls if present
-                if hasattr(message, "tool_calls") and message.tool_calls:
-                    tool_calls_data = []
-                    for tc in message.tool_calls:
-                        tool_calls_data.append(
-                            {
-                                "id": tc.id,
-                                "type": tc.type,
-                                "function": {
-                                    "name": tc.function.name,
-                                    "arguments": tc.function.arguments,
-                                },
-                            }
-                        )
-            except Exception:
-                text = ""
-                tool_calls_data = None
-
-            # Build response data
-            done_data = {
-                "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            }
-            if tool_calls_data:
-                done_data["tool_calls"] = tool_calls_data
-
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "done",
-                    "data": done_data,
-                },
-            )
+            else:
+                done_data = await self._complete_llm_chat(chat_arguments)
+            await write_event({"id": request_id, "event": "done", "data": done_data})
         except Exception as error:
             logger.debug("[BROKER] llm.chat error", exc_info=True)
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event_from_exception(request_id, error))
+
+    async def _stream_llm_chat_deltas(
+        self,
+        request_id: str,
+        chat_arguments: dict[str, Any],
+        write_event: BrokerEventWriter,
+    ) -> dict[str, Any]:
+        stream_iterator = await self._openai.chat(**chat_arguments)
+
+        accumulated_text = ""
+        tool_calls_accumulator: list[dict[str, Any]] = []
+        async for chunk in stream_iterator:
+            try:
+                delta = chunk.choices[0].delta
+                delta_text = getattr(delta, "content", None)
+                delta_tool_calls = getattr(delta, "tool_calls", None)
+            except Exception:
+                delta_text = None
+                delta_tool_calls = None
+
+            if delta_text:
+                accumulated_text += delta_text
+                await write_event(
+                    {"id": request_id, "event": "delta", "data": {"text": delta_text}}
+                )
+
+            if delta_tool_calls:
+                logger.info("[LITELLM_BACKEND] Received delta_tool_calls: %s", delta_tool_calls)
+                _merge_streamed_tool_call_deltas(tool_calls_accumulator, delta_tool_calls)
+
+        logger.info(
+            "[LITELLM_BACKEND] Streaming complete. tool_calls_data=%s, full_text length=%s",
+            tool_calls_accumulator,
+            len(accumulated_text),
+        )
+        done_data: dict[str, Any] = {"text": accumulated_text, "usage": _empty_usage()}
+        if tool_calls_accumulator:
+            done_data["tool_calls"] = tool_calls_accumulator
+        return done_data
+
+    async def _complete_llm_chat(self, chat_arguments: dict[str, Any]) -> dict[str, Any]:
+        completion = await self._openai.chat(**chat_arguments)
+        text, tool_calls_data = _extract_text_and_tool_calls_from_completion(completion)
+        done_data: dict[str, Any] = {"text": text, "usage": _empty_usage()}
+        if tool_calls_data:
+            done_data["tool_calls"] = tool_calls_data
+        return done_data
 
     async def _handle_tool_call(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
         tool_name = params.get("name")
         tool_args = params.get("args") or {}
 
         if not isinstance(tool_name, str) or not tool_name:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.name must be a string"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.name must be a string")
             )
             return
         if not isinstance(tool_args, dict):
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.args must be an object"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.args must be an object")
             )
             return
 
         try:
             result = self._tools.call(tool_name, tool_args)
         except KeyError:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "ToolNotAllowed",
-                        "message": f"Tool not allowlisted: {tool_name}",
-                    },
-                },
+            await write_event(
+                _broker_error_event(
+                    request_id, "ToolNotAllowed", f"Tool not allowlisted: {tool_name}"
+                )
             )
             return
         except Exception as error:
             logger.debug("[BROKER] tool.call error", exc_info=True)
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event_from_exception(request_id, error))
             return
 
-        await _write_event_anyio(
-            byte_stream, {"id": req_id, "event": "done", "data": {"result": result}}
+        await write_event({"id": request_id, "event": "done", "data": {"result": result}})
+
+    async def _write_error_when_mcp_is_not_configured(
+        self, request_id: str, write_event: BrokerEventWriter
+    ) -> bool:
+        if self._mcp_manager is not None:
+            return False
+        await write_event(
+            _broker_error_event(request_id, "MCPNotConfigured", "No broker MCP servers configured")
         )
+        return True
 
     async def _handle_mcp_list_tools(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
         server_name = params.get("server")
         if not isinstance(server_name, str) or not server_name:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.server must be a string"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.server must be a string")
             )
             return
 
-        if self._mcp_manager is None:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MCPNotConfigured",
-                        "message": "No broker MCP servers configured",
-                    },
-                },
-            )
+        if await self._write_error_when_mcp_is_not_configured(request_id, write_event):
             return
 
         try:
             tools = await self._mcp_manager.list_tools(server_name)
         except KeyError as error:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "NotFound", "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event(request_id, "NotFound", str(error)))
             return
         except Exception as error:
             logger.debug("[BROKER] mcp.list_tools error", exc_info=True)
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event_from_exception(request_id, error))
             return
 
-        await _write_event_anyio(
-            byte_stream, {"id": req_id, "event": "done", "data": {"tools": tools}}
-        )
-
-    async def _handle_mcp_call_tool_asyncio(
-        self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
-    ) -> None:
-        server_name = params.get("server")
-        tool_name = params.get("name")
-        tool_args = params.get("args") or {}
-
-        if not isinstance(server_name, str) or not server_name:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.server must be a string"},
-                },
-            )
-            return
-        if not isinstance(tool_name, str) or not tool_name:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.name must be a string"},
-                },
-            )
-            return
-        if not isinstance(tool_args, dict):
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.args must be an object"},
-                },
-            )
-            return
-
-        if self._mcp_manager is None:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MCPNotConfigured",
-                        "message": "No broker MCP servers configured",
-                    },
-                },
-            )
-            return
-
-        try:
-            result = await self._mcp_manager.call_tool(server_name, tool_name, tool_args)
-        except KeyError as error:
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "NotFound", "message": str(error)},
-                },
-            )
-            return
-        except Exception as error:
-            logger.debug("[BROKER] mcp.call_tool error", exc_info=True)
-            await _write_event_asyncio(
-                writer,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
-            return
-
-        await _write_event_asyncio(
-            writer, {"id": req_id, "event": "done", "data": {"result": result}}
-        )
+        await write_event({"id": request_id, "event": "done", "data": {"tools": tools}})
 
     async def _handle_mcp_call_tool(
-        self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
+        self, request_id: str, params: dict[str, Any], write_event: BrokerEventWriter
     ) -> None:
         server_name = params.get("server")
         tool_name = params.get("name")
         tool_args = params.get("args") or {}
 
         if not isinstance(server_name, str) or not server_name:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.server must be a string"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.server must be a string")
             )
             return
         if not isinstance(tool_name, str) or not tool_name:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.name must be a string"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.name must be a string")
             )
             return
         if not isinstance(tool_args, dict):
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.args must be an object"},
-                },
+            await write_event(
+                _broker_error_event(request_id, "BadRequest", "params.args must be an object")
             )
             return
 
-        if self._mcp_manager is None:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MCPNotConfigured",
-                        "message": "No broker MCP servers configured",
-                    },
-                },
-            )
+        if await self._write_error_when_mcp_is_not_configured(request_id, write_event):
             return
 
         try:
             result = await self._mcp_manager.call_tool(server_name, tool_name, tool_args)
         except KeyError as error:
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "NotFound", "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event(request_id, "NotFound", str(error)))
             return
         except Exception as error:
             logger.debug("[BROKER] mcp.call_tool error", exc_info=True)
-            await _write_event_anyio(
-                byte_stream,
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                },
-            )
+            await write_event(_broker_error_event_from_exception(request_id, error))
             return
 
-        await _write_event_anyio(
-            byte_stream, {"id": req_id, "event": "done", "data": {"result": result}}
-        )
+        await write_event({"id": request_id, "event": "done", "data": {"result": result}})
 
 
 class BrokerServer(_BaseBrokerServer):
     """
     Local broker server that listens on a Unix domain socket.
 
-    Protocol (NDJSON):
+    Protocol (length-prefixed JSON):
       request: {"id":"...","method":"llm.chat","params":{...}}
       response stream:
         {"id":"...","event":"delta","data":{"text":"..."}}
@@ -1454,6 +790,7 @@ class BrokerServer(_BaseBrokerServer):
         mcp_manager: Optional[BrokerMCPManager] = None,
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
+        control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -1461,14 +798,14 @@ class BrokerServer(_BaseBrokerServer):
             mcp_manager=mcp_manager,
             broker_mcp_servers=broker_mcp_servers,
             event_handler=event_handler,
+            control_handler=control_handler,
         )
         self.socket_path = Path(socket_path)
         self._server: Optional[asyncio.AbstractServer] = None
 
     async def start(self) -> None:
-        # Most platforms enforce a short maximum length for AF_UNIX socket paths.
-        # Keep a conservative bound to avoid opaque "AF_UNIX path too long" errors.
-        if len(str(self.socket_path)) > 90:
+        maximum_portable_unix_socket_path_length = 90
+        if len(str(self.socket_path)) > maximum_portable_unix_socket_path_length:
             raise ValueError(
                 f"Broker socket path too long for AF_UNIX: {self.socket_path} "
                 f"(len={len(str(self.socket_path))})"
@@ -1496,415 +833,18 @@ class BrokerServer(_BaseBrokerServer):
 
         await super().aclose()
 
-        if self._server is not None:
-            self._server.close()
-            try:
-                await self._server.wait_closed()
-            finally:
-                self._server = None
-
         try:
             if self.socket_path.exists():
                 self.socket_path.unlink()
         except Exception:
             logger.debug("[BROKER] Failed to unlink socket path", exc_info=True)
 
-    async def _handle_connection_asyncio(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-    ) -> None:
-        try:
-            request_payload = await read_message(reader)
-            request_id = request_payload.get("id")
-            request_method = request_payload.get("method")
-            request_params = request_payload.get("params") or {}
-
-            async def write_event(event: dict[str, Any]) -> None:
-                await write_message(writer, event)
-
-            if not request_id or not request_method:
-                await write_event(
-                    {
-                        "id": request_id or "",
-                        "event": "error",
-                        "error": {"type": "BadRequest", "message": "Missing id/method"},
-                    }
-                )
-                return
-
-            if request_method == "events.emit":
-                await self._handle_events_emit_asyncio(request_id, request_params, write_event)
-                return
-
-            if request_method == "llm.chat":
-                await self._handle_llm_chat_asyncio(request_id, request_params, write_event)
-                return
-
-            if request_method == "tool.call":
-                await self._handle_tool_call_asyncio(request_id, request_params, write_event)
-                return
-
-            if request_method == "mcp.list_tools":
-                await self._handle_mcp_list_tools_asyncio(request_id, request_params, write_event)
-                return
-
-            if request_method == "mcp.call_tool":
-                await self._handle_mcp_call_tool_asyncio(request_id, request_params, write_event)
-                return
-
-            await write_event(
-                {
-                    "id": request_id,
-                    "event": "error",
-                    "error": {
-                        "type": "MethodNotFound",
-                        "message": f"Unknown method: {request_method}",
-                    },
-                }
-            )
-
-        except Exception as error:
-            logger.debug("[BROKER] Connection handler error", exc_info=True)
-            try:
-                await write_message(
-                    writer,
-                    {
-                        "id": "",
-                        "event": "error",
-                        "error": {"type": type(error).__name__, "message": str(error)},
-                    },
-                )
-            except Exception:
-                logger.debug(
-                    "[BROKER] Failed writing error response to UDS asyncio writer",
-                    exc_info=True,
-                )
-        finally:
-            try:
-                writer.close()
-                await writer.wait_closed()
-            except Exception:
-                logger.debug("[BROKER] Failed closing UDS asyncio writer", exc_info=True)
-
-    async def _handle_events_emit_asyncio(
-        self,
-        req_id: str,
-        params: dict[str, Any],
-        write_event: Callable[[dict[str, Any]], Awaitable[None]],
-    ) -> None:
-        event_payload = params.get("event")
-        if not isinstance(event_payload, dict):
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
-                }
-            )
-            return
-
-        try:
-            if self._event_handler is not None:
-                self._event_handler(event_payload)
-        except Exception:
-            logger.debug("[BROKER] event_handler raised", exc_info=True)
-
-        await write_event({"id": req_id, "event": "done", "data": {"ok": True}})
-
-    async def _handle_tool_call_asyncio(
-        self,
-        req_id: str,
-        params: dict[str, Any],
-        write_event: Callable[[dict[str, Any]], Awaitable[None]],
-    ) -> None:
-        tool_name = params.get("name")
-        tool_args = params.get("args") or {}
-
-        if not isinstance(tool_name, str) or not tool_name:
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.name must be a string"},
-                }
-            )
-            return
-        if not isinstance(tool_args, dict):
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.args must be an object"},
-                }
-            )
-            return
-
-        try:
-            result = self._tools.call(tool_name, tool_args)
-        except KeyError:
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "ToolNotAllowed",
-                        "message": f"Tool not allowlisted: {tool_name}",
-                    },
-                }
-            )
-            return
-        except Exception as error:
-            logger.debug("[BROKER] tool.call error", exc_info=True)
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                }
-            )
-            return
-
-        await write_event({"id": req_id, "event": "done", "data": {"result": result}})
-
-    async def _handle_llm_chat_asyncio(
-        self,
-        req_id: str,
-        params: dict[str, Any],
-        write_event: Callable[[dict[str, Any]], Awaitable[None]],
-    ) -> None:
-        provider_name = params.get("provider") or "openai"
-        if provider_name != "openai":
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {
-                        "type": "UnsupportedProvider",
-                        "message": f"Unsupported provider: {provider_name}",
-                    },
-                }
-            )
-            return
-
-        model = params.get("model")
-        messages = params.get("messages")
-        stream = bool(params.get("stream", False))
-        temperature = params.get("temperature")
-        max_tokens = params.get("max_tokens")
-        num_retries = params.get("num_retries")
-        tools = params.get("tools")
-        tool_choice = params.get("tool_choice")
-
-        if not isinstance(model, str) or not model:
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.model must be a string"},
-                }
-            )
-            return
-        if not isinstance(messages, list):
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.messages must be a list"},
-                }
-            )
-            return
-
-        try:
-            if stream:
-                # Build kwargs for OpenAI chat call
-                chat_kwargs = {
-                    "model": model,
-                    "messages": messages,
-                    "stream": True,
-                }
-                if temperature is not None:
-                    chat_kwargs["temperature"] = temperature
-                if max_tokens is not None:
-                    chat_kwargs["max_tokens"] = max_tokens
-                if num_retries is not None:
-                    chat_kwargs["num_retries"] = num_retries
-                if tools is not None:
-                    chat_kwargs["tools"] = tools
-                    logger.info("[BROKER_SERVER] Added %s tools to chat_kwargs", len(tools))
-                else:
-                    logger.warning("[BROKER_SERVER] No tools to add to chat_kwargs")
-                if tool_choice is not None:
-                    chat_kwargs["tool_choice"] = tool_choice
-                    logger.info(
-                        "[BROKER_SERVER] Added tool_choice=%s to chat_kwargs",
-                        tool_choice,
-                    )
-                else:
-                    logger.warning("[BROKER_SERVER] No tool_choice to add")
-
-                logger.info(
-                    "[BROKER_SERVER] Calling backend.chat() with %s kwargs: %s",
-                    len(chat_kwargs),
-                    list(chat_kwargs.keys()),
-                )
-                stream_iterator = await self._openai.chat(**chat_kwargs)
-
-                accumulated_text = ""
-                tool_calls_accumulator: list[dict[str, Any]] = []
-                async for chunk in stream_iterator:
-                    try:
-                        delta = chunk.choices[0].delta
-                        delta_text = getattr(delta, "content", None)
-                        delta_tool_calls = getattr(delta, "tool_calls", None)
-                    except Exception:
-                        delta_text = None
-                        delta_tool_calls = None
-
-                    if delta_text:
-                        accumulated_text += delta_text
-                        await write_event(
-                            {
-                                "id": req_id,
-                                "event": "delta",
-                                "data": {"text": delta_text},
-                            }
-                        )
-
-                    # Accumulate tool calls from deltas
-                    if delta_tool_calls:
-                        logger.info(
-                            "[LITELLM_BACKEND] Received delta_tool_calls: %s",
-                            delta_tool_calls,
-                        )
-                        for tool_call_delta in delta_tool_calls:
-                            tool_call_index = tool_call_delta.index
-                            # Extend tool_calls_data list if needed
-                            while len(tool_calls_accumulator) <= tool_call_index:
-                                tool_calls_accumulator.append(
-                                    {
-                                        "id": "",
-                                        "type": "function",
-                                        "function": {"name": "", "arguments": ""},
-                                    }
-                                )
-
-                            # Merge delta into accumulated tool call
-                            if tool_call_delta.id:
-                                tool_calls_accumulator[tool_call_index]["id"] = tool_call_delta.id
-                            if tool_call_delta.type:
-                                tool_calls_accumulator[tool_call_index][
-                                    "type"
-                                ] = tool_call_delta.type
-                            if hasattr(tool_call_delta, "function") and tool_call_delta.function:
-                                if tool_call_delta.function.name:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "name"
-                                    ] += tool_call_delta.function.name
-                                if tool_call_delta.function.arguments:
-                                    tool_calls_accumulator[tool_call_index]["function"][
-                                        "arguments"
-                                    ] += tool_call_delta.function.arguments
-
-                # Build final response data
-                logger.info(
-                    "[LITELLM_BACKEND] Streaming complete. tool_calls_data=%s, "
-                    "full_text length=%s",
-                    tool_calls_accumulator,
-                    len(accumulated_text),
-                )
-                done_data = {
-                    "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
-                }
-                if tool_calls_accumulator:
-                    done_data["tool_calls"] = tool_calls_accumulator
-
-                await write_event(
-                    {
-                        "id": req_id,
-                        "event": "done",
-                        "data": done_data,
-                    }
-                )
-                return
-
-            # Build kwargs for OpenAI chat call
-            chat_kwargs = {
-                "model": model,
-                "messages": messages,
-                "stream": False,
-            }
-            if temperature is not None:
-                chat_kwargs["temperature"] = temperature
-            if max_tokens is not None:
-                chat_kwargs["max_tokens"] = max_tokens
-            if num_retries is not None:
-                chat_kwargs["num_retries"] = num_retries
-            if tools is not None:
-                chat_kwargs["tools"] = tools
-            if tool_choice is not None:
-                chat_kwargs["tool_choice"] = tool_choice
-
-            resp = await self._openai.chat(**chat_kwargs)
-
-            text = ""
-            tool_calls_data = None
-            try:
-                message = resp.choices[0].message
-                text = message.content or ""
-
-                # Extract tool calls if present
-                if hasattr(message, "tool_calls") and message.tool_calls:
-                    tool_calls_data = []
-                    for tc in message.tool_calls:
-                        tool_calls_data.append(
-                            {
-                                "id": tc.id,
-                                "type": tc.type,
-                                "function": {
-                                    "name": tc.function.name,
-                                    "arguments": tc.function.arguments,
-                                },
-                            }
-                        )
-            except Exception:
-                text = ""
-                tool_calls_data = None
-
-            # Build response data
-            done_data = {
-                "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-            }
-            if tool_calls_data:
-                done_data["tool_calls"] = tool_calls_data
-
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "done",
-                    "data": done_data,
-                }
-            )
-        except Exception as error:
-            logger.debug("[BROKER] llm.chat error", exc_info=True)
-            await write_event(
-                {
-                    "id": req_id,
-                    "event": "error",
-                    "error": {"type": type(error).__name__, "message": str(error)},
-                }
-            )
-
 
 class TcpBrokerServer(_BaseBrokerServer):
     """
     Broker server that listens on TCP (optionally TLS).
 
-    Protocol is the same NDJSON framing used by the UDS broker.
+    Protocol is the same length-prefixed JSON framing used by the UDS broker.
     """
 
     def __init__(
@@ -1935,10 +875,8 @@ class TcpBrokerServer(_BaseBrokerServer):
         self._serve_task: Optional[asyncio.Task[None]] = None
 
     async def start(self) -> None:
-        # Create AnyIO TCP listener (doesn't block, just binds to port)
         self._listener = await anyio.create_tcp_listener(local_host=self.host, local_port=self.port)
 
-        # Get the bound port
         try:
             sockname = self._listener.extra(anyio.abc.SocketAttribute.raw_socket).getsockname()
             self.bound_port = int(sockname[1])
@@ -1947,16 +885,8 @@ class TcpBrokerServer(_BaseBrokerServer):
 
         scheme = "tls" if self.ssl_context is not None else "tcp"
         listen_port = self.bound_port if self.bound_port is not None else self.port
-        logger.info(
-            "[BROKER] Listening on %s: %s:%s",
-            scheme,
-            self.host,
-            listen_port,
-        )
+        logger.info("[BROKER] Listening on %s: %s:%s", scheme, self.host, listen_port)
 
-        # Unlike asyncio's start_server(), AnyIO listeners don't automatically start
-        # serving on enter; they require an explicit serve() loop. Run it in the
-        # background for the duration of the async context manager.
         if self._serve_task is None or self._serve_task.done():
             self._serve_task = asyncio.create_task(self.serve(), name="tactus-broker-tcp-serve")
 
