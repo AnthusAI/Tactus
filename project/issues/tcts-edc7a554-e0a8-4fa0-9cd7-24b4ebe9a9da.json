@@ -1,7 +1,7 @@
 {
   "id": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
   "title": "Procedures without a policy file behave as they do today",
-  "description": "As a maintainer of existing procedures, I want the default policy to reproduce current behavior, so that upgrading Tactus changes nothing until I write a policy.\n\nFeature: Default policy preserves behavior\n\nScenario: Existing allow-listed host tool still works\n  Given a procedure with no policy file that calls an allow-listed host tool\n  When it runs\n  Then the call succeeds\n\nScenario: Host tool outside the allow list is still refused\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is denied\n\nScenario: Configured model call still works\n  Given a procedure with no policy file and an agent using a configured model\n  When the agent takes a turn\n  Then the model call succeeds",
+  "description": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no policy file\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy file\n  When it runs\n  Then no policy decision events are emitted",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -15,13 +15,13 @@
       "type": "blocked-by"
     },
     {
-      "target": "tcts-2ffde7e0-9b3e-4266-9096-12d42ce8d66f",
+      "target": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
       "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T17:34:57.353615Z",
-  "updated_at": "2026-12-07T18:54:56.853506Z",
+  "updated_at": "2026-12-07T21:46:10.824943Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

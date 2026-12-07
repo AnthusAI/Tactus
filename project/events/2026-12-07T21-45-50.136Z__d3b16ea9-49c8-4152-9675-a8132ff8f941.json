@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "d3b16ea9-49c8-4152-9675-a8132ff8f941",
+  "issue_id": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:50.136Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As a maintainer of existing procedures, I want the default policy to reproduce current behavior, so that upgrading Tactus changes nothing until I write a policy.\n\nFeature: Default policy preserves behavior\n\nScenario: Existing allow-listed host tool still works\n  Given a procedure with no policy file that calls an allow-listed host tool\n  When it runs\n  Then the call succeeds\n\nScenario: Host tool outside the allow list is still refused\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is denied\n\nScenario: Configured model call still works\n  Given a procedure with no policy file and an agent using a configured model\n  When the agent takes a turn\n  Then the model call succeeds",
+        "to": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no policy file\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy file\n  When it runs\n  Then no policy decision events are emitted"
+      }
+    }
+  }
+}

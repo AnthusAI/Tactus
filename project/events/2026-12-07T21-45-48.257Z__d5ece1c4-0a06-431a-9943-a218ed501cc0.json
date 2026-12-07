@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d5ece1c4-0a06-431a-9943-a218ed501cc0",
+  "issue_id": "tcts-73fedb8d-2552-4562-8a7f-3476089da3a7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:48.257Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Gateway requests are decided by the same Dogwood policy",
+    "description": "As an operator, I want outbound requests from a sandboxed run decided by the procedure's Dogwood policy, so that network access follows the same rules and history as every other action.\n\nFeature: Policy-decided egress\n\nScenario: Forbidden request is refused with the rule's identity\n  Given a container run with a declared destination and a policy that forbids a method on it\n  When sandboxed code sends that method to the destination\n  Then the request is refused with a forbidden status\n  And the response carries the rule's identifier and description\n\nScenario: Egress shares the run's history\n  Given a policy that forbids outbound posts once a named tool has been called\n  And the tool has been called in the run\n  When sandboxed code sends an outbound post\n  Then the request is refused\n\nScenario: Decision is recorded\n  Given a container run that makes a gateway request\n  When the run completes\n  Then its events include the policy decision for that request",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "tcts-27a2b904-2d5d-466b-ba1c-ec17a9576c69",
   "title": "Every policy decision is recorded with the rule that made it",
-  "description": "As an operator, I want each permit and deny recorded with its rule, so that I can audit a run and explain any refusal after the fact.\n\nFeature: Policy decision audit\n\nScenario: Permit is recorded\n  Given a run in which a permitted action occurs\n  When the run completes\n  Then its events include the action, the resource and a permit decision\n\nScenario: Deny is recorded with the rule\n  Given a run in which an action is denied by a rule\n  When the run completes\n  Then its events include the action, the resource, a deny decision and the rule's identifier\n\nScenario: All four action kinds are covered\n  Given a run that makes a model call, a host tool call, an MCP tool call and a gateway request\n  When the run completes\n  Then its events include one decision for each",
+  "description": "As an operator, I want each permit and deny recorded with its rule, so that I can audit a run and explain any refusal after the fact.\n\nFeature: Policy decision audit\n\nScenario: Permit is recorded\n  Given a run under a policy in which a permitted action occurs\n  When the run completes\n  Then its events include the action, the resource and a permit decision\n\nScenario: Deny is recorded with the rule\n  Given a run in which an action is denied by a rule\n  When the run completes\n  Then its events include the action, the resource, a deny decision and the rule's identifier\n\nScenario: Every kind of action is covered\n  Given a run that makes a model call, a tool call, an MCP tool call and a sub-procedure call\n  When the run completes\n  Then its events include one decision for each\n\nScenario: Recorded on both run paths\n  Given the same procedure run without a container and with one\n  When each run completes\n  Then both have the decision events\n\nScenario: Recorded events hold no secrets\n  Given an action whose inputs include a credential\n  When the decision is recorded\n  Then the recorded event does not contain the credential's value",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -15,13 +15,13 @@
       "type": "blocked-by"
     },
     {
-      "target": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+      "target": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
       "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T17:34:57.785270Z",
-  "updated_at": "2026-12-07T18:54:59.440648Z",
+  "updated_at": "2026-12-07T21:46:10.469145Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

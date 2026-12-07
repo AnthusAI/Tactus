@@ -1,7 +1,7 @@
 {
   "id": "tcts-b50bc750-a40f-4311-b8c5-57fbaed19ea2",
   "title": "An invalid policy stops the run before anything executes",
-  "description": "As an operator, I want a broken policy to fail closed, so that a typo never results in a run with no policy.\n\nFeature: Policy validation fails closed\n\nScenario: Malformed policy file\n  Given a policy file that cannot be parsed\n  When the run starts\n  Then the run fails before the procedure executes\n  And the error points to the location of the problem\n\nScenario: Policy names an unknown action\n  Given a policy rule that names an action Tactus does not define\n  When the run starts\n  Then the run fails and lists the valid actions\n\nScenario: Policy can be checked without running\n  Given a policy file\n  When the operator runs sandbox validation\n  Then the result reports whether the policy is valid",
+  "description": "As an operator, I want a broken policy to fail closed, so that a typo never results in a run with no policy.\n\nFeature: Policy validation fails closed\n\nScenario: Policy that does not parse\n  Given a Dogwood policy file with a syntax error\n  When the run starts\n  Then the run fails before the procedure executes\n  And the error gives the file, the line and Dogwood's diagnostic\n\nScenario: Policy names an action the procedure does not have\n  Given a policy that refers to a tool the procedure does not declare\n  When the run starts\n  Then the run fails and names the unknown action\n\nScenario: Policy file is configured but missing\n  Given configuration that names a policy file that does not exist\n  When the run starts\n  Then the run fails and does not run without a policy\n\nScenario: Error while evaluating a rule denies\n  Given a policy whose rule reads an input field with the wrong type\n  When the action is attempted\n  Then the action is denied",
   "type": "story",
   "status": "open",
   "priority": 2,
@@ -13,11 +13,15 @@
     {
       "target": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
       "type": "blocked-by"
+    },
+    {
+      "target": "tcts-3717c4c0-a939-4ad9-a736-e472505b8814",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T17:34:58.247798Z",
-  "updated_at": "2026-12-07T18:54:57.446156Z",
+  "updated_at": "2026-12-07T21:46:11.169189Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

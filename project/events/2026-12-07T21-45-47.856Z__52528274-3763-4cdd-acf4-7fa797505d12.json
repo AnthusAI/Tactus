@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "52528274-3763-4cdd-acf4-7fa797505d12",
+  "issue_id": "tcts-b8268ffd-9b71-4f3d-abb8-cc62916dc4fd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:47.856Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A rule can require human approval before an action",
+    "description": "As an operator, I want to forbid an action unless a person approved it earlier in the run, so that Human.approve is enforced by policy and not only by the procedure's own control flow.\n\nFeature: Approval-gated actions\n\nScenario: Action denied before approval\n  Given a policy that forbids a tool unless a human approval was granted earlier in the run\n  When the agent calls the tool before any approval\n  Then the call is denied with the rule's identifier and description\n\nScenario: Action permitted after approval\n  Given the same policy\n  And a person approved the request through Human.approve\n  When the agent calls the tool\n  Then the call is permitted\n\nScenario: A rejection does not unlock the action\n  Given the same policy\n  And a person rejected the request\n  When the agent calls the tool\n  Then the call is denied\n\nScenario: Approval expires\n  Given a policy that requires the approval to be within the last hour\n  And the approval was granted more than an hour ago\n  When the agent calls the tool\n  Then the call is denied",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

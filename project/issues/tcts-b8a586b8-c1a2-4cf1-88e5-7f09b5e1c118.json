@@ -1,7 +1,7 @@
 {
   "id": "tcts-b8a586b8-c1a2-4cf1-88e5-7f09b5e1c118",
-  "title": "Publish the sandbox security model page",
-  "description": "Document the layers (Lua sandbox, container, broker, gateway, policy), the threat model, the default posture, and what each configuration option weakens or strengthens. Include the orchestrator guidance deferred from milestone 1 (security groups, NetworkPolicy). Link it from the README sandbox section.",
+  "title": "Publish the security model page",
+  "description": "Document the layers and what each one is for: the Lua sandbox (procedure code cannot reach the host), Dogwood policy in the runtime (what agents may do, on every run), and the optional Docker sandbox with its broker, sealed network, gateway and credential injection (containment of untrusted native code). State the threat model, the default posture, what applies with and without a container, the limit that in-process Python tools are trusted code when no container is used, and guidance for orchestrators. Present them as the four-layer stack in the initiative description, with a diagram. Link it from the README.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -11,17 +11,13 @@
   "labels": [],
   "dependencies": [
     {
-      "target": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
-      "type": "blocked-by"
-    },
-    {
       "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
       "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T17:35:06.875747Z",
-  "updated_at": "2026-12-07T18:55:29.235927Z",
+  "updated_at": "2026-12-07T21:46:02.940939Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

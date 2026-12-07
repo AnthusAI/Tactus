@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "5abb68d7-f153-40a2-9baa-2eaa94f3bfae",
+  "issue_id": "tcts-6fa0be4e-f2ad-4f6b-be1b-e4c682c869c6",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:53.069Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a policy that allows at most three successful posts to a destination per ten minutes\n  When sandboxed code makes four posts within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next post succeeds\n\nScenario: Failed upstream calls do not count\n  Given a post that the destination rejected with an error\n  When the cap is evaluated\n  Then that post is not counted",
+        "to": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood a tool or an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a Dogwood policy that allows at most three successful calls to a tool per ten minutes\n  When the agent calls the tool four times within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next call succeeds\n\nScenario: Failed calls do not count\n  Given a tool call that failed\n  When the cap is evaluated\n  Then that call is not counted\n\nScenario: A cap can sum a value\n  Given a policy that limits the total of an input field across calls in a window\n  When calls whose values exceed the total are attempted\n  Then the call that would exceed the total is denied\n\nScenario: Enforced without a container\n  Given the same policy and a run without the Docker sandbox\n  When the cap is exceeded\n  Then the call is denied"
+      },
+      "priority": {
+        "from": 2,
+        "to": 1
+      }
+    }
+  }
+}

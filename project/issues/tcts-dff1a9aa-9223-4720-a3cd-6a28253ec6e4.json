@@ -1,0 +1,30 @@
+{
+  "id": "tcts-dff1a9aa-9223-4720-a3cd-6a28253ec6e4",
+  "title": "A policy is enforced the same with or without the Docker sandbox",
+  "description": "As an operator, I want one policy to govern a procedure however it is run, so that protection does not depend on remembering to use a container.\n\nFeature: Policy enforcement independent of the sandbox\n\nScenario: Enforced without a container\n  Given a procedure with a policy that forbids a tool\n  When the procedure runs without the Docker sandbox and the agent calls that tool\n  Then the call is denied with the rule's identifier and description\n  And the tool is not invoked\n\nScenario: Enforced with a container\n  Given the same procedure and policy\n  When the procedure runs in the Docker sandbox and the agent calls that tool\n  Then the call is denied with the same rule identifier and description\n\nScenario: Same decisions on both paths\n  Given a procedure that makes a model call, a tool call and an MCP tool call under a policy\n  When it runs once without a container and once with one\n  Then the recorded decisions are the same on both runs\n\nScenario: Embedding applications are covered\n  Given an application that runs a procedure through the Tactus runtime API\n  When the procedure has a policy\n  Then the policy is enforced without the application doing anything further",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T21:45:45.729421Z",
+  "updated_at": "2026-12-07T21:46:09.392764Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

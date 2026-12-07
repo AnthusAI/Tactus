@@ -1,7 +1,7 @@
 {
   "id": "tcts-2ffde7e0-9b3e-4266-9096-12d42ce8d66f",
-  "title": "Consolidate the duplicated broker request handlers behind the policy check",
-  "description": "broker/server.py handles each method in several parallel code paths (anyio, asyncio, and a second server class). Route them through one dispatch function so the policy check is added once. Behavior must not change; existing broker tests stay green.",
+  "title": "Consolidate the duplicated broker request handlers",
+  "description": "Built in PR 126: broker/server.py handled each method in several parallel code paths, and they now go through one dispatch function. In the revised plan this serves container runs: it is the single place where the host side applies the run's policy decision to requests that arrive from inside the container. Behavior is unchanged; existing broker tests stay green.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -12,7 +12,7 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-07T17:34:59.089526Z",
-  "updated_at": "2026-12-07T17:34:59.089888Z",
+  "updated_at": "2026-12-07T21:45:51.587868Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "77575567-c2cc-4c56-8304-18502577adaf",
+  "issue_id": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:46:15.051Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "labels": {
+        "from": [
+          "track-policy"
+        ],
+        "to": [
+          "track-core"
+        ]
+      }
+    }
+  }
+}
