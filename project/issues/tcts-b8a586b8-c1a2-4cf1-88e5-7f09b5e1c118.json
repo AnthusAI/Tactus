@@ -7,12 +7,21 @@
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-07T17:35:06.875747Z",
-  "updated_at": "2026-12-07T17:35:06.876233Z",
+  "updated_at": "2026-12-07T18:55:29.235927Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

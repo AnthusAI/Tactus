@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "42add15f-569f-4e30-b724-3a43c4cf9d91",
+  "issue_id": "tcts-445d6a9c-8526-4dc9-a8ef-26a87a5bf80b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:06.922Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Update in-repo documentation for the egress gateway",
+    "description": "Lands with this milestone's stories. Update docs/SANDBOXING.md (gateway, declared destinations, refusals), docs/CONFIGURATION.md (sandbox.egress schema with a complete example), docs/TOOLS.md (how sandboxed tools reach the network), SPECIFICATION.md, the README, llms.txt, and the tactus sandbox validate section of the CLI documentation. Add or update a runnable example under examples/ that calls a declared destination.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

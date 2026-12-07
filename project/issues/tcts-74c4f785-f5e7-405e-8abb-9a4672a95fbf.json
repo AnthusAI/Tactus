@@ -1,23 +1,20 @@
 {
   "id": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
   "title": "Milestone 4: One policy decision point in the broker",
-  "description": "Purpose: make what a procedure may do a single reviewable statement instead of allow lists spread through code, and tell the agent why something was refused.\n\nReasoning: after milestones 1 to 3 every privileged action already passes through the broker: model calls, host tool calls, MCP tool calls and gateway requests. Putting one check in front of all four gives uniform enforcement, one audit record format, and a seam where stronger engines can be plugged in later without touching the broker again. Returning the denying rule's identifier and description, as Strands Box does, lets an agent adapt instead of retrying.\n\nHow: (a) define a PolicyEngine interface: given an action (llm.chat, tool.call, mcp.call_tool, egress.request), a resource (model, tool name, server and tool, destination with method and path) and context (procedure, run, arguments summary), return permit or deny with a rule identifier and description; (b) ship a built-in allow-list engine in core that reproduces today's behavior from existing configuration, so no policy file means no behavior change; (c) add an optional policy file for the built-in engine (YAML: ordered permit and forbid entries with id and description, forbid wins); (d) call the engine at the four broker entry points and emit a policy.decision event for each; (e) surface denials to the caller as a typed error carrying the rule id and description, mapped to HTTP 403 at the gateway; (f) validate policy at startup and fail closed on error.\n\nDefinition of done: all four action kinds are checked by one engine, a forbid rule blocks its action and the caller sees which rule, every decision is in the run's events, and procedures with no policy file behave exactly as before.\n\nNot included: Cedar or Dogwood syntax (milestone 5 and 6); rules that depend on earlier actions (milestone 5).",
+  "description": "Purpose: make what a procedure may do a single reviewable statement instead of allow lists spread through code, and tell the agent why something was refused.\n\nReasoning: after milestones 1 to 3 every privileged action already passes through the broker: model calls, host tool calls, MCP tool calls and gateway requests. Putting one check in front of all four gives uniform enforcement, one audit record format, and a seam where stronger engines can be plugged in later without touching the broker again. Returning the denying rule's identifier and description, as Strands Box does, lets an agent adapt instead of retrying.\n\nHow: (a) define a PolicyEngine interface: given an action (llm.chat, tool.call, mcp.call_tool, egress.request), a resource (model, tool name, server and tool, destination with method and path) and context (procedure, run, arguments summary), return permit or deny with a rule identifier and description; (b) ship a built-in allow-list engine in core that reproduces today's behavior from existing configuration, so no policy file means no behavior change; (c) add an optional policy file for the built-in engine (YAML: ordered permit and forbid entries with id and description, forbid wins); (d) call the engine at the four broker entry points and emit a policy.decision event for each; (e) surface denials to the caller as a typed error carrying the rule id and description, mapped to HTTP 403 at the gateway; (f) validate policy at startup and fail closed on error.\n\nDefinition of done: all four action kinds are checked by one engine, a forbid rule blocks its action and the caller sees which rule, every decision is in the run's events, and procedures with no policy file behave exactly as before.\n\nNot included: Cedar or Dogwood syntax (milestone 5 and 6); rules that depend on earlier actions (milestone 5).\n\nSequence: policy track, first milestone. Not blocked by any other milestone, so it starts on day one alongside Milestone 1. Start in parallel: the PolicyEngine interface (tcts-2e8c2a) and the broker dispatch consolidation (tcts-2ffde7); land the consolidation early because the gateway listener also hooks into the dispatch path. After both: default policy preserves behavior (tcts-edc7a5), with invalid policy fails closed (tcts-b50bc7) in parallel. After the default policy story and Milestone 2 (tcts-66e353): forbid rule (tcts-84d56b) and decision audit (tcts-27a2b9), in parallel. Those two include gateway scenarios, which is the only reason they wait for Milestone 2; their tool-call scenarios can be implemented first.",
   "type": "epic",
   "status": "open",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
-  "labels": [],
-  "dependencies": [
-    {
-      "target": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
-      "type": "blocked-by"
-    }
+  "labels": [
+    "track-policy"
   ],
+  "dependencies": [],
   "comments": [],
   "created_at": "2026-12-07T17:34:56.285233Z",
-  "updated_at": "2026-12-07T17:34:59.626028Z",
+  "updated_at": "2026-12-07T18:55:32.452087Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

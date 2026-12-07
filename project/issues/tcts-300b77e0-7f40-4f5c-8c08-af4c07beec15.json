@@ -9,10 +9,15 @@
   "creator": null,
   "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-07ba8490-c242-436f-95fe-0393009aecf0",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-07T17:34:54.010384Z",
-  "updated_at": "2026-12-07T17:34:54.010773Z",
+  "updated_at": "2026-12-07T18:54:53.691654Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

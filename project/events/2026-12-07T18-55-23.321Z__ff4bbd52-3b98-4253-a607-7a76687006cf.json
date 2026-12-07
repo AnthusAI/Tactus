@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ff4bbd52-3b98-4253-a607-7a76687006cf",
+  "issue_id": "tcts-a376f9f8-3cc1-4393-9487-3ed0d6a2ff4e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:23.321Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Programming Tactus: update tool integration and deployment chapters",
+    "description": "Repository AnthusAI/Programming-Tactus. Update chapter 08 (tool integration) with how a sandboxed tool makes an authenticated call through the gateway, chapter 20 (deployment patterns) with the sealed network model locally and its equivalent on orchestrators, and chapter 23 (file I/O) where it describes sandbox limits. Add a worked policy example. Confirm the book builds.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

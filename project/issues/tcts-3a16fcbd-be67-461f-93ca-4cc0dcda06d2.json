@@ -9,10 +9,19 @@
   "creator": null,
   "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-6174e762-bea1-4094-a92c-88d464d57c9e",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-459fb5d7-6272-40c2-9cd5-aa778f4f1c21",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-07T17:35:01.404555Z",
-  "updated_at": "2026-12-07T17:35:01.404914Z",
+  "updated_at": "2026-12-07T18:55:02.947408Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
