@@ -354,6 +354,12 @@ class TactusTestContext:
             return sum(1 for call in tool_prim._tool_calls if call.name == tool_name)
         return 0
 
+    def policy_decisions_for_tool(self, tool_name: str) -> List[Dict]:
+        tool_prim = self._primitives.get("tool")
+        if tool_prim and hasattr(tool_prim, "policy_decisions_for"):
+            return tool_prim.policy_decisions_for(tool_name)
+        return []
+
     def tool_calls(self, tool_name: str) -> List[Dict]:
         """Get all calls to a specific tool."""
         tool_prim = self._primitives.get("tool")

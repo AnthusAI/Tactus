@@ -96,6 +96,11 @@ def register_tool_steps(registry: StepRegistry) -> None:
     registry.register(r"the (?P<tool>[-\w]+) tool should not be called", step_tool_not_called)
 
     registry.register(
+        r'the (?P<tool>[-\w]+) tool call should be (?P<verdict_word>denied|permitted) by policy rule "(?P<rule>[^"]+)"',
+        step_tool_call_decided_by_policy_rule,
+    )
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called at least (?P<n>\d+) time",
         step_tool_called_at_least,
     )
@@ -134,6 +139,30 @@ def step_tool_called(context: Any, tool: str) -> None:
 def step_tool_not_called(context: Any, tool: str) -> None:
     """Check if a tool was not called."""
     assert not context.tool_called(tool), f"Tool '{tool}' was called but shouldn't be"
+
+
+def step_tool_call_decided_by_policy_rule(
+    context: Any, tool: str, verdict_word: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    policy_decisions = context.policy_decisions_for_tool(tool)
+    matching_decisions = [
+        policy_decision
+        for policy_decision in policy_decisions
+        if policy_decision["verdict"] == expected_verdict
+        and rule in policy_decision["deciding_rules"]
+    ]
+    recorded_decisions_summary = (
+        ", ".join(
+            f"{policy_decision['verdict']} by {', '.join(policy_decision['deciding_rules']) or policy_decision['reason']}"
+            for policy_decision in policy_decisions
+        )
+        or "no policy decisions"
+    )
+    assert matching_decisions, (
+        f"Expected a '{tool}' tool call to be {verdict_word} by policy rule '{rule}', "
+        f"but recorded {recorded_decisions_summary}"
+    )
 
 
 def step_tool_called_at_least(context: Any, tool: str, n: str) -> None:

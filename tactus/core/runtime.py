@@ -224,6 +224,7 @@ class TactusRuntime:
 
         # Agent primitives (one per agent)
         self.agents: dict[str, Any] = {}
+        self.author_policy_decision_point: Optional[Any] = None
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
@@ -595,6 +596,8 @@ class TactusRuntime:
             # Setup models for ML inference
             await self._setup_models()
 
+            self._install_author_policy()
+
             # 9. Inject primitives into Lua
             logger.info("Step 9: Injecting primitives into Lua environment")
             self._inject_primitives()
@@ -904,6 +907,55 @@ class TactusRuntime:
                     logger.info("Cleaned up user dependencies")
                 except Exception as e:
                     logger.warning("Error cleaning up dependencies: %s", e)
+
+    def _author_policy_source(self) -> Optional[str]:
+        if not self.registry:
+            return None
+        inline_policy_source = getattr(self.registry, "policy_source", None)
+        if inline_policy_source is not None:
+            return inline_policy_source
+        policy_file_reference = getattr(self.registry, "policy_source_file_reference", None)
+        if policy_file_reference is None:
+            return None
+        policy_file_path = Path(policy_file_reference)
+        if not policy_file_path.is_absolute() and self.source_file_path:
+            policy_file_path = Path(self.source_file_path).parent / policy_file_path
+        try:
+            return policy_file_path.read_text(encoding="utf-8")
+        except OSError as policy_file_error:
+            raise TactusRuntimeError(
+                f"Policy file {policy_file_path} could not be read: {policy_file_error}. "
+                "The run does not start without its policy."
+            ) from policy_file_error
+
+    def _install_author_policy(self) -> None:
+        policy_source = self._author_policy_source()
+        if policy_source is None:
+            self.author_policy_decision_point = None
+            return
+        from tactus.policy.decision_point import PolicyConfigurationError
+        from tactus.policy.runtime_installation import install_author_policy_on_agents
+
+        procedure_name = (
+            Path(self.source_file_path).stem
+            if self.source_file_path
+            else (self.procedure_id or "procedure")
+        )
+        try:
+            self.author_policy_decision_point = install_author_policy_on_agents(
+                policy_source=policy_source,
+                agents=self.agents,
+                procedure_name=procedure_name,
+                run_identifier=self.run_id or self.procedure_id or procedure_name,
+                call_depth=self.recursion_depth,
+                source_label=str(self.source_file_path or procedure_name),
+                event_sink=self.log_handler.log if self.log_handler else None,
+                procedure_identifier_for_events=self.procedure_id,
+            )
+        except PolicyConfigurationError as policy_configuration_error:
+            raise TactusRuntimeError(
+                str(policy_configuration_error)
+            ) from policy_configuration_error
 
     def _resolve_sandbox_base_path(self) -> Optional[str]:
         # Compute base_path for sandbox from source file path if available.

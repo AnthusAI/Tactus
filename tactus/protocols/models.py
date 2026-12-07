@@ -319,6 +319,41 @@ class ToolCallEvent(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
 
+class PolicyDecisionEvent(BaseModel):
+    """Event emitted for every policy decision on an action an agent asked to take."""
+
+    event_type: str = Field(default="policy.decision", description="Event type")
+    layer: str = Field(..., description="Policy layer that decided: author or operator")
+    action_group: str = Field(..., description="Action group, such as Tool")
+    action_name: str = Field(..., description="Action name, such as the tool name")
+    agent_name: str = Field(..., description="Agent that asked for the action")
+    verdict: str = Field(..., description="allow or deny")
+    deciding_rules: list[str] = Field(
+        default_factory=list, description="Identifiers of the rules that decided"
+    )
+    reason: str = Field(default="", description="Why, when no rule decided")
+    message: str = Field(default="", description="Human-readable summary")
+    timestamp: datetime = Field(default_factory=utc_now, description="Event timestamp")
+    procedure_id: Optional[str] = Field(None, description="Procedure identifier")
+
+    model_config = {"arbitrary_types_allowed": True}
+
+
+class PolicyHistoryEvent(BaseModel):
+    """Event emitted when the outcome of an allowed action is added to policy history."""
+
+    event_type: str = Field(default="policy.history", description="Event type")
+    kind: str = Field(..., description="response or error")
+    action_group: str = Field(..., description="Action group, such as Tool")
+    action_name: str = Field(..., description="Action name, such as the tool name")
+    agent_name: str = Field(..., description="Agent that took the action")
+    message: str = Field(default="", description="Human-readable summary")
+    timestamp: datetime = Field(default_factory=utc_now, description="Event timestamp")
+    procedure_id: Optional[str] = Field(None, description="Procedure identifier")
+
+    model_config = {"arbitrary_types_allowed": True}
+
+
 class SystemAlertEvent(BaseModel):
     """Event emitted for non-blocking system alerts."""
 

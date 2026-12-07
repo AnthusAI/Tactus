@@ -60,7 +60,35 @@ class ToolPrimitive:
         self.procedure_id = procedure_id
         self._runtime = None  # Will be set by runtime for Tool.get() support
         self._tool_registry: dict[str, "ToolHandle"] = {}  # For Tool("name") lookup
+        self._policy_decisions: list[dict[str, Any]] = []
         logger.debug("ToolPrimitive initialized")
+
+    def record_policy_decision(
+        self,
+        tool_name: str,
+        args: dict[str, Any],
+        verdict: str,
+        deciding_rules: list[str],
+        reason: str = "",
+        agent_name: Optional[str] = None,
+    ) -> None:
+        self._policy_decisions.append(
+            {
+                "tool": tool_name,
+                "args": args,
+                "verdict": verdict,
+                "deciding_rules": list(deciding_rules),
+                "reason": reason,
+                "agent": agent_name or self.agent_name,
+            }
+        )
+
+    def policy_decisions_for(self, tool_name: str) -> list[dict[str, Any]]:
+        return [
+            policy_decision
+            for policy_decision in getattr(self, "_policy_decisions", [])
+            if policy_decision["tool"] == tool_name
+        ]
 
     def set_tool_registry(self, registry: dict[str, "ToolHandle"]) -> None:
         """

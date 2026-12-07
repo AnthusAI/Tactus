@@ -130,7 +130,22 @@ The names come from the procedure's own tool declarations. A rule that names a t
 | `principal` | the identity the run acts for: `Tactus::Principal::"<procedure name>"` |
 | `resource` | the run: `Tactus::Run::"<run id>"` |
 
-Tool input fields keep their declared types: `field.string` is a Dogwood `String`, `field.integer` a `Long`, `field.boolean` a `Bool`. An agent call that passes an argument the tool does not declare is denied, because the policy cannot reason about a field it has never seen.
+Tool input fields keep their declared types:
+
+| Tool field | In the policy | Example condition |
+| --- | --- | --- |
+| `field.string` | `String` | `context.input.to like "*@example.com"` |
+| `field.integer` | `Long` | `context.input.count > 3` |
+| `field.number` | `decimal`, rounded to 4 places | `context.input.amount.greaterThan(decimal("100.0"))` |
+| `field.boolean` | `Bool` | `context.input.urgent` |
+| `field.array` | `Set<String>` | `context.input.tags.contains("vip")` |
+| `field.object`, or a field with no declared type | `String` | `context.input.extra == "abc"` |
+
+Where a field has no more specific type, a text value reaches the policy as it is and any other value as its JSON text, so `{a = 1}` reads as `{"a": 1}`.
+
+An optional field the agent leaves out reads as empty: `""` for strings, `0` for numbers, `false` for booleans and an empty set for arrays. Dogwood needs every declared field to have a value, so Tactus fills these in for the policy; the tool itself still receives only what the agent sent.
+
+An agent call that passes an argument the tool does not declare is denied, because the policy cannot reason about a field it has never seen. The agent sees `Denied by policy (author: input field "cc" is not declared by the tool)`.
 
 ### More examples
 
@@ -187,16 +202,28 @@ permit (principal, action, resource);
 ]==])
 ```
 
+### Keeping the policy in its own file
+
+A `Policy` block can name a Dogwood file instead of holding the text. The path is relative to the procedure file:
+
+```lua
+Policy { from = "greeter.dw" }
+```
+
+The file holds the same plain Dogwood text. If the file is missing, the run does not start.
+
 ## When the policy is wrong
 
-The runtime checks the policy against the procedure's tools before anything runs. A syntax error, an unknown action or a type mismatch stops the run with Dogwood's diagnostic and the line it points at, and no agent or tool executes. For example, a misspelled tool name:
+The runtime checks the policy against the procedure's tools before anything runs. A syntax error, an unknown action or a type mismatch stops the run with Dogwood's diagnostic and the line inside the policy it points at, and no agent or tool executes. For example, a misspelled tool name:
 
 ```
 Policy error in examples/80-policy-hello-world.tac:
-  for policy `policy_1`, unrecognized action `Tactus::Action::"send_emial"`
+  line 5 of the policy: for policy `policy_1`, unrecognized action `Tactus::Action::"send_emial"`
 ```
 
-`tactus validate` reports the same errors without running the procedure.
+Dogwood may add follow-on lines about the same rule; the first line names the problem.
+
+`tactus validate` reports syntax errors in the policy without running the procedure. Whether every action the policy names is a real tool is checked when the run starts, because the tool list is only complete once the procedure's `require` calls and toolsets have loaded.
 
 ## Testing a policy
 
@@ -233,7 +260,7 @@ A procedure with no `Policy` block behaves exactly as it did before. The policy 
 
 ## What policy covers today, and what it does not
 
-Covered: every tool call an agent makes to a tool declared in the procedure, including inline tools, `Tool { ... }` declarations, standard library tools such as `done`, and tools in toolsets built from those, with or without Docker.
+Covered: every tool call an agent makes to a tool declared in the procedure, including inline tools, `Tool { ... }` declarations, standard library tools such as `done`, and tools in toolsets built from those, with or without Docker. Applications that run procedures through the Tactus runtime API get the same enforcement with no extra setup.
 
 Not covered yet:
 
