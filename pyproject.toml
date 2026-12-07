@@ -49,6 +49,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+cedar = [
+    "cedarpy>=4.12,<5",
+]
 aws = [
     "boto3>=1.28.0",
 ]
@@ -60,6 +63,7 @@ cli = [
 ]
 dev = [
     "pytest>=8.0",
+    "cedarpy>=4.12,<5",
     "pytest-asyncio>=0.23",
     "pytest-xdist>=3.0",
     "behave>=1.2.6",
@@ -150,6 +154,9 @@ notifications = [
 
 [project.scripts]
 tactus = "tactus.cli.app:main"
+
+[project.entry-points."tactus.policy_engines"]
+cedar = "tactus.policy.cedar_engine:create_cedar_policy_engine"
 
 [project.urls]
 Homepage = "https://github.com/AnthusAI/Tactus"
