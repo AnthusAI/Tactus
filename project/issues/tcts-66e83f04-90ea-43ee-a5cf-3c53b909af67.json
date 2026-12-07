@@ -17,9 +17,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "036e3174-e9a0-4729-b2fe-0dc4eea4a76b",
+      "author": "unknown",
+      "text": "2026-12-07 replan: unchanged and secondary. These layers apply to Docker runs only and follow core milestone 7. Code for them exists in the parked network-track work; it has not been run against real Docker and has not been reviewed, so treat it as a starting point and not as done.",
+      "created_at": "2026-12-07T22:30:51.005011Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T17:34:52.647917Z",
-  "updated_at": "2026-12-07T21:45:56.616403Z",
+  "updated_at": "2026-12-07T22:30:51.016691Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -12,9 +12,17 @@
     "track-container"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1b5ba2fc-452e-4c51-9a8e-794f7a97e2b0",
+      "author": "unknown",
+      "text": "2026-12-07 replan: unchanged and secondary. These layers apply to Docker runs only and follow core milestone 7. Code for them exists in the parked network-track work; it has not been run against real Docker and has not been reviewed, so treat it as a starting point and not as done.",
+      "created_at": "2026-12-07T22:30:50.055453Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T17:34:46.383040Z",
-  "updated_at": "2026-12-07T21:45:55.253062Z",
+  "updated_at": "2026-12-07T22:30:50.066788Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

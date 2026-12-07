@@ -7,12 +7,20 @@
   "priority": 2,
   "assignee": null,
   "creator": null,
-  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "parent": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6aab5aba-1819-407b-9901-a9e024dba2ec",
+      "author": "unknown",
+      "text": "Moved to core milestone 7 on 2026-12-07. This is the work in PR 126, which stands as built and should be retargeted to develop.",
+      "created_at": "2026-12-07T22:30:48.334931Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T17:34:59.089526Z",
-  "updated_at": "2026-12-07T21:45:51.587868Z",
+  "updated_at": "2026-12-07T22:30:48.346152Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

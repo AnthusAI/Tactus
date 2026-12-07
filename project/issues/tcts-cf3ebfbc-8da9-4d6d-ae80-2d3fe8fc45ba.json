@@ -1,0 +1,25 @@
+{
+  "id": "tcts-cf3ebfbc-8da9-4d6d-ae80-2d3fe8fc45ba",
+  "title": "Route file, web, host and direct tool calls through the decision point",
+  "description": "Add request and outcome calls at the File primitive, the io and web standard library modules, Host.call, host-registered Python modules, direct tool handles, and at tool registration for tools declared with a command line or Python plugin source (tactus/core/runtime.py, reported by review at lines 1332 to 1353 and 1425 to 1478; re-check). Extend the mapping note and generated schema with these action groups. Update docs/POLICY.md first with the Tier 2 promise and send it to Ryan before implementing.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-0770d218-598d-4223-a816-663f6ffaae6b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:44.683693Z",
+  "updated_at": "2026-12-07T22:30:44.684089Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

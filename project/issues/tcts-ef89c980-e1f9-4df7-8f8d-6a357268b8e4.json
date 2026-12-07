@@ -1,7 +1,7 @@
 {
   "id": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
-  "title": "Move the policy decision point into the runtime's action call sites",
-  "description": "The decision point built for the broker (PR 127, tactus/policy/) only sees requests that cross the broker, which happens only in Docker runs. Without TACTUS_BROKER_SOCKET the runtime calls models through DSPy in-process (tactus/dspy/config.py), tools through ToolHandle (tactus/primitives/tool_handle.py) and the agent's tool dispatch (tactus/dspy/agent.py), MCP tools through tactus/adapters/mcp.py and mcp_manager.py, host tools through Host.call, and sub-procedures through the Procedure primitive. Put one decision call in front of each of these, reusing the existing model-attempt authority seam for model calls (docs/MODEL_ATTEMPT_AUTHORITY.md, tcts-1bfc71) so authorization still happens before provider contact. Keep from PR 127: the decision point module, the request and outcome reporting, the policy.decision events, the typed PolicyDenied error with rule identifier and description, and fail-closed startup. Decide and record as a comment which side owns the single authorizer in a container run; the recommendation is the host side, with the in-container runtime forwarding decisions through the existing broker check, so that code inside the container cannot skip it and the run has one history.",
+  "title": "Put the decision point in front of agent tool dispatch",
+  "description": "Call the decision point before an agent's tool call is dispatched and record the outcome after it returns or fails. The site is _execute_tool in tactus/dspy/agent.py and the toolset call paths beside it (line numbers reported by review on 2026-12-07; re-check before editing). A denial is returned to the model as a tool error it can read, naming the rule, and the run continues. The decision point is Python; nothing about enforcement lives in Lua.\n\nThis task covers agent tool calls only. Model, MCP, sub-procedure and human events are core milestone 3. Tools called directly by procedure code are core milestone 6. Which side owns the authorizer in a container run is core milestone 7; in this milestone the runtime's own dispatcher enforces on both paths.",
   "type": "task",
   "status": "open",
   "priority": 0,
@@ -21,7 +21,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-07T21:45:46.883677Z",
-  "updated_at": "2026-12-07T21:46:08.613294Z",
+  "updated_at": "2026-12-07T22:28:23.432148Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

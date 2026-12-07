@@ -1,0 +1,30 @@
+{
+  "id": "tcts-7159f226-44f9-4fc4-8648-7e744730d255",
+  "title": "An exported run replays to the same verdicts under the dogwood command line tool",
+  "description": "As an operator, I want to take a run's policy and history out of Tactus, so that I can audit it with Dogwood's own tools and know my policies are portable.\n\nFeature: Policy export\n\nScenario: Export writes Dogwood files\n  Given a completed run under a policy\n  When the run's policy is exported\n  Then the output has the policy text, the action schema and the event log in Dogwood's formats\n\nScenario: Dogwood reproduces the verdicts\n  Given the exported files\n  When they are replayed with the dogwood command line tool\n  Then every verdict matches the one Tactus recorded\n\nScenario: Each layer exports separately\n  Given a run with an author policy and an operator policy\n  When the run's policy is exported\n  Then each layer's policy is exported with the shared event log",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:41.283691Z",
+  "updated_at": "2026-12-07T22:30:41.833850Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

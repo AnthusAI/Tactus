@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "36b8195d-fc04-4226-ba24-d27dd2c81909",
+  "issue_id": "tcts-ec8e7010-c98a-428c-99e9-fecd439b19b0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:46.840Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A container run's policy decisions are made outside the container",
+    "description": "As an operator running untrusted procedures, I want the policy decided on the host, so that nothing inside the container can bypass it.\n\nFeature: Host-side policy decision\n\nScenario: Decision is made on the host\n  Given a procedure with a policy running in the Docker sandbox\n  When an agent calls a forbidden tool that needs the broker\n  Then the broker refuses the request with the rule's identifier\n\nScenario: The container holds no policy state\n  Given a container run under a policy\n  When the container's process is inspected\n  Then it holds no authorizer and no operator policy text\n\nScenario: Same verdicts as a run without a container\n  Given a procedure that makes a model call, a tool call and an MCP tool call under a policy\n  When it runs once without a container and once with one\n  Then the recorded decisions are the same on both runs\n\nScenario: One history per run\n  Given a container run with a rule that counts calls\n  When calls are made through the broker\n  Then they are counted in one history kept on the host",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

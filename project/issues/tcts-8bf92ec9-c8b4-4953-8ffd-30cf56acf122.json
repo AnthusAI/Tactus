@@ -1,0 +1,25 @@
+{
+  "id": "tcts-8bf92ec9-c8b4-4953-8ffd-30cf56acf122",
+  "title": "Human approvals and inputs are recorded as events a rule can depend on",
+  "description": "As an operator, I want a person's approval or rejection recorded in the run's policy history, so that a rule can require it.\n\nFeature: Human interactions in policy history\n\nScenario: Approval is recorded\n  Given a run under a policy\n  When a person approves a request through Human.approve\n  Then the policy history has a response event marked approved\n\nScenario: Rejection is recorded\n  Given a run under a policy\n  When a person rejects the request\n  Then the policy history has a response event marked not approved\n\nScenario: Approval is visible to the agent's later request\n  Given an approval recorded by the procedure\n  When an agent's tool call is decided by a rule that requires a recent approval\n  Then the approval counts",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:28.472623Z",
+  "updated_at": "2026-12-07T22:30:28.472962Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

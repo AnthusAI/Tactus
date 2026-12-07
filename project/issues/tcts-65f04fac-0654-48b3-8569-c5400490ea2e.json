@@ -1,0 +1,25 @@
+{
+  "id": "tcts-65f04fac-0654-48b3-8569-c5400490ea2e",
+  "title": "Existing procedures keep working after the conformance changes",
+  "description": "As a maintainer of production procedures, I want the conformance changes to leave working procedures alone, so that upgrading is safe.\n\nFeature: Conformance compatibility\n\nScenario: Repository specs and examples pass\n  Given the conformance changes\n  When the full behaviour suite and every example procedure in the repository and in Tactus-examples run\n  Then they pass without edits\n\nScenario: Any breakage is reported before merge\n  Given an example or documented usage that the changes break\n  When the pull request is prepared\n  Then the breakage and the replacement usage are listed for review",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:28:20.015587Z",
+  "updated_at": "2026-12-07T22:28:20.015973Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

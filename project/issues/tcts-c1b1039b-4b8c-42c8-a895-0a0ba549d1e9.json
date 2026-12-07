@@ -1,0 +1,25 @@
+{
+  "id": "tcts-c1b1039b-4b8c-42c8-a895-0a0ba549d1e9",
+  "title": "A policy governs file and web access by procedure code",
+  "description": "As an operator, I want file and web access from procedure code decided by policy, so that a procedure cannot read, write or fetch what I have forbidden.\n\nFeature: Policy-enforced file and web actions\n\nScenario: Forbidden file write is denied\n  Given a policy that forbids writing outside a directory\n  When procedure code writes a file outside it\n  Then the write fails with a policy error naming the rule\n\nScenario: Permitted file read proceeds\n  Given a policy that permits reading inside a directory\n  When procedure code reads a file inside it\n  Then the read succeeds\n\nScenario: Forbidden web request is denied\n  Given a policy that forbids requests to a host\n  When procedure code fetches from that host\n  Then the request is not sent and fails with a policy error naming the rule\n\nScenario: The error can be handled in the procedure\n  Given a denied action in procedure code\n  When the procedure wraps it in a protected call\n  Then it receives the layer, rule and action",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-0770d218-598d-4223-a816-663f6ffaae6b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:43.249388Z",
+  "updated_at": "2026-12-07T22:30:43.249877Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

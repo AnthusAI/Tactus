@@ -17,11 +17,15 @@
     {
       "target": "tcts-093f70fe-6028-4b6a-ac81-1f9864de0b97",
       "type": "blocked-by"
+    },
+    {
+      "target": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T21:45:48.257054Z",
-  "updated_at": "2026-12-07T21:46:13.892808Z",
+  "updated_at": "2026-12-07T22:30:49.625863Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

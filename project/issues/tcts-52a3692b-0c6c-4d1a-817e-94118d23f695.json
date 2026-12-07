@@ -1,6 +1,6 @@
 {
   "id": "tcts-52a3692b-0c6c-4d1a-817e-94118d23f695",
-  "title": "Document the optional Cedar and AWS extras across the site and books",
+  "title": "Document the optional AWS extras across the site and books",
   "description": "After Milestone 5 and the AWS stories ship: add the Cedar engine, history-aware rules, SigV4 signing and the Secrets Manager source to Tactus-web (guardrails.md, features.md), Tactus in a Nutshell (chapters 05 and 08), Learning Tactus (chapter 11) and Programming Tactus (chapter 20), and add the in-repo documentation for the AWS extra (docs/CONFIGURATION.md, docs/SANDBOXING.md, llms.txt). Present all of them as optional and state that Tactus core needs none of them.",
   "type": "task",
   "status": "open",
@@ -23,9 +23,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "dc0db3a1-6ff5-496e-a0bc-6a9e625e8c31",
+      "author": "unknown",
+      "text": "2026-12-07: the Cedar extra no longer exists in this plan; Dogwood is a core dependency. This task now covers only the AWS options under tcts-ffbe49.",
+      "created_at": "2026-12-07T22:30:52.586823Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T18:55:27.176459Z",
-  "updated_at": "2026-12-07T18:55:28.754026Z",
+  "updated_at": "2026-12-07T22:30:52.597759Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

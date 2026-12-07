@@ -1,7 +1,7 @@
 {
   "id": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
-  "title": "Core milestone 3: Policy authoring, testing and replay tools",
-  "description": "Purpose: make Dogwood policies practical to write, test and change for people who author Tactus procedures, using the tooling Dogwood already provides instead of inventing any.\n\nReasoning: a policy that cannot be tested will be wrong or will be turned off. Dogwood ships validate, explain and replay operations, and the Python bindings expose all three. Tactus already records every action of a run, so a recorded run can be replayed against a changed policy to see which decisions would differ before the policy is deployed. Tactus also has first-class behavior specs with mocks, so a policy outcome should be assertable in a spec.\n\nHow: (a) a tactus policy command group: validate (policy against the generated action schema, with file and line diagnostics from Dogwood), explain (Dogwood's explanation of what a policy set does), schema (print the action schema generated for a procedure), and replay (run a recorded run's events through a policy and report each decision that differs from what was recorded); (b) spec steps that assert an action was permitted or denied and by which rule, working with mocked tools and models so no network is needed; (c) example policies under examples/policies written in Dogwood, each exercised by a spec; (d) editor support for Dogwood embedded in a .tac file: diagnostics located inside the Policy block through the language server, and syntax highlighting for the block in the VS Code extension and the IDE.\n\nDefinition of done: an author can validate and explain a policy from the command line, replay a recorded run against a new policy and read the differences, and assert policy outcomes in a behavior spec, all offline.\n\nNot included: a policy editor; generating policies from natural language.\n\nSequence: core track, third milestone, blocked by core milestone 1 (tcts-74c4f7). Runs in parallel with core milestone 2 (tcts-bc333c). The replay story needs the recorded policy events defined in core milestone 1; its temporal scenarios need core milestone 2.",
+  "title": "Core milestone 5: Policy authoring, testing, export and replay tools",
+  "description": "Goal: an author can check, explain and test a policy without running an agent, and a recorded run can be exported and replayed with Dogwood's own tool.\n\nIntent: a policy is only useful if its author can trust it before a run and explain it after. The export is also the test that Tactus stayed aligned: if the dogwood command line tool reproduces Tactus's verdicts from the exported files, the policy is portable.\n\nIn scope: validate and explain from the command line (tcts-6675cc); behaviour specs that assert an action was permitted or denied (tcts-509129); replaying a recorded run against a changed policy (tcts-1f1151); exporting a run's policy, schema and event log in Dogwood's formats.\n\nOrder: validate, explain and spec assertions need only core milestone 1 and can start in parallel with milestones 2 and 3. Export and replay need the event log from core milestone 4.\n\nDefinition of done: the stories pass; the usage page has a section on checking and testing a policy.",
   "type": "epic",
   "status": "open",
   "priority": 2,
@@ -19,7 +19,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-07T21:45:42.869159Z",
-  "updated_at": "2026-12-07T21:45:43.721254Z",
+  "updated_at": "2026-12-07T22:30:40.742737Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

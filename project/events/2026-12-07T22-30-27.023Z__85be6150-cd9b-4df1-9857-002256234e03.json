@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "85be6150-cd9b-4df1-9857-002256234e03",
+  "issue_id": "tcts-9d2c8a6d-baae-43fd-9409-8801eb9c6d08",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:27.023Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A policy governs model calls",
+    "description": "As an operator, I want to say which models a procedure's agents may call, so that a run cannot use a model I have not approved.\n\nFeature: Policy-enforced model calls\n\nScenario: Forbidden model is denied before the provider is contacted\n  Given a policy that forbids a model\n  When an agent configured with that model takes a turn\n  Then the turn is denied with the rule's identifier\n  And the provider is not contacted\n\nScenario: Permitted model proceeds\n  Given a policy that permits models matching a pattern\n  When an agent configured with a matching model takes a turn\n  Then the turn proceeds\n\nScenario: Token usage is recorded as the outcome\n  Given a permitted model call that completes\n  When the run's policy events are read\n  Then the outcome carries the token counts",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

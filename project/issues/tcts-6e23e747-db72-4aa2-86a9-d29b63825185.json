@@ -1,0 +1,25 @@
+{
+  "id": "tcts-6e23e747-db72-4aa2-86a9-d29b63825185",
+  "title": "A denial names the layer and the rule",
+  "description": "As an agent author and as an operator, I want a denial to say which layer and rule refused, so that the agent can adapt and I can audit.\n\nFeature: Layered denial reporting\n\nScenario: The agent sees the layer and rule\n  Given a tool call denied by an operator rule with an identifier\n  When the agent receives the result\n  Then it names the operator layer and the rule's identifier\n\nScenario: The event record holds each layer's verdict\n  Given a decided request\n  When the run's policy events are read\n  Then the entry has a verdict and deciding rule for each layer",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:25.060004Z",
+  "updated_at": "2026-12-07T22:30:25.060352Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

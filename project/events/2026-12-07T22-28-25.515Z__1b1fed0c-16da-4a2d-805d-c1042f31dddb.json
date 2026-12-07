@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "1b1fed0c-16da-4a2d-805d-c1042f31dddb",
+  "issue_id": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:28:25.515Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Procedures without a policy file behave as they do today",
+        "to": "Procedures without a policy behave as they do today"
+      },
+      "description": {
+        "from": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no policy file\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy file\n  When it runs\n  Then no policy decision events are emitted",
+        "to": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no Policy block and no operator policy\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy\n  When it runs\n  Then no policy decision events are emitted\n  And the dogwood package is not imported"
+      }
+    }
+  }
+}

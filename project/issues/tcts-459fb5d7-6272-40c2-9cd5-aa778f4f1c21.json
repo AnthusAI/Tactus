@@ -1,7 +1,7 @@
 {
   "id": "tcts-459fb5d7-6272-40c2-9cd5-aa778f4f1c21",
-  "title": "Design durable policy history: rebuild on resume versus binding the Dogwood Local Engine store",
-  "description": "The official Python bindings keep the authorizer's history in memory; the durable on-disk store belongs to the Rust Dogwood Local Engine, which has no Python binding today. Specify the primary approach: Tactus records every request, outcome and human-decision event with its timestamp alongside the run's checkpoints, and on resume builds a fresh authorizer and resubmits them in order, each exactly once, keyed so that replayed steps are not submitted twice. Cover: where the events are stored for each storage backend, how timestamps stay monotonic across processes and machines, cost of rebuilding a long history, and what happens if a recorded event is rejected on resubmission. Evaluate the alternative of a thin binding over the Dogwood Local Engine's store and record why it is or is not chosen. Reuse the per-run history persistence from PR 127 where it fits.",
+  "title": "Finish the durable policy history design and confirm it against a real suspended run",
+  "description": "The approach is decided: Tactus records every request, outcome and human event in an append-only log per run and rebuilds a fresh authorizer from it on resume. The epic tcts-bc333c lists the rules. This task writes the design note and confirms it on a real Tactus procedure, which the scratch prototype did not do.\n\nCover: the storage protocol methods and what each existing backend must do; the key that tells a cached step from a step that really runs again; the cost of rebuilding a long history (measured in the prototype at about 20,000 events in 6 seconds, to be re-measured); what happens when a recorded event is rejected on resubmission; whether equal timestamps need to be made strictly increasing, since the upstream guide says strictly increasing and the binding accepts equal values; behaviour of a storage backend that lacks the new methods.\n\nConfirm with one real procedure that has a rate cap and an approval-gated tool: suspend it for human input, resume it in a second process, and record here what worked and what broke before the implementation tasks start.",
   "type": "task",
   "status": "open",
   "priority": 1,
@@ -17,7 +17,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-07T17:35:02.866123Z",
-  "updated_at": "2026-12-07T21:45:54.095827Z",
+  "updated_at": "2026-12-07T22:30:37.130328Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,7 +1,7 @@
 {
   "id": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
-  "title": "Procedures without a policy file behave as they do today",
-  "description": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no policy file\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy file that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy file\n  When it runs\n  Then no policy decision events are emitted",
+  "title": "Procedures without a policy behave as they do today",
+  "description": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no Policy block and no operator policy\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy\n  When it runs\n  Then no policy decision events are emitted\n  And the dogwood package is not imported",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -21,7 +21,7 @@
   ],
   "comments": [],
   "created_at": "2026-12-07T17:34:57.353615Z",
-  "updated_at": "2026-12-07T21:46:10.824943Z",
+  "updated_at": "2026-12-07T22:28:25.515974Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

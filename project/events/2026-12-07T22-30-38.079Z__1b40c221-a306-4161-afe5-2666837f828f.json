@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "1b40c221-a306-4161-afe5-2666837f828f",
+  "issue_id": "tcts-cd342690-e98d-46b3-889a-da2e3633d799",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:38.079Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A run does not silently resume under a changed policy",
+    "description": "As an operator, I want to know when a suspended run's policy has changed, so that old decisions are not quietly judged by new rules.\n\nFeature: Policy change across suspend and resume\n\nScenario: Resume is refused by default\n  Given a run that suspended under one policy\n  When it is resumed after the policy text changed\n  Then the resume fails with an error that names the layer whose policy changed\n\nScenario: The operator can choose to continue\n  Given the operator has set policy change handling to continue\n  When the run resumes under the changed policy\n  Then it continues under the new rules\n  And any recorded verdict that the new rules would decide differently is logged\n\nScenario: An unchanged policy resumes normally\n  Given a run that suspended\n  When it resumes with the same policy\n  Then it resumes without a policy change error",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "070c4e10-b33e-4e0d-b7b3-1adfca77cd79",
+  "issue_id": "tcts-f2ab8451-adf1-46dc-8e8e-332aa89391cb",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:27.484Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A policy governs MCP tool calls",
+    "description": "As an operator, I want MCP tools governed like declared tools, so that connecting a server does not open an ungoverned path.\n\nFeature: Policy-enforced MCP tool calls\n\nScenario: Forbidden MCP tool is denied\n  Given a policy that forbids one tool of an MCP server\n  When an agent calls that tool\n  Then the call is denied with the rule's identifier and the server is not called\n\nScenario: MCP tools appear in the generated schema\n  Given a procedure that uses an MCP toolset\n  When the action schema is generated\n  Then it contains an action for each tool the server lists\n\nScenario: The limit is stated\n  Given the usage page\n  When a reader looks for what policy covers for MCP\n  Then it says policy governs calls to a server and not what the server process does",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

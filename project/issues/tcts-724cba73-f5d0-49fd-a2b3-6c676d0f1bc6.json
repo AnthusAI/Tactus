@@ -1,0 +1,25 @@
+{
+  "id": "tcts-724cba73-f5d0-49fd-a2b3-6c676d0f1bc6",
+  "title": "A policy governs tools and host functions called directly by procedure code",
+  "description": "As an operator, I want a tool call decided the same whether an agent or the procedure's own code makes it, so that there is no ungoverned way to call a tool.\n\nFeature: Policy-enforced direct calls\n\nScenario: Direct tool call is denied\n  Given a policy that forbids a tool\n  When procedure code calls that tool directly\n  Then the call fails with a policy error naming the rule\n\nScenario: Host function call is denied\n  Given a policy that forbids a host function\n  When procedure code calls it through Host.call\n  Then the call fails with a policy error naming the rule\n\nScenario: Direct calls share the run's history\n  Given a rule that caps a tool's calls\n  When the agent and the procedure code both call it\n  Then both are counted",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-0770d218-598d-4223-a816-663f6ffaae6b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:43.754179Z",
+  "updated_at": "2026-12-07T22:30:43.754575Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

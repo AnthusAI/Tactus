@@ -1,7 +1,7 @@
 {
   "id": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
-  "title": "Documentation: Dogwood policy and the security model described everywhere Tactus is documented",
-  "description": "Purpose: Tactus is documented in several repositories besides its own. After this initiative every one of them must teach the same model: a Dogwood policy states what a procedure's agents may do, the runtime enforces it on every run, and the Docker sandbox is an optional extra layer of containment.\n\nReasoning: in-repo reference documentation changes with the code, so each milestone epic carries its own in-repo documentation task. The website, the three books and the examples repository have their own release rhythm and teach concepts more than flags, so they are updated once core milestones 1 and 2 have shipped. Policy is a headline capability, so the books and the site need new material, not only corrections.\n\nWhere this is documented today: AnthusAI/Tactus (README, SPECIFICATION.md, docs/SANDBOXING.md, docs/CONFIGURATION.md, docs/TOOLS.md, docs/README.md, llms.txt, examples/); AnthusAI/Tactus-web (content/guardrails.md, features.md, getting-started.md, index.md, why-new-language.md, guiding-principles.md, learn-more.md, and the ContainerSandboxDiagram component); AnthusAI/Tactus-in-a-Nutshell (chapters 04, 05, 06, 07, 08, 14, 18); AnthusAI/Learning-Tactus (chapters 01, 03, 04, 11, 12, 13, 14); AnthusAI/Programming-Tactus (chapters 08, 20, 23); AnthusAI/Tactus-examples (06-advanced-features). AnthusAI/Tactus-HITL-components needs a check for Human.approve material once approval-gated policies exist.\n\nHow: one task per repository, each a pull request in that repository, all able to run in parallel. Each task treats the shipped in-repo policy guide as the source of truth and links Dogwood's own language guide for the language. Each updates its description of the sandbox layers to the four-layer model in the initiative (Lua sandbox, Dogwood policy in the runtime, optional Docker sandbox, optional sealed network and gateway). Each adds: what a policy is and why, a first Policy block in a procedure, a temporal rule, an approval-gated action, and how policy relates to the sandbox. Container-track material (sealed egress, gateway, credential injection) is added to the same places when those layers ship.\n\nDefinition of done: every location above teaches Dogwood policy in the runtime consistently with the in-repo guide and describes the sandbox as optional; the website diagram shows the policy decision point in the runtime; each book builds; the examples run; a search across the repositories finds no statement that protection depends on running in a container.\n\nNot included: marketing announcements; video re-renders beyond the diagram.\n\nSequence: documentation track. The security model page (tcts-b8a586) is written first, after core milestone 1. The five repository tasks start once core milestones 1 and 2 have shipped and run in parallel with each other. The extras task waits for the AWS stories.",
+  "title": "Documentation: the policy model described everywhere Tactus is documented",
+  "description": "Goal: every place Tactus is documented describes policy and the security model the same way, using the three tiers and their stated limits.\n\nWhere: the repository docs (docs/POLICY.md, docs/SANDBOXING.md, docs/CONFIGURATION.md, docs/TOOLS.md, README); the website (Tactus-web); the examples repository (Tactus-examples); and the three books (Learning Tactus, Programming Tactus, Tactus in a Nutshell).\n\nHow it is sequenced: each core milestone writes its own section of docs/POLICY.md first, before implementation, and Ryan reviews it. The cross-repository tasks under this epic start when core milestone 3 lands, because the Policy block is a preview until then, and each is revisited when milestones 6 and 7 land to add the Tier 2 and Tier 3 promises.\n\nThe layer model to describe: the Lua sandbox, stated as what it is after the conformance epic and no more; Dogwood policy in the runtime, in three tiers; the optional Docker sandbox and broker; the optional sealed network, gateway and credential injection.\n\nRules: state each tier's promise and its limit in the same words everywhere. Do not describe a tier as available before its milestone has merged. Lead examples with the baseline permit pattern. Say that the PyPI package to install is dogwood-aws and that the package named dogwood is unrelated.\n\nDefinition of done: each task under this epic is closed, and a reader of any one location gets the same model as a reader of any other.",
   "type": "epic",
   "status": "open",
   "priority": 2,
@@ -19,11 +19,15 @@
     {
       "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
       "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-07T18:55:08.812626Z",
-  "updated_at": "2026-12-07T21:46:07.859851Z",
+  "updated_at": "2026-12-07T22:30:53.139356Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

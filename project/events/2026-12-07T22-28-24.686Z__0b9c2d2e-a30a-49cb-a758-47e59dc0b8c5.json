@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "0b9c2d2e-a30a-49cb-a758-47e59dc0b8c5",
+  "issue_id": "tcts-87f608d1-30e3-4668-8003-f424b1282b10",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:28:24.686Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As a procedure author, I want the actions a policy can name to come from my procedure's declared tools, so that I never maintain a schema by hand and a policy cannot silently refer to something that does not exist.\n\nFeature: Generated action schema\n\nScenario: Declared tools become actions\n  Given a procedure that declares two tools with typed inputs\n  When the action schema is generated\n  Then it contains an action for each tool with its input fields\n\nScenario: Policy conditions can use tool inputs\n  Given a policy that forbids a tool when an input field exceeds a limit\n  When the agent calls the tool above and below the limit\n  Then the call above the limit is denied and the call below it is permitted\n\nScenario: Model calls, MCP tools and sub-procedure calls are actions too\n  Given a procedure that uses an agent, an MCP toolset and a sub-procedure\n  When the action schema is generated\n  Then it contains actions for the model call, each MCP tool and the sub-procedure call",
+        "to": "As a procedure author, I want the actions a policy can name to come from my procedure's declared tools, so that I never maintain a schema by hand and a policy cannot silently refer to something that does not exist.\n\nFeature: Generated action schema\n\nScenario: Declared tools become actions\n  Given a procedure that declares two tools with typed inputs\n  When the action schema is generated\n  Then it contains an action for each tool with its input fields\n\nScenario: A call with an undeclared input field is denied\n  Given a tool whose schema declares its input fields\n  When an agent calls it with a field the schema does not declare\n  Then the call is denied with a schema error\n\nScenario: A tool with a loose input declaration still gets a usable schema\n  Given a tool declared without typed inputs\n  When the action schema is generated\n  Then validation explains what the policy can and cannot condition on for that tool"
+      }
+    }
+  }
+}
