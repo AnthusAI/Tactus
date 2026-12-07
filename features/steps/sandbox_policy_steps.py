@@ -285,7 +285,18 @@ class AdjustableClock:
         return self.now_epoch_seconds
 
 
+def _skip_scenario_unless_cedar_extra_installed(context) -> bool:
+    import importlib.util
+
+    if importlib.util.find_spec("cedarpy") is None:
+        context.scenario.skip("the tactus[cedar] extra is not installed")
+        return True
+    return False
+
+
 def _build_history_decision_point(context, policy_text, *, durable):
+    if _skip_scenario_unless_cedar_extra_installed(context):
+        return
     from tactus.policy.decision_point import PolicyDecisionPoint
     from tactus.policy.engine_registry import build_policy_engine
     from tactus.policy.history import FilePolicyHistoryStore, PolicyActionHistory
@@ -344,6 +355,8 @@ def _attempt_slack_post(context, destination_name, *, upstream_succeeds=True):
 @given("a sandbox broker with the Cedar policy")
 @given("a sandbox broker with the Cedar policy:")
 def step_sandbox_broker_with_cedar_policy(context):
+    if _skip_scenario_unless_cedar_extra_installed(context):
+        return
     indented_cedar_policies = "\n".join(f"    {line}" for line in context.text.splitlines())
     policy_text = f"engine: cedar\ncedar:\n  policies: |\n{indented_cedar_policies}\n"
     _build_broker(context, _write_policy_file(context, policy_text))
