@@ -10,9 +10,17 @@
   "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "931a70bd-1dc4-43c6-a0f4-e22b4ae62312",
+      "author": "unknown",
+      "text": "Found while drafting the usage page (dogwood-aws 1.2.0): (1) actions must be fully qualified (Tactus::Action::say_hello); (2) a request needs input in both context and logged, plus context.system.now as {__extn: {fn: datetime, arg: ISO}}; (3) Dogwood's default event signature requires every declared input field to be logged, so an optional field left out (done called without reason) makes the request nonconforming and it is DENIED, and an empty input record also fails. This must be solved here (custom event schema or another mapping) before enforcement, or a real model calling done without a reason gets denied.",
+      "created_at": "2026-12-07T22:56:17.865452Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T17:34:58.649707Z",
-  "updated_at": "2026-12-07T22:28:22.479468Z",
+  "updated_at": "2026-12-07T22:56:17.877911Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
