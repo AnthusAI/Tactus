@@ -14,6 +14,109 @@ else is permitted. You can upgrade Tactus and write a policy later.
 Policy applies to sandboxed runs, because it is enforced by the sandbox broker.
 A run with `--no-sandbox` has no broker and no policy enforcement.
 
+## Contents
+
+1. [A worked example in five minutes](#a-worked-example-in-five-minutes)
+2. [Turning a policy on](#turning-a-policy-on)
+3. [Actions, resources and context](#actions-resources-and-context)
+4. [The built-in engine](#the-built-in-engine)
+5. [Denials](#denials) and [decision events](#decision-events)
+6. [The Cedar engine (optional)](#the-cedar-engine-optional)
+7. [History-aware rules](#history-aware-rules): rate caps, order-dependent rules, checkpoint and resume
+8. [Recipes](#recipes) and [troubleshooting](#troubleshooting)
+9. [Writing your own engine](#writing-your-own-engine)
+
+The example policies used on this page are in
+[`examples/policies/`](../examples/policies/), and the test suite checks that
+each one validates.
+
+## A worked example in five minutes
+
+This walks through forbidding one host tool for one procedure and seeing what
+happens. It uses `examples/63-host-tools-via-broker.tac`, which calls the
+broker's built-in `host.ping` tool:
+
+```lua
+local result = Host.call("host.ping", {value = 1})
+```
+
+**1. Run it with no policy.** Nothing has changed from earlier releases:
+
+```bash
+tactus sandbox rebuild --force
+tactus run examples/63-host-tools-via-broker.tac --sandbox
+```
+
+The procedure completes with `ok = true`. Behind the scenes the broker made one
+policy decision, a permit by the built-in default policy
+(`builtin.default-permit`), and recorded it as a `policy.decision` event.
+
+**2. Write a policy.** [`examples/policies/forbid-host-ping.yaml`](../examples/policies/forbid-host-ping.yaml):
+
+```yaml
+version: 1
+rules:
+  - id: no-host-ping
+    effect: forbid
+    description: This procedure is not allowed to ping the host
+    action: tool.call
+    resource: {tool: host.ping}
+```
+
+One rule: forbid the `tool.call` action when the tool is `host.ping`. Everything
+else stays permitted, because the default is `permit`.
+
+**3. Check it without running anything:**
+
+```bash
+tactus sandbox validate-policy examples/policies/forbid-host-ping.yaml
+```
+
+```
+Policy is valid (examples/policies/forbid-host-ping.yaml, engine: builtin)
+```
+
+**4. Run with the policy:**
+
+```bash
+tactus run examples/63-host-tools-via-broker.tac --sandbox \
+  --sandbox-policy examples/policies/forbid-host-ping.yaml
+```
+
+The `Host.call` fails inside the procedure. The host tool never runs, and the
+error the procedure (and any agent driving it) sees names the rule:
+
+```
+tool.call on host.ping denied by policy rule 'no-host-ping': This procedure is not allowed to ping the host
+```
+
+The host logs the same denial as a warning, and the run's event stream holds a
+`policy.decision` event with `decision: deny` and `rule_id: no-host-ping`.
+
+**5. Make it permanent.** Put the path in the procedure's sidecar config (or a
+project config) instead of passing a flag each time:
+
+```yaml
+# examples/63-host-tools-via-broker.tac.yml
+sandbox:
+  policy_file: examples/policies/forbid-host-ping.yaml
+```
+
+**6. Break it on purpose.** Change `effect: forbid` to `effect: block` and
+validate again:
+
+```
+Invalid policy: examples/policies/forbid-host-ping.yaml:3 (rules[0]): effect must be one of permit, forbid
+```
+
+A run with that file stops before the container starts, with the same message.
+A typo never results in a run with no policy.
+
+From here, [`examples/policies/allow-list.yaml`](../examples/policies/allow-list.yaml)
+shows the opposite style, deny by default with a short list of what is allowed,
+and [`examples/policies/cedar-rate-cap.yaml`](../examples/policies/cedar-rate-cap.yaml)
+shows a Cedar policy with a rate cap and an order-dependent rule.
+
 ## Turning a policy on
 
 Point the sandbox at a policy file in any configuration file (user, project or
@@ -35,6 +138,9 @@ Check a policy without running anything:
 ```bash
 tactus sandbox validate-policy ./sandbox-policy.yaml
 ```
+
+A relative `policy_file` path is resolved from the directory you run `tactus`
+from. The `--sandbox-policy` flag wins over any configuration file.
 
 A policy that does not validate stops the run before the procedure executes.
 The error names the file and line of the problem. There is no fallback to "no
@@ -329,6 +435,77 @@ request. Set `policy_history_directory: null` to keep history in memory only, in
 which case limits reset when the broker restarts.
 
 Policies without history facts write nothing to disk.
+
+## Recipes
+
+**Forbid one tool, allow everything else** (default `permit`, one forbid):
+see [`forbid-host-ping.yaml`](../examples/policies/forbid-host-ping.yaml).
+
+**Allow only what a procedure needs** (default `deny`, a few permits). Remember
+to permit `llm.chat` if the procedure has agents:
+
+```yaml
+version: 1
+default: deny
+rules:
+  - id: models
+    effect: permit
+    description: Agents may use the small OpenAI models
+    action: llm.chat
+    resource: {provider: openai, model: "gpt-4o-mini*"}
+  - id: echo-only
+    effect: permit
+    description: The only host tool this procedure needs is host.echo
+    action: tool.call
+    resource: {tool: host.echo}
+  - id: read-only-files
+    effect: permit
+    description: The filesystem MCP server may only be read
+    action: mcp.call_tool
+    resource: {server: filesystem, tool: "read_*"}
+```
+
+**Pin agents to a model tier:**
+
+```yaml
+rules:
+  - id: no-large-models
+    effect: forbid
+    description: Use gpt-4o-mini; larger models are not budgeted for this procedure
+    action: llm.chat
+    resource: {model: "gpt-4o"}
+```
+
+**Make an MCP server read only:**
+
+```yaml
+rules:
+  - id: read-only-github
+    effect: forbid
+    description: This procedure may read GitHub but not change it
+    action: mcp.call_tool
+    resource: {server: github, tool: "create_*"}
+```
+
+**One rule over several actions:** `action` takes a list, or `"*"` for all four.
+
+**Cap Slack posts and block exfiltration after reading secrets** (Cedar):
+see [`cedar-rate-cap.yaml`](../examples/policies/cedar-rate-cap.yaml) and
+[`cedar-rate-cap.cedar`](../examples/policies/cedar-rate-cap.cedar), explained
+under [History-aware rules](#history-aware-rules).
+
+## Troubleshooting
+
+| You see | Why | What to do |
+|---|---|---|
+| `Invalid policy: <file>:<line> (...)` | the policy file has an error at that line | fix it; `tactus sandbox validate-policy` checks it again without running |
+| `unknown action 'x'. Valid actions: ...` | a rule names an action Tactus does not define | use one of `llm.chat`, `tool.call`, `mcp.call_tool`, `egress.request` |
+| `unknown resource attribute 'x'` | the attribute does not belong to the rule's action | see the table under [Actions, resources and context](#actions-resources-and-context) |
+| `policy engine 'cedar' is not installed. Install it with: pip install 'tactus[cedar]'` | `engine: cedar` without the extra | install the extra |
+| every model call denied by `cedar.default-deny` | Cedar denies anything no permit allows | add a `permit` for `llm.chat` |
+| `ToolNotAllowed` with `rule_id: builtin.host-tool-allow-list` | the host tool is not registered with the broker | no policy can allow it; register the tool with the broker |
+| a policy seems to have no effect | the run is not sandboxed (`--no-sandbox`), so there is no broker to enforce it | the CLI prints a `[POLICY]` warning in this case; run in the sandbox |
+| a rate cap resets after the broker restarts | `policy_history_directory` is `null` | leave it at the default to persist history per run |
 
 ## Writing your own engine
 

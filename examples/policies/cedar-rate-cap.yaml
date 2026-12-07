@@ -1,0 +1,16 @@
+version: 1
+engine: cedar
+
+history:
+  counts:
+    slack_posts_last_ten_minutes:
+      action: egress.request
+      resource: {destination: slack, method: POST}
+      window_seconds: 600
+  once:
+    secrets_read:
+      action: tool.call
+      resource: {tool: read_secrets}
+
+cedar:
+  policy_file: cedar-rate-cap.cedar

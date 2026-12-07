@@ -1,0 +1,21 @@
+version: 1
+default: deny
+
+rules:
+  - id: models
+    effect: permit
+    description: Agents may use the small OpenAI models
+    action: llm.chat
+    resource: {provider: openai, model: "gpt-4o-mini*"}
+
+  - id: echo-only
+    effect: permit
+    description: The only host tool this procedure needs is host.echo
+    action: tool.call
+    resource: {tool: host.echo}
+
+  - id: read-only-files
+    effect: permit
+    description: The filesystem MCP server may only be read
+    action: mcp.call_tool
+    resource: {server: filesystem, tool: "read_*"}

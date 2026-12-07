@@ -1,0 +1,7 @@
+version: 1
+rules:
+  - id: no-host-ping
+    effect: forbid
+    description: This procedure is not allowed to ping the host
+    action: tool.call
+    resource: {tool: host.ping}
