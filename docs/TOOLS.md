@@ -98,6 +98,10 @@ The default broker allowlist intentionally starts small:
 
 To add real host tools, extend the broker’s allowlist (see `tactus/broker/server.py:HostToolRegistry`).
 
+### Policy for brokered tools
+
+Every host tool call (`tool.call`) and broker-hosted MCP tool call (`mcp.call_tool`) is checked by the sandbox policy before it runs. With no policy file nothing changes: allow-listed host tools run and others are refused with `ToolNotAllowed`, as before. A policy can forbid specific tools, or MCP tools by server and name pattern, and a refused call returns a `PolicyDenied` error carrying the rule's id and description so the agent can see why. See [Sandbox Policy](SANDBOX_POLICY.md).
+
 ## Quick Start
 
 Here's the simplest example:

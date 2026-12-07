@@ -22,6 +22,10 @@ What is intentionally not done yet:
 
 For the living roadmap, see `planning/BROKER_AND_TOOL_RUNNERS.md`.
 
+### One policy for every privileged action
+
+The broker checks every privileged action (model calls, host tool calls, MCP tool calls and, through the egress gateway, outbound HTTP requests) against one policy before acting. Each decision is recorded as a `policy.decision` event with the rule that made it, and a denied caller is told the rule's id and description. **No policy file means unchanged behavior**: the built-in default policy enforces the host tool allow list and permits everything else. Policies can be written in YAML for the built-in engine or, with the optional `tactus[cedar]` extra, in Cedar, including rate caps and rules that depend on what the run already did. An invalid policy fails closed. See [Sandbox Policy](SANDBOX_POLICY.md).
+
 ## Overview: Three Layers of Protection
 
 | Layer | Scope | Purpose | Default |

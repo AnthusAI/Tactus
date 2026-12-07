@@ -863,7 +863,7 @@ def run(
         sandbox_config_dict["network"] = sandbox_network
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
-    if sandbox_policy is not None:
+    if isinstance(sandbox_policy, (str, Path)):
         sandbox_config_dict["policy_file"] = str(sandbox_policy)
 
     if "dev_mode" not in sandbox_config_dict:
@@ -906,13 +906,14 @@ def run(
     # Determine if we should use sandbox
     use_sandbox = sandbox_config.should_use_sandbox(docker_available)
 
-    if sandbox_config.policy_file:
+    configured_sandbox_policy_file = getattr(sandbox_config, "policy_file", None)
+    if configured_sandbox_policy_file:
         from tactus.policy import PolicyConfigurationError
         from tactus.policy.sandbox_setup import build_sandbox_policy_decision_point
 
         try:
             build_sandbox_policy_decision_point(
-                policy_file_path=sandbox_config.policy_file, policy_history_directory=None
+                policy_file_path=configured_sandbox_policy_file, policy_history_directory=None
             )
         except PolicyConfigurationError as policy_configuration_error:
             console.print(f"[red][POLICY ERROR] {policy_configuration_error}[/red]")

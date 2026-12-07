@@ -3,7 +3,7 @@
   "title": "A rule can cap how often an action succeeds within a time window",
   "description": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a policy that allows at most three successful posts to a destination per ten minutes\n  When sandboxed code makes four posts within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next post succeeds\n\nScenario: Failed upstream calls do not count\n  Given a post that the destination rejected with an error\n  When the cap is evaluated\n  Then that post is not counted",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -19,9 +19,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2cadd05a-cc24-425b-820b-60341cb98f7e",
+      "author": "unknown",
+      "text": "Rate caps via history.counts with window_seconds read in a Cedar forbid. BDD scenarios pass at the decision point, driven the way the egress gateway will call it (egress.request per outbound request, then its outcome). Wiring the gateway's call sites lands with Milestone 2.",
+      "created_at": "2026-12-07T19:27:28.661043Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-07T17:35:00.944599Z",
-  "updated_at": "2026-12-07T18:55:02.082355Z",
+  "updated_at": "2026-12-07T19:27:28.668955Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

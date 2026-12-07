@@ -22,6 +22,8 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/MODEL_ATTEMPT_AUTHORITY.md` (host authorization and durable replay for physical model attempts)
 - Configuration:
   - `docs/CONFIGURATION.md` (config cascade, sandbox config, registry env vars)
+- Sandbox policy:
+  - `docs/SANDBOX_POLICY.md` (one policy for model, tool, MCP and egress actions; built-in and Cedar engines; rate caps and history-aware rules)
 
 ## For AI assistants / automated tooling
 

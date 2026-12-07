@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "234a1d58-e203-4927-a319-c0e854b47c1c",
+  "issue_id": "tcts-6174e762-bea1-4094-a92c-88d464d57c9e",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-07T19:27:28.289Z",
+  "actor_id": "unknown",
+  "payload": {
+    "comment_id": "e42f8c8e-9791-4bc0-968c-7d40292536fc",
+    "comment_author": "unknown",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-opus-5-5",
+      "name": "Claude"
+    }
+  }
+}

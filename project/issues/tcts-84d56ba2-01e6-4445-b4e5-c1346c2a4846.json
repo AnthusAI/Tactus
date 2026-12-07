@@ -3,7 +3,7 @@
   "title": "A forbid rule blocks an action and the agent sees which rule",
   "description": "As an operator, I want to forbid specific actions by rule, so that I can constrain a procedure without changing its code, and the agent can understand the refusal.\n\nFeature: Policy-enforced actions\n\nScenario: Forbidden tool call is denied with the rule's identity\n  Given a policy that forbids a named tool with an identifier and a description\n  When an agent calls that tool\n  Then the call is denied\n  And the agent receives the rule's identifier and description\n\nScenario: Forbidden egress is denied with the rule's identity\n  Given a policy that forbids a method on a declared destination\n  When sandboxed code sends that method to the destination\n  Then the request is refused with a forbidden status\n  And the response carries the rule's identifier and description\n\nScenario: Forbid overrides permit\n  Given a policy with a permit and a forbid that both match an action\n  When the action is attempted\n  Then it is denied",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -19,9 +19,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a45e8eab-d593-4e47-b5d6-e0fa065fa2c0",
+      "author": "unknown",
+      "text": "Tool-call scenarios (plus an MCP variant and forbid-overrides-permit) implemented and passing in features/93_sandbox_policy_decision_point.feature. The egress scenario waits for the Milestone 2 gateway (tcts-66e353).",
+      "created_at": "2026-12-07T19:27:30.426602Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-07T17:34:56.769879Z",
-  "updated_at": "2026-12-07T18:54:58.382024Z",
+  "updated_at": "2026-12-07T19:27:35.345634Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

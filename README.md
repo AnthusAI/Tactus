@@ -457,6 +457,8 @@ See [docs/TOOLS.md](docs/TOOLS.md) for the complete tools reference.
 pip install tactus
 ```
 
+Optional extras add capabilities without adding to the core install, for example `pip install "tactus[cedar]"` for writing sandbox policy in Cedar (see [docs/SANDBOX_POLICY.md](docs/SANDBOX_POLICY.md)). Core Tactus has no Cedar or AWS dependency.
+
 **Docker required by default:** `tactus run` uses a Docker sandbox for isolation and will error if Docker is not available. Use `--no-sandbox` (or set `sandbox.enabled: false` in config) to opt out when your architecture does not require container isolation.
 
 ### Your First Procedure

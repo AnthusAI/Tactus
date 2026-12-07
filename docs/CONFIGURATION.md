@@ -277,6 +277,18 @@ sandbox:
 
 Tactus intentionally blocks common secret env vars from entering the runtime container. For LLM calls, provide credentials to the host/broker side (for example via your shell environment or host-side config loading), not via `sandbox.env`.
 
+### Sandbox Policy
+
+Govern what a sandboxed procedure may do (model calls, host tool calls, MCP tool calls and gateway requests) with one policy file:
+
+```yaml
+sandbox:
+  policy_file: ./sandbox-policy.yaml              # default: none (built-in default policy, unchanged behavior)
+  policy_history_directory: ~/.tactus/policy-history  # per-run history for rate caps; null = memory only
+```
+
+Without `policy_file`, behavior is exactly as before. `tactus run --sandbox-policy FILE` overrides the setting for one run, and `tactus sandbox validate-policy FILE` checks a policy without running. An invalid policy stops the run before the procedure executes. The optional Cedar engine needs `pip install "tactus[cedar]"`. See [Sandbox Policy](SANDBOX_POLICY.md) for the file format.
+
 ---
 
 ## Model Registry Configuration (Training/Evaluation)

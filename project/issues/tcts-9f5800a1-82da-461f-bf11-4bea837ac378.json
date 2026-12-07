@@ -3,7 +3,7 @@
   "title": "History-aware limits hold across checkpoint and resume",
   "description": "As an operator, I want limits to survive suspension and replay, so that a durable procedure cannot reset its quota by pausing for human input.\n\nFeature: Durable policy history\n\nScenario: Quota persists across a human-in-the-loop pause\n  Given a rate cap that has been reached\n  When the procedure suspends for approval and later resumes within the window\n  Then the next capped action is still denied\n\nScenario: Replay does not double-count\n  Given a procedure that resumes and replays completed steps\n  When the history is rebuilt\n  Then each completed action is counted once",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,22 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "76892c05-d04e-49a5-942f-a7871dec93cd",
+      "author": "unknown",
+      "text": "Per-run history persisted to sandbox.policy_history_directory and reloaded by run id on resume; entries keyed by broker request id so replay counts once. BDD scenarios pass (quota persists across a pause, replay does not double-count).",
+      "created_at": "2026-12-07T19:27:29.354540Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-07T17:35:01.815412Z",
-  "updated_at": "2026-12-07T18:55:03.422838Z",
+  "updated_at": "2026-12-07T19:27:29.362190Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

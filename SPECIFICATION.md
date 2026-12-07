@@ -679,6 +679,19 @@ No conditional logic needed. The execution context handles:
 
 ---
 
+## Sandbox Policy
+
+Sandbox policy is host configuration, not procedure syntax: a procedure cannot loosen it. When a procedure runs in the sandbox, every privileged action it takes through the broker is checked against the operator's policy before it happens:
+
+| Procedure code | Policy action | Resource |
+|---|---|---|
+| an `Agent` turn | `llm.chat` | `Model` (`provider`, `model`) |
+| `Host.call(...)` or a `broker.*` tool | `tool.call` | `Tool` (`tool`) |
+| a broker-hosted MCP tool | `mcp.call_tool` | `McpTool` (`server`, `tool`) |
+| an HTTP request through the egress gateway | `egress.request` | `Destination` (`destination`, `host`, `method`, `path`) |
+
+A denied action fails with an error whose message names the rule's id and description (the broker reports it as `PolicyDenied`), so an agent can adapt. With no policy file, behavior is unchanged: allow-listed host tools run, others fail with `ToolNotAllowed`, and everything else is permitted. See [docs/SANDBOX_POLICY.md](docs/SANDBOX_POLICY.md).
+
 ## Guards
 
 Validation that runs before the procedure executes:

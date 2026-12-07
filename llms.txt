@@ -69,3 +69,27 @@ Agents are stateful multi-turn runtimes. They can use tools and iterate.
 Keep deterministic control flow in Procedures and use Agents for the
 non-deterministic steps that benefit from intelligence.
 
+================================================================================
+SANDBOX POLICY
+================================================================================
+
+One policy governs every privileged action a sandboxed procedure takes through
+the broker: llm.chat, tool.call, mcp.call_tool, egress.request.
+
+- No policy file = unchanged behavior (host tool allow list, everything else
+  permitted). Do not tell users they must write a policy.
+- Configure with sandbox.policy_file (YAML) or `tactus run --sandbox-policy FILE`.
+- Check with `tactus sandbox validate-policy FILE`. Invalid policy fails closed.
+- Built-in engine (core): ordered rules with id, effect (permit|forbid),
+  description, action, resource globs; forbid always wins; `default: permit|deny`.
+- Cedar engine is optional: pip install "tactus[cedar]", `engine: cedar`.
+  Cedar is default-deny, so permit llm.chat too. Name rules with @id and
+  @description. Schema: `tactus sandbox policy-schema FILE`.
+- Rate caps and order-dependent rules: declare history facts under
+  history.counts (with window_seconds) and history.once, read them as
+  context.history.<name> in Cedar. Only successful actions count.
+- Denials: the broker returns error type PolicyDenied with rule_id and
+  rule_description; in a procedure the error message names the rule.
+- Do not invent policy syntax inside .tac files; policy is host configuration.
+
+Reference: docs/SANDBOX_POLICY.md
