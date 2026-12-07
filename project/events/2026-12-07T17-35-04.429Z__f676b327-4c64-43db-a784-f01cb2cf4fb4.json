@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f676b327-4c64-43db-a784-f01cb2cf4fb4",
+  "issue_id": "tcts-a3ba4069-af48-44d2-b34e-04be42ce2068",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:04.429Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A sandboxed call to an AWS API is signed on the host",
+    "description": "As an operator running on AWS, I want requests to AWS services signed at the gateway, so that sandboxed code can use AWS APIs without holding AWS credentials.\n\nFeature: SigV4 signing at the gateway\n\nScenario: Request to a declared AWS endpoint is signed\n  Given the AWS extra is installed and a destination is bound with SigV4 signing for a service and region\n  And AWS credentials exist only on the host\n  When sandboxed code sends an unsigned request to that endpoint\n  Then the service receives a validly signed request\n  And the container holds no AWS credential\n\nScenario: Signing is limited to the bound service and region\n  Given a SigV4 binding for one service and region\n  When sandboxed code sends a request to a different AWS service\n  Then the request is refused",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -4,6 +4,7 @@ import json
 import pytest
 
 from tactus.broker import server as broker_server
+from tactus.broker.server import anyio_stream_event_writer
 
 
 class DummyByteStream:
@@ -38,7 +39,9 @@ async def test_control_request_rejects_invalid_payload():
     server = broker_server._BaseBrokerServer()
     stream = DummyByteStream()
 
-    await server._handle_control_request("req", {"request": "nope"}, stream)
+    await server._handle_control_request(
+        "req", {"request": "nope"}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert messages[0]["error"]["type"] == "BadRequest"
@@ -49,7 +52,9 @@ async def test_control_request_requires_handler():
     server = broker_server._BaseBrokerServer()
     stream = DummyByteStream()
 
-    await server._handle_control_request("req", {"request": {"ok": True}}, stream)
+    await server._handle_control_request(
+        "req", {"request": {"ok": True}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert messages[0]["error"]["type"] == "NoControlHandler"
@@ -63,7 +68,9 @@ async def test_control_request_success_delivers_response():
     server = broker_server._BaseBrokerServer(control_handler=handler)
     stream = DummyByteStream()
 
-    await server._handle_control_request("req", {"request": {"x": 1}}, stream)
+    await server._handle_control_request(
+        "req", {"request": {"x": 1}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert [msg["event"] for msg in messages] == ["delivered", "response"]
@@ -78,7 +85,9 @@ async def test_control_request_timeout_event():
     server = broker_server._BaseBrokerServer(control_handler=handler)
     stream = DummyByteStream()
 
-    await server._handle_control_request("req", {"request": {"x": 1}}, stream)
+    await server._handle_control_request(
+        "req", {"request": {"x": 1}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert [msg["event"] for msg in messages] == ["delivered", "timeout"]
@@ -93,7 +102,9 @@ async def test_control_request_exception_surfaces_error():
     server = broker_server._BaseBrokerServer(control_handler=handler)
     stream = DummyByteStream()
 
-    await server._handle_control_request("req", {"request": {"x": 1}}, stream)
+    await server._handle_control_request(
+        "req", {"request": {"x": 1}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert [msg["event"] for msg in messages] == ["delivered", "error"]
@@ -105,7 +116,9 @@ async def test_anyio_tool_call_rejects_unallowed_tool():
     server = broker_server._BaseBrokerServer()
     stream = DummyByteStream()
 
-    await server._handle_tool_call("req", {"name": "host.missing", "args": {}}, stream)
+    await server._handle_tool_call(
+        "req", {"name": "host.missing", "args": {}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert messages[0]["error"]["type"] == "ToolNotAllowed"
@@ -117,7 +130,9 @@ async def test_anyio_llm_chat_rejects_provider():
     stream = DummyByteStream()
 
     await server._handle_llm_chat(
-        "req", {"provider": "other", "model": "gpt", "messages": []}, stream
+        "req",
+        {"provider": "other", "model": "gpt", "messages": []},
+        anyio_stream_event_writer(stream),
     )
 
     messages = decode_messages(stream.buffer)
@@ -149,7 +164,7 @@ async def test_anyio_llm_chat_success():
     await server._handle_llm_chat(
         "req",
         {"provider": "openai", "model": "gpt", "messages": [], "num_retries": 0},
-        stream,
+        anyio_stream_event_writer(stream),
     )
 
     messages = decode_messages(stream.buffer)
@@ -166,7 +181,9 @@ async def test_anyio_events_emit_ignores_handler_exception():
     server = broker_server._BaseBrokerServer(event_handler=boom)
     stream = DummyByteStream()
 
-    await server._handle_events_emit("req", {"event": {"ok": True}}, stream)
+    await server._handle_events_emit(
+        "req", {"event": {"ok": True}}, anyio_stream_event_writer(stream)
+    )
 
     messages = decode_messages(stream.buffer)
     assert messages[0]["event"] == "done"
@@ -208,7 +225,9 @@ async def test_anyio_llm_chat_streaming_with_tool_calls():
     stream = DummyByteStream()
 
     await server._handle_llm_chat(
-        "req", {"provider": "openai", "model": "gpt", "messages": [], "stream": True}, stream
+        "req",
+        {"provider": "openai", "model": "gpt", "messages": [], "stream": True},
+        anyio_stream_event_writer(stream),
     )
 
     messages = decode_messages(stream.buffer)

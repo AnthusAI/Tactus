@@ -1,0 +1,30 @@
+{
+  "id": "tcts-300b77e0-7f40-4f5c-8c08-af4c07beec15",
+  "title": "Secret references resolve on the host and fail closed",
+  "description": "As an operator, I want credentials named by reference in configuration, so that configuration files stay free of secrets and a missing secret stops the run before anything executes.\n\nFeature: Secret references\n\nScenario: Environment reference resolves on the host\n  Given a credential binding that references a host environment variable\n  When the run starts\n  Then the gateway holds the value and the configuration file contains only the reference\n\nScenario: Unresolvable reference stops the run\n  Given a credential binding whose reference cannot be resolved\n  When the run starts\n  Then the run fails before the procedure executes\n  And the error names the binding without printing any secret\n\nScenario: Inline secret in configuration is rejected\n  Given a credential binding that contains a literal secret instead of a reference\n  When configuration is validated\n  Then validation fails and explains that a reference is required",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-07ba8490-c242-436f-95fe-0393009aecf0",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:54.010384Z",
+  "updated_at": "2026-12-07T18:54:53.691654Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

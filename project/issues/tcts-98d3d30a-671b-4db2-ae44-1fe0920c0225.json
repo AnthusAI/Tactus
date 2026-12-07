@@ -1,0 +1,25 @@
+{
+  "id": "tcts-98d3d30a-671b-4db2-ae44-1fe0920c0225",
+  "title": "Tactus core installs and runs with no AWS packages",
+  "description": "As a Tactus user on any platform, I want core to be free of AWS dependencies, so that adopting Tactus never requires adopting AWS.\n\nFeature: Vendor-neutral core\n\nScenario: Core installation has no AWS dependency\n  Given Tactus installed with no extras in a clean environment\n  When installed packages are listed\n  Then none are required only for AWS functionality introduced by this initiative\n\nScenario: Sandbox, gateway and built-in policy work without AWS\n  Given Tactus installed with no extras\n  When a procedure runs with declared destinations, an environment-referenced credential and the built-in policy engine\n  Then it succeeds",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:05.412412Z",
+  "updated_at": "2026-12-07T17:35:05.412779Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "72908cfb-b478-4cd5-a4bc-6a6da676e425",
+  "issue_id": "tcts-52a3692b-0c6c-4d1a-817e-94118d23f695",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:27.176Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Document the optional Cedar and AWS extras across the site and books",
+    "description": "After Milestone 5 and the AWS stories ship: add the Cedar engine, history-aware rules, SigV4 signing and the Secrets Manager source to Tactus-web (guardrails.md, features.md), Tactus in a Nutshell (chapters 05 and 08), Learning Tactus (chapter 11) and Programming Tactus (chapter 20), and add the in-repo documentation for the AWS extra (docs/CONFIGURATION.md, docs/SANDBOXING.md, llms.txt). Present all of them as optional and state that Tactus core needs none of them.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

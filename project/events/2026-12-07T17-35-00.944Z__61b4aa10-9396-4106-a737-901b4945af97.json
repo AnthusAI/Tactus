@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "61b4aa10-9396-4106-a737-901b4945af97",
+  "issue_id": "tcts-6fa0be4e-f2ad-4f6b-be1b-e4c682c869c6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:00.944Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A rule can cap how often an action succeeds within a time window",
+    "description": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a policy that allows at most three successful posts to a destination per ten minutes\n  When sandboxed code makes four posts within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next post succeeds\n\nScenario: Failed upstream calls do not count\n  Given a post that the destination rejected with an error\n  When the cap is evaluated\n  Then that post is not counted",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

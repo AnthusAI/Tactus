@@ -1,0 +1,34 @@
+{
+  "id": "tcts-84d56ba2-01e6-4445-b4e5-c1346c2a4846",
+  "title": "A forbid rule blocks an action and the agent sees which rule",
+  "description": "As an operator, I want to forbid specific actions by rule, so that I can constrain a procedure without changing its code, and the agent can understand the refusal.\n\nFeature: Policy-enforced actions\n\nScenario: Forbidden tool call is denied with the rule's identity\n  Given a policy that forbids a named tool with an identifier and a description\n  When an agent calls that tool\n  Then the call is denied\n  And the agent receives the rule's identifier and description\n\nScenario: Forbidden egress is denied with the rule's identity\n  Given a policy that forbids a method on a declared destination\n  When sandboxed code sends that method to the destination\n  Then the request is refused with a forbidden status\n  And the response carries the rule's identifier and description\n\nScenario: Forbid overrides permit\n  Given a policy with a permit and a forbid that both match an action\n  When the action is attempted\n  Then it is denied",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:56.769879Z",
+  "updated_at": "2026-12-07T18:54:58.382024Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

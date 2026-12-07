@@ -1,0 +1,25 @@
+{
+  "id": "tcts-f6e928c3-d661-47a9-b2d6-efb98b993364",
+  "title": "Update in-repo documentation for Cedar and history-aware rules",
+  "description": "Lands with this milestone's stories. Extend the policy reference page with the Cedar engine (installing the extra, the published schema, selecting the engine) and history-aware rules (rate caps, order-dependent rules, what counts, behavior across checkpoint and resume), each with a complete example policy. Update docs/CONFIGURATION.md, the installation section of the README, and llms.txt.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:08.287044Z",
+  "updated_at": "2026-12-07T18:55:08.287325Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "7f253c39-b44e-43a5-b362-f5df0817cffa",
+  "issue_id": "tcts-3e1e53ef-fc57-40d9-9fa6-125b6707a175",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:50.017Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A procedure reaches a destination it declared",
+    "description": "As a procedure author, I want to declare the hosts my procedure needs, so that sandboxed tools can reach them without opening the whole network.\n\nFeature: Declared egress destinations\n\nScenario: Declared HTTPS destination is reachable\n  Given a procedure whose configuration declares a destination host\n  When sandboxed tool code requests a URL on that host\n  Then the request succeeds\n\nScenario: Standard HTTP clients work without code changes\n  Given a declared destination\n  When sandboxed code uses a common HTTP client with default settings\n  Then the request goes through the gateway and succeeds\n\nScenario: No declaration means no egress\n  Given a procedure that declares no destinations\n  When sandboxed tool code requests any URL\n  Then the request is refused",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "86e1f4b5-11ad-4151-b268-dc0a7a2c0141",
+  "issue_id": "tcts-eb5837f2-0750-4452-b43d-92adca183616",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:54.568Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Design the per-run certificate authority and TLS termination for bound destinations",
+    "description": "Specify key generation, lifetime (one run), where the public certificate is mounted, and which trust-store environment variables are set in the container (SSL_CERT_FILE, REQUESTS_CA_BUNDLE, NODE_EXTRA_CA_CERTS, GIT_SSL_CAINFO). Only bound destinations are decrypted; all others remain CONNECT pass-through. Record the threat analysis as a comment: what a container process can and cannot do with the public certificate.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

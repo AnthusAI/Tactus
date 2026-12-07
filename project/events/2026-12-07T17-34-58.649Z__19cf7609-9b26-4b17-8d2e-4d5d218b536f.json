@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "19cf7609-9b26-4b17-8d2e-4d5d218b536f",
+  "issue_id": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:58.649Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Define the PolicyEngine interface and the action and resource vocabulary",
+    "description": "Write the interface and the stable names for actions, resources and context fields, since policies written by users will depend on them. Shape them so they map directly onto Cedar's principal, action, resource and context (milestone 5). Register engines through entry points so core never imports an optional engine.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

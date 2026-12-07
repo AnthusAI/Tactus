@@ -1,0 +1,36 @@
+{
+  "id": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+  "title": "Documentation: sandbox, gateway and policy described everywhere Tactus is documented",
+  "description": "Purpose: Tactus is documented in several repositories besides its own, and each one describes the sandbox. After this initiative every one of them must describe the same security model, so that no reader meets the old model (open network by default, secrets blocked by a deny list, no policy) in one place and the new one in another.\n\nReasoning: in-repo reference documentation changes with the code, so each milestone epic carries its own in-repo documentation task and is not done without it. The website, the three books and the examples repository are separate repositories with their own release rhythm, and they describe concepts more than flags, so they are updated here once the core model (Milestones 3 and 4) has shipped and is stable. Updating them earlier would mean rewriting them at every milestone.\n\nWhere sandboxing is documented today (found by searching each repository): AnthusAI/Tactus (README, SPECIFICATION.md, docs/SANDBOXING.md, docs/CONFIGURATION.md, docs/TOOLS.md, docs/development-mode.md, docs/README.md, llms.txt, tactus-ide/README.md, planning/BROKER_AND_TOOL_RUNNERS.md, examples/); AnthusAI/Tactus-web (content/guardrails.md, features.md, getting-started.md, index.md, why-new-language.md, guiding-principles.md, learn-more.md, download.md, and the ContainerSandboxDiagram component); AnthusAI/Tactus-in-a-Nutshell (chapters 04, 05, 06, 07, 08, 14, 18); AnthusAI/Learning-Tactus (chapters 01, 03, 04, 11, 12, 13, 14); AnthusAI/Programming-Tactus (chapters 08, 20, 23); AnthusAI/Tactus-examples (06-advanced-features). AnthusAI/Tactus-HITL-components does not mention the sandbox and needs no change.\n\nHow: one task per repository, each a pull request in that repository, all able to run in parallel. Each task rereads the shipped in-repo documentation as the source of truth and does not restate configuration details that the reference already covers; it links to them.\n\nDefinition of done: every location listed above describes sealed egress, declared destinations, credential injection and policy consistently with docs/SANDBOXING.md; the website diagram shows the gateway and policy check; each book builds; the examples run; a search for statements of the old model across all six repositories finds none.\n\nNot included: marketing announcements; video re-renders beyond the sandbox diagram.\n\n\nSequence: documentation track. The five repository tasks start once Milestone 3 (tcts-66e83f) and Milestone 4 (tcts-74c4f7) have shipped, and all five run in parallel with each other and with Milestones 5 and 6. The extras task waits for Milestone 5 and the AWS stories. The security model page (tcts-b8a586) belongs to this epic and is the page the other repositories link to, so finish it first.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [
+    "track-docs"
+  ],
+  "dependencies": [
+    {
+      "target": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:08.812626Z",
+  "updated_at": "2026-12-07T18:55:30.197483Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

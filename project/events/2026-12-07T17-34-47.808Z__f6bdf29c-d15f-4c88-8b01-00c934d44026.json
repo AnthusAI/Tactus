@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f6bdf29c-d15f-4c88-8b01-00c934d44026",
+  "issue_id": "tcts-ffba688f-aa92-451e-861e-b8015595dd4f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:47.808Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The sandbox container runs with least privilege",
+    "description": "As an operator, I want the sandbox container stripped of privileges it does not need, so that a compromised process inside it has less to work with.\n\nFeature: Least-privilege container\n\nScenario: No Linux capabilities and no privilege escalation\n  Given a procedure running in the sandbox\n  When a process inside inspects its capabilities\n  Then it holds none\n  And it cannot gain privileges through setuid binaries\n\nScenario: Root filesystem is read-only, workspace is writable\n  Given a procedure running in the sandbox\n  When it writes a file in the workspace\n  Then the write succeeds\n  When it writes a file outside the workspace and the temporary directory\n  Then the write fails\n\nScenario: Process count is bounded\n  Given a procedure whose tool code spawns processes without limit\n  When it runs in the sandbox\n  Then process creation fails at the configured limit\n  And the host remains responsive",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

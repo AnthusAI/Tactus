@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "816a7eb7-bcdd-45ba-a597-f031e5636a19",
+  "issue_id": "tcts-d68899fe-b2c1-4a6b-a625-2aed857c5261",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:47.332Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Brokered LLM calls and streaming keep working with closed egress",
+    "description": "As a procedure author, I want agents, tools and streaming to work unchanged when egress is closed, so that sealing the sandbox does not break existing procedures.\n\nFeature: Broker remains reachable from a sealed sandbox\n\nScenario: Agent turn streams through the broker\n  Given a procedure with an agent running in the sealed sandbox\n  And model credentials exist only on the host\n  When the agent takes a turn\n  Then the response streams to the caller\n  And the container holds no model credential\n\nScenario: Brokered host tool call succeeds\n  Given a procedure that calls an allow-listed host tool\n  When it runs in the sealed sandbox\n  Then the tool result is returned\n\nScenario: Sealed sandbox works on Docker Desktop and on Linux\n  Given Docker Desktop for macOS or Docker Engine on Linux\n  When a procedure runs in the sealed sandbox\n  Then the broker is reachable without additional operator setup",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

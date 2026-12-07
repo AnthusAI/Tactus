@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "943f75da-35f8-4c69-93eb-555604771676",
+  "issue_id": "tcts-9207e63f-d4d8-4d03-9482-792ee91c7e9a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:46.838Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A sandboxed procedure cannot reach the internet directly",
+    "description": "As an operator, I want the sandbox container to have no route to the internet, so that procedure code cannot send workspace data to an arbitrary host.\n\nFeature: Closed egress by default\n\nScenario: Direct connection to an internet host fails\n  Given a procedure running in the sandbox with default settings\n  When the procedure's tool code opens a connection to an internet host\n  Then the connection fails\n  And the run reports that the sandbox has no direct network access\n\nScenario: Connection to a host on the local network fails\n  Given a procedure running in the sandbox with default settings\n  When the procedure's tool code opens a connection to an address on the host's local network\n  Then the connection fails\n\nScenario: Open egress is an explicit, visible choice\n  Given an operator sets the sandbox network to bridge in configuration\n  When the procedure runs\n  Then the run starts with a warning that the sandbox has unrestricted network access",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

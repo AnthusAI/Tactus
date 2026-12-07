@@ -1,0 +1,30 @@
+{
+  "id": "tcts-d414c04f-ae22-4940-ba2d-fa46d1637f42",
+  "title": "Evaluate Dogwood against written adoption criteria",
+  "description": "Time-boxed evaluation of github.com/dogwood-policy/dogwood. Go criteria: a tagged release; an interpreter documented as suitable for production; a maintained Python binding or a Rust API stable enough for a thin binding; Apache 2.0 or compatible licence confirmed; the milestone 5 example policies translate and produce the same decisions. Record the result and evidence as a comment. If go, file a new epic for a Dogwood PolicyEngine.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:05.882912Z",
+  "updated_at": "2026-12-07T18:55:05.145598Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

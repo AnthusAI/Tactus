@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from tactus.broker import server as broker_server
+from tactus.broker.server import asyncio_stream_event_writer
 
 
 class DummyWriter:
@@ -41,7 +42,7 @@ async def test_events_emit_asyncio_invalid_event():
     server = broker_server._BaseBrokerServer()
     writer = DummyWriter()
 
-    await server._handle_events_emit_asyncio("req", {"event": "nope"}, writer)
+    await server._handle_events_emit("req", {"event": "nope"}, asyncio_stream_event_writer(writer))
 
     messages = decode_messages(writer.buffer)
     assert messages[0]["event"] == "error"
@@ -55,7 +56,9 @@ async def test_events_emit_asyncio_success_calls_handler():
     server = broker_server._BaseBrokerServer(event_handler=lambda event: received.append(event))
     writer = DummyWriter()
 
-    await server._handle_events_emit_asyncio("req", {"event": {"ok": True}}, writer)
+    await server._handle_events_emit(
+        "req", {"event": {"ok": True}}, asyncio_stream_event_writer(writer)
+    )
 
     messages = decode_messages(writer.buffer)
     assert messages[0]["event"] == "done"
@@ -67,12 +70,16 @@ async def test_tool_call_asyncio_rejects_bad_inputs():
     server = broker_server._BaseBrokerServer()
     writer = DummyWriter()
 
-    await server._handle_tool_call_asyncio("req", {"name": "", "args": {}}, writer)
+    await server._handle_tool_call(
+        "req", {"name": "", "args": {}}, asyncio_stream_event_writer(writer)
+    )
     messages = decode_messages(writer.buffer)
     assert messages[0]["error"]["type"] == "BadRequest"
 
     writer = DummyWriter()
-    await server._handle_tool_call_asyncio("req", {"name": "ok", "args": "nope"}, writer)
+    await server._handle_tool_call(
+        "req", {"name": "ok", "args": "nope"}, asyncio_stream_event_writer(writer)
+    )
     messages = decode_messages(writer.buffer)
     assert messages[0]["error"]["type"] == "BadRequest"
 
@@ -83,7 +90,9 @@ async def test_tool_call_asyncio_allows_allowlisted():
     server = broker_server._BaseBrokerServer(tool_registry=registry)
     writer = DummyWriter()
 
-    await server._handle_tool_call_asyncio("req", {"name": "host.echo", "args": {"x": 1}}, writer)
+    await server._handle_tool_call(
+        "req", {"name": "host.echo", "args": {"x": 1}}, asyncio_stream_event_writer(writer)
+    )
     messages = decode_messages(writer.buffer)
     assert messages[0]["event"] == "done"
     assert messages[0]["data"]["result"]["ok"]["x"] == 1
@@ -98,7 +107,9 @@ async def test_tool_call_asyncio_handles_tool_exception():
     server = broker_server._BaseBrokerServer(tool_registry=registry)
     writer = DummyWriter()
 
-    await server._handle_tool_call_asyncio("req", {"name": "host.fail", "args": {}}, writer)
+    await server._handle_tool_call(
+        "req", {"name": "host.fail", "args": {}}, asyncio_stream_event_writer(writer)
+    )
     messages = decode_messages(writer.buffer)
     assert messages[0]["error"]["type"] == "ValueError"
 
@@ -108,14 +119,18 @@ async def test_llm_chat_asyncio_rejects_provider_and_model():
     server = broker_server._BaseBrokerServer()
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio(
-        "req", {"provider": "other", "model": "m", "messages": []}, writer
+    await server._handle_llm_chat(
+        "req",
+        {"provider": "other", "model": "m", "messages": []},
+        asyncio_stream_event_writer(writer),
     )
     messages = decode_messages(writer.buffer)
     assert messages[0]["error"]["type"] == "UnsupportedProvider"
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio("req", {"provider": "openai"}, writer)
+    await server._handle_llm_chat(
+        "req", {"provider": "openai"}, asyncio_stream_event_writer(writer)
+    )
     messages = decode_messages(writer.buffer)
     assert messages[0]["error"]["type"] == "BadRequest"
 
@@ -125,8 +140,10 @@ async def test_llm_chat_asyncio_rejects_messages_not_list():
     server = broker_server._BaseBrokerServer()
     writer = DummyWriter()
 
-    await server._handle_llm_chat_asyncio(
-        "req", {"provider": "openai", "model": "gpt", "messages": "nope"}, writer
+    await server._handle_llm_chat(
+        "req",
+        {"provider": "openai", "model": "gpt", "messages": "nope"},
+        asyncio_stream_event_writer(writer),
     )
 
     messages = decode_messages(writer.buffer)
@@ -155,10 +172,10 @@ async def test_llm_chat_asyncio_success():
     server._openai = type("FakeOpenAI", (), {"chat": fake_chat})()
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio(
+    await server._handle_llm_chat(
         "req",
         {"provider": "openai", "model": "gpt", "messages": [], "num_retries": 0},
-        writer,
+        asyncio_stream_event_writer(writer),
     )
     messages = decode_messages(writer.buffer)
     assert messages[0]["event"] == "done"
@@ -194,10 +211,10 @@ async def test_llm_chat_asyncio_streaming_with_tool_calls():
     server._openai = type("FakeOpenAI", (), {"chat": fake_chat})()
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio(
+    await server._handle_llm_chat(
         "req",
         {"provider": "openai", "model": "gpt", "messages": [], "stream": True},
-        writer,
+        asyncio_stream_event_writer(writer),
     )
 
     messages = decode_messages(writer.buffer)
@@ -227,10 +244,10 @@ async def test_llm_chat_asyncio_streaming_tool_call_without_function():
     server._openai = type("FakeOpenAI", (), {"chat": fake_chat})()
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio(
+    await server._handle_llm_chat(
         "req",
         {"provider": "openai", "model": "gpt", "messages": [], "stream": True},
-        writer,
+        asyncio_stream_event_writer(writer),
     )
 
     messages = decode_messages(writer.buffer)
@@ -246,8 +263,10 @@ async def test_llm_chat_asyncio_handles_backend_error():
     server._openai = type("FakeOpenAI", (), {"chat": fake_chat})()
 
     writer = DummyWriter()
-    await server._handle_llm_chat_asyncio(
-        "req", {"provider": "openai", "model": "gpt", "messages": []}, writer
+    await server._handle_llm_chat(
+        "req",
+        {"provider": "openai", "model": "gpt", "messages": []},
+        asyncio_stream_event_writer(writer),
     )
 
     messages = decode_messages(writer.buffer)

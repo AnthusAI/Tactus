@@ -1,0 +1,25 @@
+{
+  "id": "tcts-07ba8490-c242-436f-95fe-0393009aecf0",
+  "title": "Define the SecretSource interface with env:// as the built-in source",
+  "description": "A small host-side interface that takes a reference string and returns a secret value, selected by URI scheme. Ship env:// in core. Register additional schemes through entry points so optional extras (milestone 6) can add aws:// without core importing any AWS package.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:55.176704Z",
+  "updated_at": "2026-12-07T17:34:55.177208Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

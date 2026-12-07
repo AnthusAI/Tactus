@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "34c4638b-8d98-4007-81c3-0d7b67813e82",
+  "issue_id": "tcts-b9d1436d-34a7-4bc0-b83d-bfddcf8cb515",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:51.337Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Define the sandbox.egress configuration schema and its validation",
+    "description": "Add an egress section to SandboxConfig: destinations as a list of name, host, port (default 443), and for plain HTTP optional methods and path prefixes. Reject wildcards wider than one subdomain level and reject IP literals unless explicitly allowed. Extend tactus sandbox validate to report the effective destination list. Document the schema in the configuration reference.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}
