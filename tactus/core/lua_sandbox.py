@@ -6,15 +6,19 @@ Provides a sandboxed Lua runtime with:
 - File and Json primitives injected separately by runtime
 - require() available but restricted to host-registered modules, .tac files from
   working directory, and Tactus stdlib modules
-- No dangerous operations (debug, io, loadfile, dofile removed)
-- Only whitelisted primitives available
-- Resource limits on CPU time and memory
+- No host access: the python bridge, io, os, load, loadfile, dofile, string.dump,
+  package.loadlib and every debug function except getinfo are removed
+- Python objects reached only through LuaObjectBoundary allow-lists
+- Optional limits on memory and on time spent running Lua code
 """
 
 import logging
 import os
 import re
+import time
 from typing import Any, Optional
+
+from tactus.core.lua_object_boundary import LuaObjectBoundary
 
 try:
     import lupa
@@ -48,6 +52,48 @@ class LuaSandboxError(Exception):
     pass
 
 
+class LuaSandboxTimeBudgetExceeded(LuaSandboxError):
+    """Raised when procedure code runs longer than its configured time budget."""
+
+
+class LuaSandboxMemoryLimitExceeded(LuaSandboxError):
+    """Raised when procedure code allocates more than its configured memory limit."""
+
+
+LUA_INSTRUCTIONS_BETWEEN_TIME_BUDGET_CHECKS = 10_000
+LONGEST_GAP_COUNTED_AS_LUA_EXECUTION_SECONDS = 0.25
+
+
+class LuaExecutionTimeBudget:
+    """
+    Accumulates time spent running Lua instructions.
+
+    The instruction-count hook ticks every LUA_INSTRUCTIONS_BETWEEN_TIME_BUDGET_CHECKS
+    instructions. A gap between ticks longer than
+    LONGEST_GAP_COUNTED_AS_LUA_EXECUTION_SECONDS is time spent outside Lua, such as
+    waiting on a model call, and is not charged to the procedure.
+    """
+
+    def __init__(self, budget_seconds: float):
+        self.budget_seconds = budget_seconds
+        self.lua_execution_seconds = 0.0
+        self.previous_tick_monotonic_seconds: Optional[float] = None
+        self.exceeded = False
+
+    def record_tick_and_report_exceeded(self) -> bool:
+        current_monotonic_seconds = time.monotonic()
+        if self.previous_tick_monotonic_seconds is not None:
+            seconds_since_previous_tick = (
+                current_monotonic_seconds - self.previous_tick_monotonic_seconds
+            )
+            if seconds_since_previous_tick <= LONGEST_GAP_COUNTED_AS_LUA_EXECUTION_SECONDS:
+                self.lua_execution_seconds += seconds_since_previous_tick
+        self.previous_tick_monotonic_seconds = current_monotonic_seconds
+        if self.lua_execution_seconds > self.budget_seconds:
+            self.exceeded = True
+        return self.exceeded
+
+
 class LuaSandbox:
     """Sandboxed Lua execution environment for procedure workflows."""
 
@@ -57,6 +103,8 @@ class LuaSandbox:
         strict_determinism: bool = False,
         base_path: Optional[str] = None,
         python_modules: Optional[dict[str, Any]] = None,
+        memory_limit_megabytes: Optional[float] = None,
+        time_budget_seconds: Optional[float] = None,
     ):
         """
         Initialize the Lua sandbox.
@@ -66,6 +114,8 @@ class LuaSandbox:
             strict_determinism: If True, raise errors instead of warnings for non-deterministic ops
             base_path: Optional base path for file operations and require(). Defaults to cwd.
             python_modules: Optional host-provided Python modules available via require().
+            memory_limit_megabytes: Optional cap on memory allocated by Lua code.
+            time_budget_seconds: Optional cap on time spent running Lua code.
         """
         if not LUPA_AVAILABLE:
             raise LuaSandboxError("lupa library not available. Install with: pip install lupa")
@@ -86,13 +136,20 @@ class LuaSandbox:
                 raise LuaSandboxError(str(exc)) from exc
             self.python_modules[name] = module
 
-        # Create Lua runtime with safety restrictions
+        self.object_boundary = LuaObjectBoundary()
         self.lua = LuaRuntime(
+            register_eval=False,
+            register_builtins=False,
             unpack_returned_tuples=True,
-            attribute_filter=self._attribute_filter,
+            attribute_handlers=self.object_boundary.attribute_handlers(),
+            max_memory=0,
+        )
+        self.object_boundary.attach_lua_runtime(self.lua)
+        self.memory_limit_megabytes = memory_limit_megabytes
+        self.time_budget = (
+            LuaExecutionTimeBudget(time_budget_seconds) if time_budget_seconds else None
         )
 
-        # Remove dangerous modules
         self._remove_dangerous_modules()
 
         # Configure safe require/package
@@ -105,75 +162,103 @@ class LuaSandbox:
         # to prevent multi-byte character corruption at the Lua/Python boundary
         self._setup_utf8_safe_strings()
 
+        self._lock_shared_metatables()
+        self._install_resource_limits()
+
         logger.debug("Lua sandbox initialized successfully")
 
-    def _attribute_filter(self, obj: Any, attr_name: str, is_setting: bool) -> str:
-        """
-        Filter attribute access to prevent dangerous operations.
-
-        This is called by lupa for all attribute access from Lua code.
-        """
-        # Block access to private/protected attributes
-        if attr_name.startswith("_"):
-            raise AttributeError(f"Access to private attribute '{attr_name}' is not allowed")
-
-        # Block access to certain dangerous methods
-        blocked_attributes = {
-            "__import__",
-            "__loader__",
-            "__spec__",
-            "__builtins__",
-            "eval",
-            "exec",
-            "compile",
-            "open",
-            "__subclasses__",
-        }
-
-        if attr_name in blocked_attributes:
-            raise AttributeError(f"Access to '{attr_name}' is not allowed in sandbox")
-
-        return attr_name
-
     def _remove_dangerous_modules(self) -> None:
-        """Remove dangerous Lua standard library modules."""
-        # Remove modules that provide file system or system access
-        # Note: 'package' and 'require' are kept but restricted in _setup_safe_require()
-        dangerous_modules = [
-            "io",  # File I/O
-            "os",  # Operating system operations
-            "dofile",  # Load and execute files
-            "loadfile",  # Load files
-            "load",  # Load code
-        ]
-
+        """Remove everything that would let procedure code reach the host directly."""
         lua_globals = self.lua.globals()
+        self._full_debug_library = lua_globals["debug"]
+        self._private_text_chunk_loader = lua_globals["load"]
 
-        for module in dangerous_modules:
-            if module in lua_globals:
-                lua_globals[module] = None
-                logger.debug(f"Removed dangerous module/function: {module}")
+        for global_name in ("python", "io", "os", "dofile", "loadfile", "load"):
+            lua_globals[global_name] = None
 
-        # Whitelist only safe debug functions for source location tracking
-        # Keep debug.getinfo but remove dangerous debug functions
-        if "debug" in lua_globals:
-            self.lua.execute("""
-                if debug then
-                    local safe_debug = {
-                        getinfo = debug.getinfo
-                    }
-                    debug = safe_debug
+        self.lua.execute("""
+            local loaded_modules = package.loaded
+            for _, module_name in ipairs({"python", "io", "os", "debug"}) do
+                loaded_modules[module_name] = nil
+            end
+            package.loadlib = nil
+            package.cpath = ""
+            string.dump = nil
+            if debug then
+                debug = { getinfo = debug.getinfo }
+            end
+            """)
+
+    def _lock_shared_metatables(self) -> None:
+        """Stop procedure code from reading or replacing metatables shared with the host."""
+        self.lua.globals()["_tactus_metatable_probe"] = LuaObjectBoundary()
+        self.lua.execute("""
+            getmetatable("").__metatable = false
+            getmetatable(_tactus_metatable_probe).__metatable = false
+            _tactus_metatable_probe = nil
+            """)
+
+    def _install_resource_limits(self) -> None:
+        if self.memory_limit_megabytes:
+            self.lua.set_max_memory(int(self.memory_limit_megabytes * 1024 * 1024), total=False)
+        if self.time_budget is None:
+            return
+        install_time_budget_hook = self.lua.eval("""
+            function(full_debug_library, record_tick, instructions_between_ticks)
+                local sethook = full_debug_library.sethook
+                local error = error
+                local budget_hook
+                budget_hook = function()
+                    if record_tick() then
+                        sethook(budget_hook, "", 1)
+                        error("Sandbox: time budget exceeded", 0)
+                    end
                 end
-                """)
-            logger.debug("Replaced debug module with safe_debug (only getinfo allowed)")
+                sethook(budget_hook, "", instructions_between_ticks)
+                local original_create = coroutine.create
+                local original_wrap = coroutine.wrap
+                coroutine.create = function(body)
+                    local created = original_create(body)
+                    sethook(created, budget_hook, "", instructions_between_ticks)
+                    return created
+                end
+                coroutine.wrap = function(body)
+                    local created = original_create(body)
+                    sethook(created, budget_hook, "", instructions_between_ticks)
+                    return function(...)
+                        local results = table.pack(coroutine.resume(created, ...))
+                        if not results[1] then
+                            error(results[2], 0)
+                        end
+                        return table.unpack(results, 2, results.n)
+                    end
+                end
+            end
+            """)
+        install_time_budget_hook(
+            self._full_debug_library,
+            self.time_budget.record_tick_and_report_exceeded,
+            LUA_INSTRUCTIONS_BETWEEN_TIME_BUDGET_CHECKS,
+        )
+
+    def raise_if_resource_limit_exceeded(self) -> None:
+        if self.time_budget is not None and self.time_budget.exceeded:
+            raise LuaSandboxTimeBudgetExceeded(
+                f"Procedure exceeded its time budget of {self.time_budget.budget_seconds} seconds"
+            )
 
     def _setup_safe_require(self) -> None:
-        """Configure require/package to search user's project and stdlib.
+        """Configure require() to load only host modules, project .tac files and stdlib.
 
-        This allows using Lua's require() mechanism while restricting module
-        loading to:
-        1. User's project directory (base_path) - for local modules
-        2. Tactus stdlib directory - for standard library modules
+        Search order:
+        1. package.preload
+        2. Host-registered Python modules (explicit capabilities of the embedding app)
+        3. .tac source files under base_path, then under the Tactus stdlib
+        4. Tactus stdlib Python modules
+
+        Source files are read by the host and compiled as text only, from search
+        paths fixed at sandbox creation, so procedure code cannot widen them or
+        load precompiled bytecode.
 
         Example:
             require("helpers/math")       -- loads from base_path/helpers/math.tac
@@ -181,123 +266,110 @@ class LuaSandbox:
         """
         import tactus
 
-        # Get stdlib path from installed package location
         package_root = os.path.dirname(tactus.__file__)
         stdlib_tac_path = os.path.join(package_root, "stdlib", "tac")
-
-        # Build search paths:
-        # 1. User's project directory (existing behavior)
-        # 2. Tactus stdlib .tac files
-        # Both single-file modules (?.tac) and directory modules (?/init.tac) are supported
-        user_module_path = os.path.join(self.base_path, "?.tac")
-        user_init_path = os.path.join(self.base_path, "?", "init.tac")
-        stdlib_module_path = os.path.join(stdlib_tac_path, "?.tac")
-        stdlib_init_path = os.path.join(stdlib_tac_path, "?", "init.tac")
-
-        # Normalize backslashes for cross-platform compatibility
-        raw_paths = [
-            user_module_path,
-            user_init_path,
-            stdlib_module_path,
-            stdlib_init_path,
+        self._module_source_roots = [
+            os.path.realpath(self.base_path),
+            os.path.realpath(stdlib_tac_path),
         ]
-        normalized_paths = [path.replace("\\", "/") for path in raw_paths]
 
-        # Join with Lua's path separator (semicolon)
-        safe_path = ";".join(normalized_paths)
+        raw_paths = [
+            os.path.join(self.base_path, "?.tac"),
+            os.path.join(self.base_path, "?", "init.tac"),
+            os.path.join(stdlib_tac_path, "?.tac"),
+            os.path.join(stdlib_tac_path, "?", "init.tac"),
+        ]
+        safe_path = ";".join(path.replace("\\", "/") for path in raw_paths)
 
-        lua_globals = self.lua.globals()
-        package = lua_globals["package"]
-
-        if package:
-            # Set restricted search paths
-            package["path"] = safe_path
-
-            # Disable C module loading entirely
-            package["cpath"] = ""
-
-            # Clear preloaded modules that might provide dangerous access
-            if package["preload"]:
-                self.lua.execute("for k in pairs(package.preload) do package.preload[k] = nil end")
-
-            # Add Python stdlib loader
-            self._setup_python_stdlib_loader()
-
-            logger.debug("Configured safe require with paths: %s", safe_path)
-        else:
+        package = self.lua.globals()["package"]
+        if not package:
             logger.warning("package module not available - require will not work")
+            return
 
-    def _setup_python_stdlib_loader(self) -> None:
-        """Add custom loader for Python stdlib modules."""
+        package["path"] = safe_path
+        package["cpath"] = ""
+        self.lua.execute("for k in pairs(package.preload) do package.preload[k] = nil end")
+
         from tactus.stdlib.loader import StdlibModuleLoader
 
-        # Create loader instance
         self._stdlib_loader = StdlibModuleLoader(
             self,
             self.base_path,
             host_modules=getattr(self, "python_modules", {}),
         )
-        stdlib_loader_func = self._stdlib_loader.create_loader_function()
+        install_searchers = self.lua.eval("""
+            function(
+                fixed_search_path,
+                text_chunk_loader,
+                read_module_source,
+                host_python_loader,
+                stdlib_python_loader
+            )
+                local searchpath = package.searchpath
+                local preload_searcher = package.searchers[1]
 
-        # Inject loader function into Lua
-        self.lua.globals()["_tactus_python_loader"] = stdlib_loader_func
-
-        # Add to package.loaders (Lua 5.1) or package.searchers (Lua 5.2+)
-        # Lupa uses LuaJIT which follows Lua 5.1 conventions
-        create_host_loader = getattr(self._stdlib_loader, "create_host_loader_function", None)
-        if callable(create_host_loader):
-            host_loader_func = create_host_loader()
-            self.lua.globals()["_tactus_host_python_loader"] = host_loader_func
-            self.lua.execute("""
-                -- Add host and Python stdlib loaders to package.loaders.
-                local loaders = package.loaders or package.searchers
-                if loaders then
-                    -- Host modules are explicit capabilities provided by the
-                    -- embedding application. They run before .tac searchers so a
-                    -- local file cannot shadow require("primus").
-                    local function host_python_searcher(modname)
-                        local result = _tactus_host_python_loader(modname)
-                        if result then
-                            return function() return result end
-                        end
-                        return nil
+                local function host_python_searcher(module_name)
+                    local module_value = host_python_loader(module_name)
+                    if module_value then
+                        return function() return module_value end
                     end
-
-                    -- Stdlib Python modules are fallback after .tac path loaders.
-                    local function stdlib_python_searcher(modname)
-                        local result = _tactus_python_loader(modname)
-                        if result then
-                            return function() return result end
-                        end
-                        return nil
-                    end
-
-                    -- Insert host modules before filesystem searchers. Lua's first
-                    -- searcher handles package.preload, so index 2 preserves that.
-                    table.insert(loaders, 2, host_python_searcher)
-
-                    -- Append stdlib at end so .tac files are checked first.
-                    table.insert(loaders, stdlib_python_searcher)
+                    return nil
                 end
-                """)
-        else:
-            self.lua.execute("""
-                -- Add Python stdlib loader to package.loaders.
-                local loaders = package.loaders or package.searchers
-                if loaders then
-                    local function stdlib_python_searcher(modname)
-                        local result = _tactus_python_loader(modname)
-                        if result then
-                            return function() return result end
-                        end
-                        return nil
+
+                local function tac_source_searcher(module_name)
+                    local found_path, search_message = searchpath(module_name, fixed_search_path)
+                    if not found_path then
+                        return "\\n\\t" .. search_message
                     end
-
-                    table.insert(loaders, stdlib_python_searcher)
+                    local source_text = read_module_source(found_path)
+                    local chunk, compile_error = text_chunk_loader(
+                        source_text, "@" .. found_path, "t"
+                    )
+                    if not chunk then
+                        error(compile_error, 0)
+                    end
+                    return chunk, found_path
                 end
-                """)
 
-        logger.debug("Python host/stdlib loaders installed")
+                local function stdlib_python_searcher(module_name)
+                    local module_value = stdlib_python_loader(module_name)
+                    if module_value then
+                        return function() return module_value end
+                    end
+                    return nil
+                end
+
+                local searchers = package.searchers
+                for index = #searchers, 1, -1 do
+                    searchers[index] = nil
+                end
+                searchers[1] = preload_searcher
+                searchers[2] = host_python_searcher
+                searchers[3] = tac_source_searcher
+                searchers[4] = stdlib_python_searcher
+            end
+            """)
+        install_searchers(
+            safe_path,
+            self._private_text_chunk_loader,
+            self._read_module_source_for_require,
+            self._stdlib_loader.create_host_loader_function(),
+            self._stdlib_loader.create_loader_function(),
+        )
+        package["searchpath"] = None
+        logger.debug("Configured safe require with paths: %s", safe_path)
+
+    def _read_module_source_for_require(self, module_path: str) -> str:
+        resolved_module_path = os.path.realpath(module_path)
+        if not any(
+            resolved_module_path == root or resolved_module_path.startswith(root + os.sep)
+            for root in self._module_source_roots
+        ):
+            raise LuaSandboxError(
+                f"Sandbox: module path is outside the allowed roots: {module_path}"
+            )
+        with open(resolved_module_path, "r", encoding="utf-8") as module_file:
+            return module_file.read()
 
     def register_python_module(self, name: str, module: Any) -> None:
         """Register a host-provided Python module for Lua require().
@@ -420,6 +492,10 @@ class LuaSandbox:
         may have been corrupted by operations we don't override.
         """
         self.lua.execute("""
+            local _orig_string_sub = string.sub
+            local _orig_string_len = string.len
+            local _orig_string_rev = string.reverse
+
             -- UTF-8 iterator: yields start_pos, char_string for each character
             local function utf8_chars(s)
                 local chars = {}
@@ -450,11 +526,6 @@ class LuaSandbox:
                 return chars
             end
 
-            -- Save originals before overriding
-            _orig_string_sub = string.sub
-            _orig_string_len = string.len
-            _orig_string_rev = string.reverse
-            _orig_string_byte = string.byte
 
             -- UTF-8 aware string.sub
             string.sub = function(s, i, j)
@@ -619,7 +690,7 @@ class LuaSandbox:
             name: Name of the primitive in Lua (e.g., "State", "Worker")
             primitive_obj: Python object to expose to Lua
         """
-        self.lua.globals()[name] = primitive_obj
+        self.lua.globals()[name] = self.object_boundary.convert_python_value_for_lua(primitive_obj)
         logger.debug("Injected primitive '%s' into Lua sandbox", name)
 
     def set_global(self, name: str, value: Any) -> None:
@@ -634,17 +705,10 @@ class LuaSandbox:
         logger.debug("Set global '%s' in Lua sandbox", name)
 
     def _convert_python_value_to_lua(self, value: Any) -> Any:
-        """Convert Python values to Lua-friendly values."""
-        if isinstance(value, dict):
-            return self._dict_to_lua_table(value)
-        return value
+        return self.object_boundary.convert_python_value_for_lua(value)
 
     def _dict_to_lua_table(self, python_dict: dict) -> Any:
-        """Convert Python dict to Lua table recursively."""
-        lua_table = self.lua.table()
-        for key, value in python_dict.items():
-            lua_table[key] = self._convert_python_value_to_lua(value)
-        return lua_table
+        return self.object_boundary.convert_python_value_for_lua(python_dict)
 
     def execute(self, lua_code: str) -> Any:
         """
@@ -662,6 +726,7 @@ class LuaSandbox:
         try:
             logger.debug("Executing Lua code (%s bytes)", len(lua_code))
             result = self.lua.execute(lua_code)
+            self.raise_if_resource_limit_exceeded()
             logger.debug("Lua execution completed successfully")
             return result
 
@@ -685,6 +750,13 @@ class LuaSandbox:
                 ),
             ):
                 raise
+            if isinstance(exception, LuaSandboxError):
+                raise
+            self.raise_if_resource_limit_exceeded()
+            if isinstance(exception, lupa.LuaMemoryError):
+                raise LuaSandboxMemoryLimitExceeded(
+                    f"Procedure exceeded its memory limit of {self.memory_limit_megabytes} MB"
+                ) from exception
             if isinstance(exception, lupa.LuaError):
                 error_message = str(exception)
                 logger.error("Lua execution error: %s", error_message)

@@ -168,7 +168,7 @@ Procedure {
         local result = Procedure.await_children({
             children = {{id = input.child_id, host_reference = "opaque"}}
         })
-        return {child_id = result.children[0].id}
+        return {child_id = result.children[1].id}
     end
 }
 """
