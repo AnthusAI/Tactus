@@ -1157,6 +1157,7 @@ class TactusRuntime:
             raise TactusRuntimeError(
                 str(policy_configuration_error)
             ) from policy_configuration_error
+
     def _lua_sandbox_resource_limits_from_config(self) -> Dict[str, Any]:
         lua_sandbox_config = self.external_config.get("lua_sandbox") or {}
         resource_limits: Dict[str, Any] = {}
