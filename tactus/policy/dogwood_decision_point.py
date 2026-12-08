@@ -45,16 +45,24 @@ def whole_seconds_wall_clock() -> int:
     return int(time.time())
 
 
-def rule_identifiers_in_source_order(policy_source: str, action_schema: str) -> list[str]:
+def rule_identifiers_in_source_order(
+    policy_source: str,
+    action_schema: str,
+    rule_positions_as_written: Optional[Sequence[int]] = None,
+) -> list[str]:
     import dogwood
 
     explained_rules = dogwood.explain(policy_source, action_schema)["informalization"]["rules"]
     rule_identifiers = []
-    for rule_position, explained_rule in enumerate(explained_rules, start=1):
+    for rule_index, explained_rule in enumerate(explained_rules):
         identifier_match = RULE_IDENTIFIER_ANNOTATION_PATTERN.match(explained_rule["template"])
-        rule_identifiers.append(
-            identifier_match.group(1) if identifier_match else f"rule {rule_position}"
-        )
+        if identifier_match:
+            rule_identifiers.append(identifier_match.group(1))
+            continue
+        rule_position = rule_index + 1
+        if rule_positions_as_written and rule_index < len(rule_positions_as_written):
+            rule_position = rule_positions_as_written[rule_index]
+        rule_identifiers.append(f"rule {rule_position}")
     return rule_identifiers
 
 
@@ -73,6 +81,7 @@ class DogwoodPolicyDecisionPoint:
         event_sink: Optional[Callable[[Any], None]] = None,
         procedure_identifier_for_events: Optional[str] = None,
         whole_seconds_clock: Callable[[], int] = whole_seconds_wall_clock,
+        rule_positions_as_written: Optional[Sequence[int]] = None,
     ):
         import dogwood
 
@@ -108,7 +117,7 @@ class DogwoodPolicyDecisionPoint:
                 source_label=source_label,
             )
         self._rule_identifiers = rule_identifiers_in_source_order(
-            policy_source, self._action_schema
+            policy_source, self._action_schema, rule_positions_as_written
         )
         self._authorizer = dogwood.DogwoodAuthorizer(policy_source, self._action_schema)
 

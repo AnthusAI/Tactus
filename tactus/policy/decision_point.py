@@ -33,6 +33,7 @@ class PolicyDecision:
     layer: str = AUTHOR_POLICY_LAYER
     deciding_rule_identifiers: tuple[str, ...] = ()
     reason: str = ""
+    layer_decisions: tuple["PolicyDecision", ...] = ()
 
     @property
     def verdict(self) -> str:
@@ -44,8 +45,29 @@ class PolicyDecision:
             return ", ".join(self.deciding_rule_identifiers)
         return self.reason
 
+    @property
+    def denying_layer_decisions(self) -> tuple["PolicyDecision", ...]:
+        return tuple(
+            layer_decision for layer_decision in self.layer_decisions if not layer_decision.allowed
+        )
+
+    def decision_for_layer(self, layer: str) -> Optional["PolicyDecision"]:
+        for layer_decision in self.layer_decisions:
+            if layer_decision.layer == layer:
+                return layer_decision
+        if not self.layer_decisions and self.layer == layer:
+            return self
+        return None
+
     def denial_message(self) -> str:
-        return f"Denied by policy ({self.layer}: {self.explanation})"
+        denying_layer_decisions = self.denying_layer_decisions
+        if not denying_layer_decisions:
+            return f"Denied by policy ({self.layer}: {self.explanation})"
+        layer_explanations = "; ".join(
+            f"{layer_decision.layer}: {layer_decision.explanation}"
+            for layer_decision in denying_layer_decisions
+        )
+        return f"Denied by policy ({layer_explanations})"
 
 
 @dataclass(frozen=True)
@@ -53,6 +75,7 @@ class RecordedPolicyEvent:
     event: PolicyEvent
     timestamp: int
     recorded_verdict: Optional[str] = None
+    recorded_verdicts_by_layer: Mapping[str, str] = field(default_factory=dict)
 
 
 class PolicyDecisionPoint(Protocol):

@@ -1,5 +1,6 @@
 """
-Builds the author-layer decision point for a run and hands it to every agent.
+Builds the decision point for a run, with one layer per policy present, and
+hands it to every agent.
 
 The action schema comes from the tools the agents can actually call, read from
 their toolsets after setup, so policy names the same tools the model sees.
@@ -8,9 +9,14 @@ their toolsets after setup, so policy names the same tools the model sees.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from tactus.policy.operator_policy_preparation import fit_operator_policy_to_procedure
 from tactus.policy.vocabulary import (
+    OPERATOR_POLICY_LAYER,
+    POLICY_LAYERS_IN_REPORTING_ORDER,
     JsonTextPolicyFieldType,
     PolicyToolDeclaration,
     RecordPolicyFieldType,
@@ -73,33 +79,90 @@ def warn_about_loosely_typed_tool_inputs(tool_declarations: list[PolicyToolDecla
             )
 
 
-def install_author_policy_on_agents(
+@dataclass(frozen=True)
+class PolicyLayerSource:
+    layer: str
+    policy_source: str
+    source_label: str
+
+
+def build_layer_decision_point(
+    policy_layer_source: PolicyLayerSource,
+    tool_declarations: list[PolicyToolDeclaration],
     *,
-    policy_source: str,
-    agents: Mapping[str, Any],
     procedure_name: str,
     run_identifier: str,
     call_depth: int,
-    source_label: str,
-    event_sink: Optional[Callable[[Any], None]],
-    procedure_identifier_for_events: Optional[str],
 ) -> Any:
     from tactus.policy.dogwood_decision_point import DogwoodPolicyDecisionPoint
 
-    tool_declarations = tool_declarations_from_agent_toolsets(agents.values())
-    warn_about_loosely_typed_tool_inputs(tool_declarations)
-    author_policy_decision_point = DogwoodPolicyDecisionPoint(
+    policy_source = policy_layer_source.policy_source
+    declarations_for_this_layer = list(tool_declarations)
+    rule_positions_as_written = None
+    if policy_layer_source.layer == OPERATOR_POLICY_LAYER:
+        fitted_operator_policy = fit_operator_policy_to_procedure(
+            policy_source,
+            [tool_declaration.name for tool_declaration in tool_declarations],
+        )
+        absent_tools_warning = fitted_operator_policy.warning_about_absent_tools()
+        if absent_tools_warning:
+            logger.warning("[POLICY] %s", absent_tools_warning)
+        policy_source = fitted_operator_policy.policy_source
+        declarations_for_this_layer.extend(fitted_operator_policy.absent_tool_action_declarations)
+        rule_positions_as_written = fitted_operator_policy.kept_rule_positions
+    return DogwoodPolicyDecisionPoint(
         policy_source,
-        tool_declarations,
+        declarations_for_this_layer,
         principal_identifier=procedure_name,
         run_identifier=run_identifier,
         procedure_name=procedure_name,
         call_depth=call_depth,
-        source_label=source_label,
+        layer=policy_layer_source.layer,
+        source_label=policy_layer_source.source_label,
+        rule_positions_as_written=rule_positions_as_written,
+    )
+
+
+def install_policy_layers_on_agents(
+    *,
+    policy_layer_sources: Sequence[PolicyLayerSource],
+    agents: Mapping[str, Any],
+    procedure_name: str,
+    run_identifier: str,
+    call_depth: int,
+    event_sink: Optional[Callable[[Any], None]],
+    procedure_identifier_for_events: Optional[str],
+) -> Optional[Any]:
+    if not policy_layer_sources:
+        return None
+    from tactus.policy.layered_decision_point import LayeredPolicyDecisionPoint
+
+    tool_declarations = tool_declarations_from_agent_toolsets(agents.values())
+    warn_about_loosely_typed_tool_inputs(tool_declarations)
+    policy_layer_sources_in_reporting_order = sorted(
+        policy_layer_sources,
+        key=lambda policy_layer_source: POLICY_LAYERS_IN_REPORTING_ORDER.index(
+            policy_layer_source.layer
+        ),
+    )
+    layered_decision_point = LayeredPolicyDecisionPoint(
+        [
+            (
+                policy_layer_source.layer,
+                build_layer_decision_point(
+                    policy_layer_source,
+                    tool_declarations,
+                    procedure_name=procedure_name,
+                    run_identifier=run_identifier,
+                    call_depth=call_depth,
+                ),
+            )
+            for policy_layer_source in policy_layer_sources_in_reporting_order
+        ],
         event_sink=event_sink,
         procedure_identifier_for_events=procedure_identifier_for_events,
     )
     for agent in agents.values():
         if hasattr(agent, "policy_decision_point"):
-            agent.policy_decision_point = author_policy_decision_point
-    return author_policy_decision_point
+            agent.policy_decision_point = layered_decision_point
+    return layered_decision_point

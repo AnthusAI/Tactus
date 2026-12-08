@@ -201,7 +201,7 @@ async def test_procedure_without_policy_is_unchanged(tmp_path, monkeypatch):
 
     assert execution_result["success"], execution_result.get("error")
     assert runtime.tool_primitive.called("send_email")
-    assert runtime.author_policy_decision_point is None
+    assert runtime.policy_decision_point is None
     assert not any(isinstance(event, PolicyDecisionEvent) for event in recorded_events)
 
 

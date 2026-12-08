@@ -319,11 +319,24 @@ class ToolCallEvent(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
 
+class PolicyLayerDecision(BaseModel):
+    """One policy layer's verdict on an action, as part of a policy decision."""
+
+    layer: str = Field(..., description="Policy layer: operator or author")
+    verdict: str = Field(..., description="allow or deny")
+    deciding_rules: list[str] = Field(
+        default_factory=list, description="Identifiers of the rules that decided"
+    )
+    reason: str = Field(default="", description="Why, when no rule decided")
+
+
 class PolicyDecisionEvent(BaseModel):
     """Event emitted for every policy decision on an action an agent asked to take."""
 
     event_type: str = Field(default="policy.decision", description="Event type")
-    layer: str = Field(..., description="Policy layer that decided: author or operator")
+    layer: str = Field(
+        ..., description="Policy layers that decided, comma separated: operator, author"
+    )
     action_group: str = Field(..., description="Action group, such as Tool")
     action_name: str = Field(..., description="Action name, such as the tool name")
     agent_name: str = Field(..., description="Agent that asked for the action")
@@ -332,6 +345,9 @@ class PolicyDecisionEvent(BaseModel):
         default_factory=list, description="Identifiers of the rules that decided"
     )
     reason: str = Field(default="", description="Why, when no rule decided")
+    layer_decisions: list[PolicyLayerDecision] = Field(
+        default_factory=list, description="Each present layer's own verdict"
+    )
     message: str = Field(default="", description="Human-readable summary")
     timestamp: datetime = Field(default_factory=utc_now, description="Event timestamp")
     procedure_id: Optional[str] = Field(None, description="Procedure identifier")

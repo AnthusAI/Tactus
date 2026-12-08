@@ -15,7 +15,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import Any, Dict, List, Optional, TYPE_CHECKING, Union
 
 from tactus.core.registry import ProcedureRegistry, RegistryBuilder, TaskDeclaration
 from tactus.core.dsl_stubs import create_dsl_stubs, lua_table_to_dict
@@ -99,6 +99,9 @@ class TactusRuntime:
         reset_state_on_execute: bool = False,
         child_wait_resolver=None,
         model_attempt_authority=None,
+        operator_policy_file: Optional[Union[str, Path]] = None,
+        operator_policy_source: Optional[str] = None,
+        operator_policy_source_label: Optional[str] = None,
     ):
         """
         Initialize the Tactus runtime.
@@ -127,7 +130,12 @@ class TactusRuntime:
             child_wait_resolver: Host callback resolving durable external-child snapshots.
             model_attempt_authority: Optional host authority invoked around each
                 physical provider attempt made by runtime-created agents.
+            operator_policy_file: Optional path to the operator's Dogwood policy file.
+            operator_policy_source: Optional operator Dogwood policy text, instead of a file.
+            operator_policy_source_label: Optional name for operator_policy_source in errors.
         """
+        if operator_policy_file is not None and operator_policy_source is not None:
+            raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
         validate_gpt5_controls(reasoning_effort=reasoning_effort, verbosity=verbosity)
         if max_tokens is not None and (
             not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens <= 0
@@ -224,7 +232,12 @@ class TactusRuntime:
 
         # Agent primitives (one per agent)
         self.agents: dict[str, Any] = {}
-        self.author_policy_decision_point: Optional[Any] = None
+        self.policy_decision_point: Optional[Any] = None
+        self.operator_policy_file = (
+            Path(operator_policy_file).expanduser() if operator_policy_file is not None else None
+        )
+        self.operator_policy_source = operator_policy_source
+        self.operator_policy_source_label = operator_policy_source_label
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
@@ -596,7 +609,7 @@ class TactusRuntime:
             # Setup models for ML inference
             await self._setup_models()
 
-            self._install_author_policy()
+            self._install_policy_layers()
 
             # 9. Inject primitives into Lua
             logger.info("Step 9: Injecting primitives into Lua environment")
@@ -928,27 +941,70 @@ class TactusRuntime:
                 "The run does not start without its policy."
             ) from policy_file_error
 
-    def _install_author_policy(self) -> None:
-        policy_source = self._author_policy_source()
-        if policy_source is None:
-            self.author_policy_decision_point = None
-            return
+    def _operator_policy_text_and_label(self) -> Optional[tuple[str, str]]:
+        if self.operator_policy_source is not None:
+            return (
+                self.operator_policy_source,
+                self.operator_policy_source_label or "operator policy",
+            )
+        if self.operator_policy_file is None:
+            return None
+        from tactus.policy.operator_policy_sources import (
+            operator_policy_source_label,
+            read_operator_policy_file,
+        )
+
+        try:
+            operator_policy_text = read_operator_policy_file(self.operator_policy_file)
+        except OSError as operator_policy_file_error:
+            raise TactusRuntimeError(
+                f"Operator policy file {self.operator_policy_file} could not be read: "
+                f"{operator_policy_file_error}. The run does not start without its policy."
+            ) from operator_policy_file_error
+        self.operator_policy_source = operator_policy_text
+        self.operator_policy_source_label = operator_policy_source_label(self.operator_policy_file)
+        return operator_policy_text, self.operator_policy_source_label
+
+    def _install_policy_layers(self) -> None:
         from tactus.policy.decision_point import PolicyConfigurationError
-        from tactus.policy.runtime_installation import install_author_policy_on_agents
+        from tactus.policy.runtime_installation import (
+            PolicyLayerSource,
+            install_policy_layers_on_agents,
+        )
+        from tactus.policy.vocabulary import AUTHOR_POLICY_LAYER, OPERATOR_POLICY_LAYER
 
         procedure_name = (
             Path(self.source_file_path).stem
             if self.source_file_path
             else (self.procedure_id or "procedure")
         )
+        policy_layer_sources = []
+        operator_policy_text_and_label = self._operator_policy_text_and_label()
+        if operator_policy_text_and_label is not None:
+            operator_policy_text, operator_policy_label = operator_policy_text_and_label
+            policy_layer_sources.append(
+                PolicyLayerSource(
+                    layer=OPERATOR_POLICY_LAYER,
+                    policy_source=operator_policy_text,
+                    source_label=operator_policy_label,
+                )
+            )
+        author_policy_text = self._author_policy_source()
+        if author_policy_text is not None:
+            policy_layer_sources.append(
+                PolicyLayerSource(
+                    layer=AUTHOR_POLICY_LAYER,
+                    policy_source=author_policy_text,
+                    source_label=str(self.source_file_path or procedure_name),
+                )
+            )
         try:
-            self.author_policy_decision_point = install_author_policy_on_agents(
-                policy_source=policy_source,
+            self.policy_decision_point = install_policy_layers_on_agents(
+                policy_layer_sources=policy_layer_sources,
                 agents=self.agents,
                 procedure_name=procedure_name,
                 run_identifier=self.run_id or self.procedure_id or procedure_name,
                 call_depth=self.recursion_depth,
-                source_label=str(self.source_file_path or procedure_name),
                 event_sink=self.log_handler.log if self.log_handler else None,
                 procedure_identifier_for_events=self.procedure_id,
             )
@@ -4264,6 +4320,11 @@ class TactusRuntime:
             openai_api_key=self.openai_api_key,
             log_handler=self.log_handler,
             recursion_depth=self.recursion_depth + 1,
+            operator_policy_file=(
+                self.operator_policy_file if self.operator_policy_source is None else None
+            ),
+            operator_policy_source=self.operator_policy_source,
+            operator_policy_source_label=self.operator_policy_source_label,
         )
 
         logger.info(
