@@ -61,7 +61,7 @@ Procedure {
         local result = greeter()
         local greeting = result.output
         if greeting == nil or greeting == "" then
-            greeting = (done.last_result() or {}).reason
+            greeting = ((done.last_call() or {}).args or {}).reason
         end
         return { greeting = tostring(greeting) }
     end

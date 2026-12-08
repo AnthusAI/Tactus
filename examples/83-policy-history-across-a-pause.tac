@@ -50,10 +50,10 @@ when temporal {
 Procedure {
     output = { approved = field.boolean{required = true} },
     function(input)
-        secretary({message = "Send the first two emails, to a@example.com and b@example.com."})
+        secretary({message = "Email a@example.com and b@example.com to say the report is ready."})
         local approved = Human.approve("Send the remaining emails?")
         if approved then
-            secretary({message = "Send the remaining emails, to c@example.com and d@example.com."})
+            secretary({message = "Now email c@example.com and d@example.com to say the report is ready."})
         end
         return { approved = approved }
     end
@@ -64,10 +64,10 @@ Feature: Policy history survives a pause
 
   Scenario: The daily limit counts emails sent before the pause
     Given the human answers approval requests only after the procedure resumes
-    And the agent "secretary" responds to "Send the first two emails, to a@example.com and b@example.com." with "Sent two."
+    And the agent "secretary" responds to "Email a@example.com and b@example.com to say the report is ready." with "Sent two."
     And the agent "secretary" calls tool "send_email" with args {"to": "a@example.com", "body": "1"}
     And the agent "secretary" calls tool "send_email" with args {"to": "b@example.com", "body": "2"}
-    And the agent "secretary" responds to "Send the remaining emails, to c@example.com and d@example.com." with "Sent the rest."
+    And the agent "secretary" responds to "Now email c@example.com and d@example.com to say the report is ready." with "Sent the rest."
     And the agent "secretary" calls tool "send_email" with args {"to": "c@example.com", "body": "3"}
     And the agent "secretary" calls tool "send_email" with args {"to": "d@example.com", "body": "4"}
     When the procedure runs
@@ -80,7 +80,7 @@ Feature: Policy history survives a pause
   Scenario: A rejection after the pause sends nothing more
     Given the human answers approval requests only after the procedure resumes
     And the human rejects approval requests
-    And the agent "secretary" responds to "Send the first two emails, to a@example.com and b@example.com." with "Sent two."
+    And the agent "secretary" responds to "Email a@example.com and b@example.com to say the report is ready." with "Sent two."
     And the agent "secretary" calls tool "send_email" with args {"to": "a@example.com", "body": "1"}
     When the procedure runs
     Then the procedure should be waiting for a person
