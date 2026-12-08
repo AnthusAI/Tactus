@@ -428,10 +428,9 @@ files = [
 name = "behave"
 version = "1.3.3"
 description = "behave is behaviour-driven development, Python style"
-optional = true
+optional = false
 python-versions = "!=3.0.*,!=3.1.*,!=3.2.*,>=2.7"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "behave-1.3.3-py2.py3-none-any.whl", hash = "sha256:89bdb62af8fb9f147ce245736a5de69f025e5edfb66f1fbe16c5007493f842c0"},
     {file = "behave-1.3.3.tar.gz", hash = "sha256:2b8f4b64ed2ea756a5a2a73e23defc1c4631e9e724c499e46661778453ebaf51"},
@@ -1353,10 +1352,9 @@ test-randomorder = ["pytest-randomly"]
 name = "cucumber-expressions"
 version = "19.0.0"
 description = "Cucumber Expressions - a simpler alternative to Regular Expressions"
-optional = true
+optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "cucumber_expressions-19.0.0-py3-none-any.whl", hash = "sha256:f452e6c73258c1677043ad67ad5f538c87284d6b502004720510fb6b7452d9c5"},
     {file = "cucumber_expressions-19.0.0.tar.gz", hash = "sha256:8eb5ae46dd03dd37fec1163ace1510529501d7d1868ff372c1ab2cd5aa4543a8"},
@@ -1366,10 +1364,9 @@ files = [
 name = "cucumber-tag-expressions"
 version = "9.1.0"
 description = "Provides a tag-expression parser and evaluation logic for cucumber/behave"
-optional = true
+optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "cucumber_tag_expressions-9.1.0-py3-none-any.whl", hash = "sha256:cca145d677a942c1877e5a2cf13da8c6ec99260988877c817efd284d8455bb56"},
     {file = "cucumber_tag_expressions-9.1.0.tar.gz", hash = "sha256:d960383d5885300ebcbcb14e41657946fde2a59d5c0f485eb291bc6a0e228acc"},
@@ -2255,10 +2252,9 @@ test = ["gepa[full]", "pyright", "pytest"]
 name = "gherkin-official"
 version = "39.0.0"
 description = "Gherkin parser (official, by Cucumber team)"
-optional = true
+optional = false
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "gherkin_official-39.0.0-py3-none-any.whl", hash = "sha256:1fd9b8709c00d946c0fd617a9834d4cb2af026213a2e8e7822fe24dd5064fe22"},
     {file = "gherkin_official-39.0.0.tar.gz", hash = "sha256:675b9c6c0c342b0ec44bddf927de923adbd79879277816ce96bf248533677060"},
@@ -5161,10 +5157,9 @@ xml = ["lxml (>=4.9.2)"]
 name = "parse"
 version = "1.21.1"
 description = "parse() is the opposite of format()"
-optional = true
+optional = false
 python-versions = "*"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "parse-1.21.1-py2.py3-none-any.whl", hash = "sha256:55339ca698019815df3b8e8b550e5933933527e623b0cdf1ca2f404da35ffb47"},
     {file = "parse-1.21.1.tar.gz", hash = "sha256:825e1a88e9d9fb481b8d2ca709c6195558b6eaa97c559ad3a9a20aa2d12815a3"},
@@ -5174,10 +5169,9 @@ files = [
 name = "parse-type"
 version = "0.6.6"
 description = "Simplifies to build parse types based on the parse module"
-optional = true
+optional = false
 python-versions = "!=3.0.*,!=3.1.*,>=2.7"
 groups = ["main"]
-markers = "extra == \"dev\" or extra == \"ide\""
 files = [
     {file = "parse_type-0.6.6-py2.py3-none-any.whl", hash = "sha256:3ca79bbe71e170dfccc8ec6c341edfd1c2a0fc1e5cfd18330f93af938de2348c"},
     {file = "parse_type-0.6.6.tar.gz", hash = "sha256:513a3784104839770d690e04339a8b4d33439fcd5dd99f2e4580f9fc1097bfb2"},
@@ -7280,10 +7274,9 @@ type = ["importlib_metadata (>=7.0.2) ; python_version < \"3.10\"", "jaraco.deve
 name = "shellingham"
 version = "1.5.4"
 description = "Tool to Detect Surrounding Shell"
-optional = true
+optional = false
 python-versions = ">=3.7"
 groups = ["main"]
-markers = "extra == \"cli\" or extra == \"dev\""
 files = [
     {file = "shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686"},
     {file = "shellingham-1.5.4.tar.gz", hash = "sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de"},
@@ -7293,10 +7286,9 @@ files = [
 name = "six"
 version = "1.17.0"
 description = "Python 2 and 3 compatibility utilities"
-optional = true
+optional = false
 python-versions = "!=3.0.*,!=3.1.*,!=3.2.*,>=2.7"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\" or extra == \"ml\" or extra == \"hf\" or extra == \"rca\" or extra == \"ide\""
 files = [
     {file = "six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"},
     {file = "six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81"},
@@ -8136,10 +8128,9 @@ tutorials = ["matplotlib", "pandas", "tabulate"]
 name = "typer"
 version = "0.20.1"
 description = "Typer, build great CLIs. Easy to code. Based on Python type hints."
-optional = true
+optional = false
 python-versions = ">=3.8"
 groups = ["main"]
-markers = "extra == \"cli\" or extra == \"dev\""
 files = [
     {file = "typer-0.20.1-py3-none-any.whl", hash = "sha256:4b3bde918a67c8e03d861aa02deca90a95bbac572e71b1b9be56ff49affdb5a8"},
     {file = "typer-0.20.1.tar.gz", hash = "sha256:68585eb1b01203689c4199bc440d6be616f0851e9f0eb41e4a778845c5a0fd5b"},
@@ -8745,7 +8736,7 @@ type = ["pytest-mypy"]
 
 [extras]
 aws = ["boto3"]
-cli = ["click", "dotyaml", "typer"]
+cli = ["behave", "click", "dotyaml", "gherkin-official", "typer"]
 dev = ["aiohttp", "antlr4-tools", "behave", "black", "black", "boto3", "click", "click-option-group", "coverage", "dotyaml", "flask", "flask-cors", "gherkin-official", "h5py", "kanbus", "logfire", "markdown", "mlflow", "moto", "nanoid", "openpyxl", "opentelemetry-api", "opentelemetry-sdk", "pyarrow", "pydantic-evals", "pypdf", "pytest", "pytest-asyncio", "pytest-xdist", "python-semantic-release", "ruff", "typer"]
 discord = ["discord.py"]
 docs = ["markdown"]
@@ -8762,4 +8753,4 @@ slack = ["slack-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.14"
-content-hash = "d49a53f391554002a91717738e471457a6d147bbb54b471460b93d6e4aded84f"
+content-hash = "aaac0c4ef58d63563f7d88f26110ebd1b68324a4274161fa6caa654e83aae0c7"
