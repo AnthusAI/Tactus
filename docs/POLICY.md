@@ -1,10 +1,10 @@
 # Policy
 
-> **Preview.** Policy is a preview until policy covers model calls, MCP tools, sub-procedures and human interactions in a later release. Write the baseline permit shown below and your policy will keep working when that coverage arrives.
-
-A policy is a set of rules, written in [Dogwood](https://github.com/dogwood-policy/dogwood), that decides which actions an agent may take. The procedure's author writes one inside the procedure file, next to the agents it governs. Whoever runs the procedure can add their own in a separate file; see [Operator policy](#operator-policy). The Tactus runtime checks every tool call an agent makes against the policy before the tool runs.
+A policy is a set of rules, written in [Dogwood](https://github.com/dogwood-policy/dogwood), that decides which actions an agent may take. The procedure's author writes one inside the procedure file, next to the agents it governs. Whoever runs the procedure can add their own in a separate file; see [Operator policy](#operator-policy). The Tactus runtime checks every action against the policy before it happens: every tool call, MCP tool call and model call an agent makes, every sub-procedure call, and every interaction with a person.
 
 **Policy governs what agents do.** When an agent asks to call a tool, the runtime asks the policy first. If the policy allows it, the tool runs. If the policy denies it, the tool does not run, the agent is told which rule denied it, and the run carries on so the agent can choose something else.
+
+Because every action is recorded, rules can depend on what already happened in the run: allow email only after a person approved it, cap how many emails go out in ten minutes, or forbid sending anything once a sensitive file was read.
 
 This works the same way whether the procedure runs in the Docker sandbox or directly on the host, because the check happens inside the Tactus runtime, not in the container.
 
@@ -100,7 +100,17 @@ A rule has the form `permit` or `forbid`, then a scope `(principal, action, reso
 
 ### Actions
 
-Every tool an agent can call is a Dogwood action named after the tool, in the `Tactus` namespace:
+Every action has a Dogwood name in the `Tactus` namespace and belongs to a group, so one rule can cover a whole kind of action:
+
+| What happens | Action | Group | `context.input` |
+| --- | --- | --- | --- |
+| an agent calls a tool declared in the procedure | `Tactus::Action::"<tool name>"`, such as `"send_email"` | `"Tool"` | the tool's arguments |
+| an agent calls an MCP tool | `Tactus::Action::"<server>_<tool>"`, such as `"filesystem_read_file"` | `"McpTool"`, and `"mcp.<server>"` | the tool's arguments |
+| an agent calls its model | `Tactus::Action::"model.call"` | `"Model"` | `provider`, `model` |
+| procedure code calls a sub-procedure | `Tactus::Action::"procedure.call"` | `"Procedure"` | `name` |
+| procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"` | `"Human"` | `message` |
+
+Tool actions are named exactly as the agent sees the tool:
 
 | Tool | Action |
 | --- | --- |
@@ -108,7 +118,7 @@ Every tool an agent can call is a Dogwood action named after the tool, in the `T
 | `send_email = Tool { ... }` | `Tactus::Action::"send_email"` |
 | `require("tactus.tools.done")` | `Tactus::Action::"done"` |
 
-All of them belong to the group `Tactus::Action::"Tool"`, so one rule can cover every tool:
+A rule over a group covers every action in it:
 
 ```
 @id("no_tools_for_the_reviewer")
@@ -116,15 +126,15 @@ forbid (principal, action in Tactus::Action::"Tool", resource)
 when { context.tactus.agent == "reviewer" };
 ```
 
-The names come from the procedure's own tool declarations. A rule that names a tool the procedure does not have is an error when the procedure loads, so a typo cannot silently turn a rule off.
+The names come from the procedure's own tool declarations and the tools its MCP servers list. A rule that names a tool the procedure does not have is an error when the run starts, so a typo cannot silently turn a rule off.
 
 ### What a rule can look at
 
 | In the rule | Meaning |
 | --- | --- |
-| `context.input.<field>` | an argument the agent passed to the tool, by the field name declared in the tool's `input` |
-| `context.tactus.agent` | the name of the agent making the call |
-| `context.tactus.procedure` | the name of the procedure |
+| `context.input.<field>` | the action's input: a tool argument by its declared name, or the fields in the table above |
+| `context.tactus.agent` | the name of the agent making the call (empty for sub-procedure calls and human interactions made by procedure code) |
+| `context.tactus.procedure` | the name of the procedure taking the action |
 | `context.tactus.depth` | how deep the call is in nested procedures (0 for the top-level procedure) |
 | `context.system.now` | the time of the request |
 | `principal` | the identity the run acts for: `Tactus::Principal::"<procedure name>"` |
@@ -177,19 +187,155 @@ forbid (principal, action == Tactus::Action::"say_hello", resource)
 unless { context.tactus.agent == "greeter" };
 ```
 
-### Rules that look back in time
+## One example for each kind of action
 
-Temporal conditions (`formerly`, `since`, `once` and windowed counts) look at the events of the current run. Tactus records three kinds of event for each tool call:
+Every rule in this section was checked against the Dogwood engine.
 
-- **`request`**: the agent asked to call the tool. This is the event the policy decides.
-- **`response`**: the tool ran and returned.
-- **`error`**: the tool ran and failed.
+### Tools
 
-So `Tactus::Action::"say_hello"::response{}` means "a `say_hello` call that actually ran and returned". A denied call never produces a `response`, which is why `greet_only_once` stays stable after its first denial.
+```
+@id("internal_email_only")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+unless { context.input.to like "*@example.com" };
+```
+
+### MCP tools
+
+A procedure that uses an MCP server, such as `Toolset "files" { use = "mcp.filesystem" }`, gets one action for each tool the server lists, named as the agent sees it. This rule lets agents read files but never write them:
+
+```
+@id("read_only_files")
+forbid (principal, action == Tactus::Action::"filesystem_write_file", resource);
+```
+
+A rule over the server's group covers every tool it lists, including tools added to the server later:
+
+```
+@id("no_filesystem_for_the_reviewer")
+forbid (principal, action in Tactus::Action::"mcp.filesystem", resource)
+when { context.tactus.agent == "reviewer" };
+```
+
+Policy decides which calls reach the server. It does not see what the server process does once called.
+
+### Model calls
+
+Each time an agent is about to call its model, the policy decides first, before the provider is contacted. A tool loop that calls the model three times in one turn is three `model.call` actions.
+
+```
+@id("approved_models_only")
+@description("Only gpt-4o-mini is approved for this procedure")
+forbid (principal, action == Tactus::Action::"model.call", resource)
+unless { context.input.model like "gpt-4o-mini*" };
+```
+
+When a model call completes, its `response` carries the token counts as `output.input_tokens` and `output.output_tokens`, so rules can look back at usage.
+
+### Sub-procedures
+
+```
+@id("no_deep_delegation")
+forbid (principal, action == Tactus::Action::"procedure.call", resource)
+when { context.tactus.depth >= 2 };
+```
+
+A sub-procedure is part of the same run. Its actions are decided by the calling procedure's policy and by the sub-procedure's own `Policy` block if it has one, and both must allow. They share one history, so a rule that counts emails counts the ones sent by sub-procedures too.
+
+### Human interactions
+
+```
+@id("approve_before_email")
+@description("Email needs a person's approval in the last hour")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+unless temporal {
+    formerly within 1h Tactus::Action::"human.approve"::response{ output.approved: true }
+};
+```
+
+When `Human.approve` returns, Tactus records a `response` whose `output.approved` is `true` or `false`. A rejection is recorded too, so it does not unlock anything. `Human.review` records its decision as `output.decision`. What a person types into `Human.input` is not recorded, because it may be private.
+
+## Rules over the run's history
+
+Temporal conditions (`formerly`, `since`, `once`, `count` and `sum`) look at the events of the current run. Tactus records three kinds of event for each action:
+
+- **`request`**: something asked to take the action. This is the event the policy decides.
+- **`response`**: the action happened and returned.
+- **`error`**: the action happened and failed.
+
+So `Tactus::Action::"say_hello"::response{}` means "a `say_hello` call that actually ran and returned". A denied call never produces a `response`, which is why `greet_only_once` stays stable after its first denial. Denied requests are still part of the history, so a rule that counts `request` events counts refused attempts too.
+
+All events in a run share one principal, so an approval recorded by procedure code is visible to a rule about an agent's tool call.
+
+The full example with the four rules below is [`examples/82-policy-approvals-and-limits.tac`](../examples/82-policy-approvals-and-limits.tac).
+
+**Order:** forbid email once the secrets file has been read.
+
+```
+@id("no_email_after_secrets")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+when temporal {
+    formerly within 24h Tactus::Action::"read_notes"::response{ input.path: "secrets.txt" }
+};
+```
+
+**Rate:** at most three emails sent in ten minutes. Counting `response` events means refused and failed attempts do not use up the allowance. The count includes the request being decided, which is why the limit of three is written `3 <=`.
+
+```
+@id("three_emails_per_ten_minutes")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+when temporal {
+    3 <= count for (t: Timepoint). where (
+        formerly within 10m (Tactus::Action::"send_email"::response{ input.to: _ } && tp(t))
+    )
+};
+```
+
+**Total:** stop paying once 100 has been paid in the last hour.
+
+```
+@id("spend_cap")
+forbid (principal, action == Tactus::Action::"pay", resource)
+when temporal {
+    100 <= sum a for (a: Long), (t: Timepoint). where (
+        formerly within 1h (Tactus::Action::"pay"::response{ input.amount: a } && tp(t))
+    )
+};
+```
+
+The Dogwood package Tactus uses does not yet support arithmetic inside these comparisons, so a rule cannot add the amount being requested to the total already paid.
+
+**Approval:** see `approve_before_email` above.
+
+Windows are measured in whole seconds of wall-clock time, and the longest window a rule may use is 24 hours.
+
+## Denials
 
 ### Name every rule
 
 Give each rule an `@id(...)`. Tactus uses it in denials, in the run log and in test steps. A rule without one is reported by its position, such as `rule 3`, counting from 1 in the order written. When no rule permits an action, the denial says `Denied by policy (author: no rule permits Tactus::Action::"send_email")`.
+
+Add a `@description(...)` to tell the agent why. It is appended to the denial, so the model can explain the refusal or choose another way:
+
+```
+Denied by policy (author: approve_before_email: Email needs a person's approval in the last hour)
+```
+
+### What a denial does
+
+| Action | When denied |
+| --- | --- |
+| tool or MCP tool call | the tool does not run; the agent reads the denial as the tool's result and carries on |
+| model call | the provider is not contacted; the agent's turn stops with a `PolicyDenied` error |
+| sub-procedure call | the sub-procedure does not start; the call raises a `PolicyDenied` error |
+| human interaction | the person is not asked; the call raises a `PolicyDenied` error |
+
+A `PolicyDenied` error carries the same message as a tool denial. Procedure code can catch it with `pcall` like any other error; otherwise the procedure fails with that message.
+
+## Existing Cedar policies
+
+Dogwood is Cedar plus temporal conditions, so a policy file that holds only standard Cedar `permit` and `forbid` rules works unchanged. Cedar and temporal rules can sit in the same file.
+
+## Where the policy text lives
 
 ### Long strings that contain `]]`
 
@@ -433,7 +579,15 @@ Policy error in examples/80-policy-hello-world.tac:
 
 Dogwood may add follow-on lines about the same rule; the first line names the problem.
 
-`tactus validate` reports syntax errors in the policy without running the procedure. Whether every action the policy names is a real tool is checked when the run starts, because the tool list is only complete once the procedure's `require` calls and toolsets have loaded.
+`tactus validate` reports syntax errors in the policy without running the procedure. Whether every action the policy names is a real tool is checked when the run starts, because the tool list is only complete once the procedure's `require` calls, toolsets and MCP servers have loaded.
+
+When the run starts, Tactus also warns about any declared tool, MCP tool or agent model call that no `permit` could match, because a policy denies whatever it does not permit:
+
+```
+Policy warning: no permit matches Tactus::Action::"model.call" (agents: greeter)
+```
+
+A baseline `permit (principal, action, resource);` clears these warnings.
 
 ## Testing a policy
 
@@ -455,14 +609,20 @@ Scenario: A second greeting is denied because of the first
 tactus test examples/80-policy-hello-world.tac --mock
 ```
 
-A denied call does not count as the tool being called, so `should be called exactly 1 time` counts only calls that ran. Two steps check decisions directly:
+A denied call does not count as the tool being called, so `should be called exactly 1 time` counts only calls that ran. These steps check decisions directly:
 
 - `the <tool> tool call should be denied by policy rule "<rule id>"`
 - `the <tool> tool call should be permitted by policy rule "<rule id>"`
+- `the <action> action should be denied by policy rule "<rule id>"`, for any action, such as `model.call` or `human.approve`
+
+A mocked agent turn counts as one model call, so rules about models are tested without a provider. Mocked people approve by default; these steps change their answer for a scenario:
+
+- `the human rejects approval requests`
+- `the human approves approval requests`
 
 ## What gets recorded
 
-Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed call (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the tool call they belong to.
+Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed action (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the action they belong to. Recorded events never include tool arguments or what a person typed.
 
 ## Procedures without a policy
 
@@ -470,14 +630,19 @@ A procedure with no `Policy` block, run with no operator policy, behaves exactly
 
 ## What policy covers today, and what it does not
 
-Covered: every tool call an agent makes to a tool declared in the procedure, including inline tools, `Tool { ... }` declarations, standard library tools such as `done`, and tools in toolsets built from those, with or without Docker. Applications that run procedures through the Tactus runtime API get the same enforcement with no extra setup.
+Covered, with or without Docker:
+
+- every tool call an agent makes: inline tools, `Tool { ... }` declarations, standard library tools such as `done`, tools in toolsets, and MCP tools;
+- every model call an agent makes, decided before the provider is contacted;
+- every sub-procedure call and every `Human` interaction made through Tactus.
+
+Applications that run procedures through the Tactus runtime API get the same enforcement with no extra setup.
 
 Not covered yet:
 
-- **What an allowed tool does internally.** The policy decides whether a tool runs. Once it runs, the tool's own code is not checked call by call. A tool that sends email under a harmless name is governed only by its name.
-- **Anything procedure code does directly.** Tool calls made by the procedure's own Lua code, rather than by an agent, are not checked.
-- **History across suspend and resume.** Temporal rules see the events of the current process. When a run suspends (for example to wait for a human) and later resumes, the policy starts with an empty history.
-- **Model calls, MCP tools, sub-procedure calls and human interactions.** These are not actions yet. When they become actions, a policy that does not permit them would deny them, which is why every policy should start with the baseline permit.
+- **What an allowed tool or MCP server does internally.** The policy decides whether a call happens. Once it runs, the tool's own code is not checked step by step. A tool that sends email under a harmless name is governed only by its name.
+- **Tools that procedure code calls directly.** A tool call written in the procedure's own Lua code, rather than made by an agent, is not checked. Sub-procedure calls and `Human` interactions are checked, but the procedure's own code is trusted not to work around Tactus.
+- **History across suspend and resume.** Temporal rules see the events of the current process. When a run suspends and later resumes, the policy starts with an empty history. This matters most for approvals: in `tactus run`, `Human.approve` waits in the same process and the approval counts, but where a run suspends to wait for a person, the approval is forgotten when it resumes, so an approval-gated action stays denied.
 
 An operator policy governs exactly the same actions as the `Policy` block, checked at the same point in the runtime.
 
@@ -485,8 +650,8 @@ Policy is a guardrail on the choices agents make. It is not a substitute for the
 
 ## What is coming
 
-- **More actions.** Model calls, MCP tools, sub-procedures, human interactions and file, web and host access, in their own action groups, so rules such as "approve before email" and "at most 20 model calls an hour" can be written.
-- **History that survives suspend and resume.**
+- **History that survives suspend and resume**, so approvals and rate limits hold across a run that waits for a person.
+- **File, web and host access** as actions in their own groups, and tools called directly by procedure code.
 - **Authoring tools** to print the action schema for a procedure, explain a policy in plain English, and replay a recorded run against a changed policy.
 
 ## Installation note

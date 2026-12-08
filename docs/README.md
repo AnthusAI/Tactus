@@ -18,7 +18,7 @@ If you are new, start with the quick references and runnable examples first.
 - Tools:
   - `docs/TOOLS.md` (tooling + MCP integration)
 - Policy:
-  - `docs/POLICY.md` (Dogwood policy on agent tool calls; preview)
+  - `docs/POLICY.md` (Dogwood policy on every agent-caused action, author and operator layers)
   - `docs/POLICY_VOCABULARY.md` (design note: the names policies are written against)
 - Durability:
   - `docs/DURABILITY.md` (checkpoint/replay design; includes historical snippets, but links to canonical patterns)
