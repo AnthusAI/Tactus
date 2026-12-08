@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.54.2 (2026-12-08)
+
+### Chores
+
+- Regenerate poetry.lock for base dependency changes (#139)
+  ([#139](https://github.com/AnthusAI/Tactus/pull/139),
+  [`8646fab`](https://github.com/AnthusAI/Tactus/commit/8646fab6b2e9037c75df3d5a3fba1f19c7f58a9d))
+
+
 ## v0.54.1 (2026-12-08)
 
 
