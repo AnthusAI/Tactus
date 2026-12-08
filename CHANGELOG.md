@@ -2,6 +2,101 @@
 
 <!-- version list -->
 
+## v0.54.0 (2026-12-08)
+
+### Bug Fixes
+
+- **policy**: Log each denial once and name who requested it
+  ([`4949b33`](https://github.com/AnthusAI/Tactus/commit/4949b33c911323849a31e52eeedf5f3621ceaa45))
+
+- **sandbox**: Make the Lua sandbox match its documentation
+  ([`263fefb`](https://github.com/AnthusAI/Tactus/commit/263fefb8b5be96ba36dec2dc125f875c30026eb1))
+
+### Chores
+
+- **deps**: Lock dogwood-aws
+  ([`9e9b32c`](https://github.com/AnthusAI/Tactus/commit/9e9b32c48c592dcd324cbe46d15b02e01e73b1c9))
+
+- **kanbus**: Mark policy milestones 4-7 in progress on PR 128
+  ([`eecb4cc`](https://github.com/AnthusAI/Tactus/commit/eecb4cc9b67177f552d905c6c580a1827de26c60))
+
+- **project**: Close sandbox conformance epic tcts-f200a2 after PR 129 merged
+  ([`da6e214`](https://github.com/AnthusAI/Tactus/commit/da6e2142b8e622741eb28d9582a43bd3a57d0bbc))
+
+- **project**: Mark operator policy milestone in progress
+  ([`2a00a8b`](https://github.com/AnthusAI/Tactus/commit/2a00a8b4a7ece1d9051f1b4435c0a940e96454bc))
+
+- **project**: Plan every milestone of the Dogwood policy initiative in detail
+  ([`da46c92`](https://github.com/AnthusAI/Tactus/commit/da46c929c17a99a22ae507b05bbe69a6f2122411))
+
+- **project**: Record policy-governed sandbox initiative tcts-26c411
+  ([`8c99d99`](https://github.com/AnthusAI/Tactus/commit/8c99d99c2b1d5b74fec5f23e26294c24cb14512b))
+
+- **project**: Replan the sandbox initiative around Dogwood in the runtime
+  ([`1e1bd69`](https://github.com/AnthusAI/Tactus/commit/1e1bd69876093c1f86efee5ca438072140380b75))
+
+- **project**: Sequence the sandbox initiative and add documentation work
+  ([`3c71ac3`](https://github.com/AnthusAI/Tactus/commit/3c71ac3e17105a2f71d2cf2defa19a4bf912b5cf))
+
+### Code Style
+
+- Black
+  ([`69b9c66`](https://github.com/AnthusAI/Tactus/commit/69b9c66c46fccc041f4f285704a7d8aa2c780293))
+
+### Documentation
+
+- **policy**: Usage page and example for milestone 3, every agent-caused action
+  ([`39add40`](https://github.com/AnthusAI/Tactus/commit/39add40d153a2d3f23c236bc16a839cd2ebbb555))
+
+- **policy**: Usage page and example for the operator policy layer
+  ([`ccd5f6c`](https://github.com/AnthusAI/Tactus/commit/ccd5f6c50b48c3cca9bb42f00b80bf55df5d8888))
+
+- **policy**: Usage page and hello-world example for Dogwood author policy
+  ([`39518cb`](https://github.com/AnthusAI/Tactus/commit/39518cb07bd69a284a500c74633a3232c299b115))
+
+- **policy**: Usage pages for policy history across pauses and the policy commands
+  ([`081ef97`](https://github.com/AnthusAI/Tactus/commit/081ef97a5e5aba121a8fd735ba59b178f4ef3c73))
+
+- **policy**: Usage pages for procedure code under policy and host-side decisions in Docker
+  ([`ff927da`](https://github.com/AnthusAI/Tactus/commit/ff927da7f6821f3e9f8d459c7013bba179c7752e))
+
+- **policy**: Use gpt-6-luna in the policy examples
+  ([`944b77f`](https://github.com/AnthusAI/Tactus/commit/944b77f128946292dff702d0f82907c60f389199))
+
+### Features
+
+- **policy**: Accept-changed-policy flag and pause/resume test steps; example 83 passes
+  ([`2bae7e8`](https://github.com/AnthusAI/Tactus/commit/2bae7e8b734a21b41848c99b451ef107b6999260))
+
+- **policy**: Decide sandboxed runs' policy on the host through the broker
+  ([`3d0c9ab`](https://github.com/AnthusAI/Tactus/commit/3d0c9abd1d677708970436d51d3a188d2a918b0a))
+
+- **policy**: Enforce an author Dogwood policy on agent tool calls
+  ([`08744aa`](https://github.com/AnthusAI/Tactus/commit/08744aa96158ac146a2199910259b156d4c5cb20))
+
+- **policy**: Govern model, MCP, sub-procedure and human actions with Dogwood
+  ([`ffaaf1b`](https://github.com/AnthusAI/Tactus/commit/ffaaf1b7b20fcd5ba05539d4f211f262ce494664))
+
+- **policy**: Govern what procedure code does (files, web, models, host calls, direct tools,
+  programs)
+  ([`bb97c6f`](https://github.com/AnthusAI/Tactus/commit/bb97c6f9c95799264c0d4a59465be093d206c799))
+
+- **policy**: Keep the policy history in run storage and restore it on resume
+  ([`fc61ec2`](https://github.com/AnthusAI/Tactus/commit/fc61ec2710a034d43bb29ea9d3410e7711348115))
+
+- **policy**: One decision point per policy layer, both must allow
+  ([`048705d`](https://github.com/AnthusAI/Tactus/commit/048705dd86d72d5de97b373d6511fb99cdcdfc34))
+
+- **policy**: Operator policy from the command line, configuration, IDE and tests
+  ([`19251a7`](https://github.com/AnthusAI/Tactus/commit/19251a707ae8d372b8f7bc94bc67b40855dc9bd7))
+
+- **policy**: Tactus policy validate, schema, explain, replay and export
+  ([`1727e6e`](https://github.com/AnthusAI/Tactus/commit/1727e6e13a7d2b6c6d07828805833666e4781a85))
+
+- **sandbox**: Forward Lua sandbox limits into Docker sandbox runs
+  ([`b515316`](https://github.com/AnthusAI/Tactus/commit/b515316525c6434c3ea1d18b7aae129f97c134f1))
+
+
 ## v0.53.4 (2026-10-22)
 
 ### Bug Fixes
