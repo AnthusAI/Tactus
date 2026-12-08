@@ -162,7 +162,7 @@ lua_sandbox:
 
 Time spent waiting on models, tools, humans or other Python calls is not charged to the time budget. See [Sandboxing: Resource limits](./SANDBOXING.md#resource-limits) for what each limit covers.
 
-`tactus run` reads these from the configuration cascade, and the IDE passes its merged configuration. When embedding, pass them in `TactusRuntime(external_config={"lua_sandbox": {...}})`. Inside the Docker sandbox they are not forwarded yet; the container's own memory, CPU and timeout limits apply there. Because a sidecar `.tac.yml` takes part in the cascade, a procedure's own sidecar can change these limits; do not rely on them as operator policy for procedures whose sidecar you do not control.
+`tactus run` reads these from the configuration cascade, and the IDE passes its merged configuration. When embedding, pass them in `TactusRuntime(external_config={"lua_sandbox": {...}})`. In Docker sandbox runs the host forwards them into the container, where they apply alongside the container's memory, CPU and timeout limits. Because a sidecar `.tac.yml` takes part in the cascade, a procedure's own sidecar can change these limits; do not rely on them as operator policy for procedures whose sidecar you do not control.
 
 ## Sandbox Configuration
 

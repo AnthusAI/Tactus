@@ -101,7 +101,7 @@ lua_sandbox:
 - **Time budget.** Time is charged only while Lua instructions run. Waiting on a model call, a tool, a human or any other Python call is not charged. When the budget is spent, the procedure fails with `LuaSandboxTimeBudgetExceeded`; wrapping the loop in `pcall`, `xpcall` or a coroutine does not stop this.
 - **What the time budget cannot interrupt.** The budget is checked between Lua instructions. A single long call into the Lua C library, such as `string.find` with a pathological pattern on a large string, runs to completion. Only the Docker sandbox's CPU and timeout limits bound that.
 
-`tactus run` and the IDE read these settings from the configuration cascade. When embedding Tactus, set them in `TactusRuntime(external_config={"lua_sandbox": {...}})`, or pass `memory_limit_megabytes` and `time_budget_seconds` to `LuaSandbox` directly. Two gaps remain: the settings are not yet forwarded into the Docker sandbox, where the container's own limits apply, and a procedure's sidecar `.tac.yml` can change them. See the [Configuration Guide](./CONFIGURATION.md#lua-sandbox-limits).
+`tactus run` and the IDE read these settings from the configuration cascade. When embedding Tactus, set them in `TactusRuntime(external_config={"lua_sandbox": {...}})`, or pass `memory_limit_megabytes` and `time_budget_seconds` to `LuaSandbox` directly. When a procedure runs in the Docker sandbox, the host forwards these settings into the container, where they apply alongside the container's own limits. One gap remains: a procedure's sidecar `.tac.yml` can change them. See the [Configuration Guide](./CONFIGURATION.md#lua-sandbox-limits).
 
 ## Capabilities that act on the host by design
 

@@ -91,6 +91,7 @@ async def execute_procedure(
     run_id: Optional[str] = None,
     task_name: Optional[str] = None,
     mcp_servers: Optional[dict[str, Any]] = None,
+    lua_sandbox_limits: Optional[dict[str, Any]] = None,
 ) -> Any:
     """
     Execute a procedure using TactusRuntime.
@@ -102,6 +103,7 @@ async def execute_procedure(
         format: Source format ("lua" or "yaml")
         run_id: Run ID for checkpoint isolation
         mcp_servers: Optional MCP server name map (broker-backed)
+        lua_sandbox_limits: Optional Lua sandbox memory and time limits from host config
 
     Returns:
         Procedure execution result
@@ -169,7 +171,7 @@ async def execute_procedure(
         procedure_id=procedure_id,
         storage_backend=MemoryStorage(),
         mcp_servers=mcp_servers or {},
-        external_config={},
+        external_config={"lua_sandbox": lua_sandbox_limits or {}},
         source_file_path=source_file_path,
         log_handler=log_handler,  # Enable event streaming to IDE
         hitl_handler=hitl_handler,  # Enable HITL control channel
@@ -226,6 +228,7 @@ async def main_async() -> int:
                 run_id=request.run_id,
                 task_name=request.task_name,
                 mcp_servers=request.mcp_servers,
+                lua_sandbox_limits=request.lua_sandbox_limits,
             )
         except Exception as exc:
             # Provide structured results for common control-flow exceptions.

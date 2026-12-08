@@ -474,6 +474,7 @@ class ContainerRunner:
         run_id: Optional[str] = None,
         control_handler: Optional[Callable[[dict], Any]] = None,
         llm_backend_config: Optional[Dict[str, Any]] = None,
+        lua_sandbox_limits: Optional[Dict[str, Any]] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -624,6 +625,7 @@ class ContainerRunner:
                 format=format,
                 task_name=task_name,
                 mcp_servers=sanitized_mcp_servers or None,
+                lua_sandbox_limits=lua_sandbox_limits or None,
             )
 
             # Run container

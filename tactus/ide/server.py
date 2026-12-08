@@ -1023,6 +1023,7 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                                         run_id=run_id,
                                         control_handler=handle_container_control_request,
                                         llm_backend_config=llm_backend_config,
+                                        lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                                     )
                                 )
 

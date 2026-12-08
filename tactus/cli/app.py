@@ -1071,6 +1071,7 @@ def run(
                     source_file_path=str(workflow_file),
                     format=file_format,
                     task_name=task,
+                    lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                 )
             )
 
