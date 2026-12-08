@@ -1,0 +1,25 @@
+{
+  "id": "tcts-f6e928c3-d661-47a9-b2d6-efb98b993364",
+  "title": "Update in-repo documentation for temporal policies",
+  "description": "Lands with this milestone's stories. Extend the policy guide with worked examples of a rate cap, an order-dependent rule and an approval-gated action, each as a complete Dogwood policy next to the procedure it governs. Explain what counts toward a limit, how human approvals appear to a policy, and how history behaves across suspend, resume and replay. Note that Cedar policies are accepted unchanged. Update SPECIFICATION.md and llms.txt.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:08.287044Z",
+  "updated_at": "2026-12-07T21:45:54.432861Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

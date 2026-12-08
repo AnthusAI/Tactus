@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "68018eb0-c2a7-4b3c-84de-c3f4d71bcde5",
+  "issue_id": "tcts-b8a586b8-c1a2-4cf1-88e5-7f09b5e1c118",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:06.875Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Publish the sandbox security model page",
+    "description": "Document the layers (Lua sandbox, container, broker, gateway, policy), the threat model, the default posture, and what each configuration option weakens or strengthens. Include the orchestrator guidance deferred from milestone 1 (security groups, NetworkPolicy). Link it from the README sandbox section.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -985,6 +985,7 @@ def run(
         log_handler=log_handler,
         tool_paths=tool_paths,
         source_file_path=str(workflow_file),
+        external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1070,6 +1071,7 @@ def run(
                     source_file_path=str(workflow_file),
                     format=file_format,
                     task_name=task,
+                    lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                 )
             )
 

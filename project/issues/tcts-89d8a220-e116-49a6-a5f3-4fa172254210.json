@@ -1,0 +1,25 @@
+{
+  "id": "tcts-89d8a220-e116-49a6-a5f3-4fa172254210",
+  "title": "A policy governs sub-procedure calls",
+  "description": "As an operator, I want sub-procedure calls governed, so that a procedure cannot delegate to another procedure I have forbidden.\n\nFeature: Policy-enforced sub-procedure calls\n\nScenario: Forbidden sub-procedure is denied\n  Given a policy that forbids calling a named procedure\n  When the procedure attempts the call\n  Then it is denied with the rule's identifier\n\nScenario: Depth can be limited\n  Given a policy that forbids sub-procedure calls beyond a depth\n  When a call would exceed it\n  Then it is denied\n\nScenario: A sub-procedure shares the run's history\n  Given a rule that counts a tool across the run\n  When the tool is called in the parent and in a sub-procedure\n  Then both calls are counted",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:27.995077Z",
+  "updated_at": "2026-12-07T22:30:27.995655Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

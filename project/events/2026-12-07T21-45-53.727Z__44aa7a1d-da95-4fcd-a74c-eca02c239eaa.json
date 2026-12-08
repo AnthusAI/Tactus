@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "44aa7a1d-da95-4fcd-a74c-eca02c239eaa",
+  "issue_id": "tcts-9f5800a1-82da-461f-bf11-4bea837ac378",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:53.727Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As an operator, I want limits to survive suspension and replay, so that a durable procedure cannot reset its quota by pausing for human input.\n\nFeature: Durable policy history\n\nScenario: Quota persists across a human-in-the-loop pause\n  Given a rate cap that has been reached\n  When the procedure suspends for approval and later resumes within the window\n  Then the next capped action is still denied\n\nScenario: Replay does not double-count\n  Given a procedure that resumes and replays completed steps\n  When the history is rebuilt\n  Then each completed action is counted once",
+        "to": "As an operator, I want limits to survive suspension and replay, so that a durable procedure cannot reset its quota by pausing for human input.\n\nFeature: Durable policy history\n\nScenario: Quota persists across a human-in-the-loop pause\n  Given a rate cap that has been reached\n  When the procedure suspends for approval and later resumes within the window\n  Then the next capped action is still denied\n\nScenario: Replay does not double-count\n  Given a procedure that resumes and replays completed steps\n  When the history is rebuilt\n  Then each completed action is counted once\n\nScenario: Approval granted before a pause still counts after it\n  Given an approval-gated action and an approval granted before the procedure suspended\n  When the procedure resumes within the approval's validity\n  Then the action is permitted\n\nScenario: Resume in a different process\n  Given a procedure that suspended in one process\n  When it resumes in another process\n  Then history-aware rules decide as if the run had never stopped"
+      },
+      "priority": {
+        "from": 2,
+        "to": 1
+      }
+    }
+  }
+}

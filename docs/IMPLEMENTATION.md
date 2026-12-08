@@ -128,10 +128,11 @@ All checkpoints are tracked by execution position, not name. This enables:
 Safe, restricted Lua execution environment using `lupa`.
 
 **Features:**
-- Removes dangerous modules (io, os, debug, package, require)
-- Provides safe subset of standard library
-- Supports primitive injection
-- Attribute filtering for security
+- Removes host access (the python bridge, io, os, load, loadfile, dofile, string.dump, package.loadlib, all debug functions except getinfo)
+- `require()` restricted to text `.tac` sources under the procedure directory and stdlib, plus host and stdlib Python modules
+- Python objects pass through `LuaObjectBoundary` (`tactus/core/lua_object_boundary.py`): per-class allow-lists for reads, no writes, returned values converted to Lua tables
+- Optional memory limit and time budget
+- Conformance suite: `tests/core/test_lua_sandbox_conformance.py`
 
 **Key Methods:**
 - `execute(lua_code)` - Execute Lua procedure code

@@ -1,0 +1,33 @@
+{
+  "id": "tcts-c9c597e5-7fa9-4ece-b10d-b92dfb3f8d7c",
+  "title": "A procedure can reach only what the runtime deliberately hands it",
+  "description": "As an operator, I want procedure code limited to the primitives and modules Tactus provides, so that the sandbox documentation is true.\n\nFeature: Sandbox conformance\n\nScenario: Documented exclusions hold\n  Given the list of facilities the sandbox documentation says are unavailable\n  When a procedure tries to reach each one\n  Then each attempt fails with a sandbox error\n\nScenario: Only listed attributes of runtime objects are readable\n  Given a runtime object handed to a procedure\n  When the procedure reads an attribute that is not on that object's allow-list\n  Then the read fails with a sandbox error\n\nScenario: Runtime objects cannot be modified from a procedure\n  Given a runtime object handed to a procedure\n  When the procedure assigns to one of its attributes\n  Then the assignment fails with a sandbox error\n\nScenario: Values returned to a procedure are plain data\n  Given a primitive that returns a collection\n  When the procedure receives it\n  Then it is a Lua table of plain values",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "efd7e0a9-30d9-4f35-bee3-e5ae65fce168",
+      "author": "unknown",
+      "text": "Implemented: a single object boundary (tactus/core/lua_object_boundary.py) replaces the attribute blocklist. Runtime objects are readable only through per-class allow-lists, nothing is assignable, returned containers, dataclasses and Pydantic models become Lua tables (lists 1-based), other objects are opaque. Host classes can opt in with lua_readable_attribute_names.",
+      "created_at": "2026-12-07T23:41:59.163290Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:28:19.042680Z",
+  "updated_at": "2026-12-07T23:41:59.173138Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

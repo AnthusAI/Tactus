@@ -1,0 +1,25 @@
+{
+  "id": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+  "title": "Define how Tactus actions and outcomes map onto Dogwood actions, entities and events",
+  "description": "Write the stable vocabulary that policies depend on, as a short design note in the repository.\n\nNamespace Tactus. One Dogwood action per declared tool, grouped under an action group for tools. Later milestones add groups for MCP tools, the model call, sub-procedure calls, human interactions, and file, web and host actions; name them now so the names do not change. Use Dogwood's default event schema unchanged: a request event is the only kind that is decided, and response and error events are history.\n\nPrincipal: one principal per run, the identity the run acts for, defaulting to the procedure name, with the agent name in context. Do not make each agent a principal: history is counted per principal, and in a test a human approval recorded under a different principal was invisible to the agent's request. Resource: the run. Context: the tool's input, the agent name, the procedure name, the call depth, and the current time.\n\nTimestamps: whole seconds, assigned by Tactus as the later of the wall clock and the last timestamp used.\n\nStrict schemas: a request with an input field the schema does not declare is denied. List the Tactus tool declarations that produce loose schemas and say how each is handled. Not yet tested: what happens to a response whose output has no declared schema; test it and record the result.\n\nRule identity: Dogwood reports deciding rules by position. Map positions to each rule's identifier in source order, and report a default deny as no permit matched.\n\nCorrected facts for this task are in the initiative tcts-26c411. The earlier text of this task described the durable Rust engine as the embeddable one; it is not what the Python package contains.",
+  "type": "task",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:58.649707Z",
+  "updated_at": "2026-12-07T22:28:22.479468Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

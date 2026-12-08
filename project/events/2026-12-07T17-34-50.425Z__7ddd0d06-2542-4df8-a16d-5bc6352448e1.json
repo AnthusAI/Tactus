@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "7ddd0d06-2542-4df8-a16d-5bc6352448e1",
+  "issue_id": "tcts-72ddc01a-7b89-4c3c-a1f9-c6006e9267c6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:50.425Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An undeclared destination is refused with a reason the agent can act on",
+    "description": "As a procedure author, I want a refusal to say what was blocked and why, so that an agent or a developer can correct course instead of retrying blindly.\n\nFeature: Readable egress refusals\n\nScenario: Undeclared host is refused\n  Given a procedure that declares one destination\n  When sandboxed tool code requests a different host\n  Then the request is refused with a forbidden status\n  And the response names the refused destination\n  And the response says destinations must be declared in the procedure's configuration\n\nScenario: Declared host on an undeclared port is refused\n  Given a destination declared for one port\n  When sandboxed code requests the same host on another port\n  Then the request is refused\n\nScenario: Non-HTTP traffic stays blocked\n  Given a declared destination\n  When sandboxed code opens a raw socket to that host\n  Then the connection fails",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

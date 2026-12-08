@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "0caa9dd0-8903-4257-9f84-5727e47a4906",
+  "issue_id": "tcts-b50bc750-a40f-4311-b8c5-57fbaed19ea2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:58.247Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An invalid policy stops the run before anything executes",
+    "description": "As an operator, I want a broken policy to fail closed, so that a typo never results in a run with no policy.\n\nFeature: Policy validation fails closed\n\nScenario: Malformed policy file\n  Given a policy file that cannot be parsed\n  When the run starts\n  Then the run fails before the procedure executes\n  And the error points to the location of the problem\n\nScenario: Policy names an unknown action\n  Given a policy rule that names an action Tactus does not define\n  When the run starts\n  Then the run fails and lists the valid actions\n\nScenario: Policy can be checked without running\n  Given a policy file\n  When the operator runs sandbox validation\n  Then the result reports whether the policy is valid",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

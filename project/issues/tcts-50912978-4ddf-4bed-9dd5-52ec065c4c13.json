@@ -1,0 +1,30 @@
+{
+  "id": "tcts-50912978-4ddf-4bed-9dd5-52ec065c4c13",
+  "title": "A behavior spec can assert that an action was permitted or denied",
+  "description": "As a procedure author, I want to assert policy outcomes in my specs, so that a policy is tested with the procedure it governs.\n\nFeature: Policy assertions in specs\n\nScenario: Assert a denial and its rule\n  Given a spec for a procedure with a policy that forbids a tool\n  And the tool is mocked\n  When the spec runs and the agent calls that tool\n  Then the spec can assert that the call was denied by the named rule\n\nScenario: Assert a permit\n  Given a spec for a procedure with a policy that permits a tool\n  When the spec runs and the agent calls that tool\n  Then the spec can assert that the call was permitted\n\nScenario: Denied tools are not invoked even when mocked\n  Given a mocked tool that a policy forbids\n  When the agent calls it\n  Then the mock records no invocation",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T21:45:44.904075Z",
+  "updated_at": "2026-12-07T21:46:12.683079Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

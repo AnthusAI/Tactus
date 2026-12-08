@@ -1,0 +1,25 @@
+{
+  "id": "tcts-ff7fe42b-0e62-406d-b5c1-9097b93fa8cf",
+  "title": "Update in-repo documentation for the sealed sandbox",
+  "description": "Lands in the same pull requests as this milestone's stories, so the Tactus repository never documents behavior it does not have. Update docs/SANDBOXING.md (network model, relay, hardening flags), docs/CONFIGURATION.md (sandbox.network default and opt-out, environment allow list), SPECIFICATION.md, the README sandbox section, docs/development-mode.md, tactus-ide/README.md, llms.txt, and the status section of planning/BROKER_AND_TOOL_RUNNERS.md. Write an upgrade note for the changed default: procedures that relied on open network access must declare it, with the exact configuration to restore the old behavior.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:06.514898Z",
+  "updated_at": "2026-12-07T18:55:06.515872Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

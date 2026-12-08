@@ -1,0 +1,40 @@
+{
+  "id": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+  "title": "Documentation: the policy model described everywhere Tactus is documented",
+  "description": "Goal: every place Tactus is documented describes policy and the security model the same way, using the three tiers and their stated limits.\n\nWhere: the repository docs (docs/POLICY.md, docs/SANDBOXING.md, docs/CONFIGURATION.md, docs/TOOLS.md, README); the website (Tactus-web); the examples repository (Tactus-examples); and the three books (Learning Tactus, Programming Tactus, Tactus in a Nutshell).\n\nHow it is sequenced: each core milestone writes its own section of docs/POLICY.md first, before implementation, and Ryan reviews it. The cross-repository tasks under this epic start when core milestone 3 lands, because the Policy block is a preview until then, and each is revisited when milestones 6 and 7 land to add the Tier 2 and Tier 3 promises.\n\nThe layer model to describe: the Lua sandbox, stated as what it is after the conformance epic and no more; Dogwood policy in the runtime, in three tiers; the optional Docker sandbox and broker; the optional sealed network, gateway and credential injection.\n\nRules: state each tier's promise and its limit in the same words everywhere. Do not describe a tier as available before its milestone has merged. Lead examples with the baseline permit pattern. Say that the PyPI package to install is dogwood-aws and that the package named dogwood is unrelated.\n\nDefinition of done: each task under this epic is closed, and a reader of any one location gets the same model as a reader of any other.",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [
+    "track-docs"
+  ],
+  "dependencies": [
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:08.812626Z",
+  "updated_at": "2026-12-07T22:30:53.139356Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

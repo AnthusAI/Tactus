@@ -34,6 +34,8 @@ def step_impl(context):
     if "agent:" in lua_code and not context.lua.get_global("agent"):
         # Create mock agent for testing
         class MockAgent:
+            lua_readable_attribute_names = frozenset({"call"})
+
             def call(self, prompt):
                 return f"Mock response to: {prompt}"
 

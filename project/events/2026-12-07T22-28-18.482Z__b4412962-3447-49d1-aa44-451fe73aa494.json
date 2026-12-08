@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "b4412962-3447-49d1-aa44-451fe73aa494",
+  "issue_id": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:28:18.482Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Sandbox conformance: the Lua sandbox delivers what its documentation promises",
+    "description": "Goal: the Lua sandbox behaves as docs/SANDBOXING.md and the sandbox module's own documentation say it does, and a test suite keeps it that way.\n\nWhy: Tier 2 of the policy initiative (procedure code is governed) is only honest if procedure code can reach nothing except what the runtime deliberately hands it. A review on 2026-12-07 compared the sandbox with its documentation and found gaps. This repository is public, so the detailed findings list is kept in the private review document and is brought into the repository as tests in the same change that closes each gap. Do not describe individual findings in issues, commits or pull request text before the fix is released.\n\nThis epic is independent of Dogwood and starts first. It is small for the runtime surface and larger for the Python object boundary, where the approach changes from blocking named attributes to allowing only listed ones and converting values that cross into Lua.\n\nCompatibility risk: procedures that read attributes the allow-list does not name will break. The existing examples and specs are the safety net, and the story below makes that explicit.\n\nDefinition of done: every item on the private findings list has a regression test and passes; memory and time limits exist as documented; all existing specs and example procedures pass unchanged or their breakage is listed for Ryan before merge; documentation matches behaviour.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

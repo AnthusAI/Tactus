@@ -1,19 +1,22 @@
 # Sandboxing & Security
 
-Tactus provides **three layers of sandboxing** to protect against different threat models. This defense-in-depth approach makes Tactus safe for user-contributed code, secure for local development, and designed to support secure multi-tenant AI systems.
+Tactus provides **three layers of sandboxing** to protect against different threat models. This defense-in-depth approach keeps procedure code to the capabilities Tactus provides, contains untrusted procedures when the Docker sandbox is used, and is designed to support secure multi-tenant AI systems.
 
 ## Current Status (What Works Today)
 
-The merged “brokered sandbox runtime MVP” changes the default local security model:
+Where procedures run depends on how Tactus is started:
+
+- `tactus run` requires the Docker sandbox unless you pass `--no-sandbox` or set `sandbox.enabled: false`.
+- Other entry points, such as the IDE, use the configuration default `sandbox.enabled` unset, which means automatic: Tactus uses Docker when it is available and otherwise runs on the host without container isolation.
+- Embedding Tactus through the Python API (`TactusRuntime`) never starts a container.
+
+So the Lua sandbox (Layer 1) is the only layer present in every run.
+
+When the Docker sandbox is used:
 
 - The **runtime container is secretless** (Tactus refuses to pass common API-key env vars into the container).
-- The **runtime container is networkless by default** (`sandbox.network: none`).
 - Privileged operations (currently: **LLM API calls**, plus a tiny allowlisted set of **host tools**) are executed by a **host-side broker** and streamed back to the runtime.
-
-What works now:
-- Local Docker sandbox with `sandbox.broker_transport: stdio` (default) and `sandbox.network: none`
-- Remote-style broker connectivity with `sandbox.broker_transport: tcp|tls` (requires `sandbox.network != none`)
-- Brokered host tools via a deny-by-default allowlist (currently very small)
+- The defaults are `sandbox.network: bridge` and `sandbox.broker_transport: tcp`, so the container has networking and reaches the broker over TCP. Set `sandbox.network: none` to remove container networking; `broker_transport: stdio` works with it but is deprecated.
 
 What is intentionally not done yet:
 - Full tool runner system (`sandbox`/`isolated`/`host` runners for arbitrary tools)
@@ -26,15 +29,15 @@ For the living roadmap, see `planning/BROKER_AND_TOOL_RUNNERS.md`.
 
 | Layer | Scope | Purpose | Default |
 |-------|-------|---------|---------|
-| **Lua Sandboxing** | Language-level | Safe execution of user-contributed agent code | Always on |
-| **Docker Sandboxing** | OS-level | Isolate filesystem/network access during development | On (local) |
+| **Lua Sandboxing** | Language-level | Limit procedure code to the capabilities Tactus hands it | Always on |
+| **Docker Sandboxing** | OS-level | Contain procedures, including hostile ones | Required by `tactus run`; automatic elsewhere; never when embedded |
 | **Cloud Sandboxing** | Per-invocation | Prevent information leakage between users | On (cloud) |
 
 ## Why Three Layers?
 
 Each layer addresses a different security concern:
 
-1. **Lua Sandboxing** protects your application from malicious agent code
+1. **Lua Sandboxing** keeps procedure code to the primitives, modules and tools Tactus provides
 2. **Docker Sandboxing** protects your development machine from agent filesystem/network access
 3. **Cloud Sandboxing** protects users from each other in multi-tenant deployments
 
@@ -42,45 +45,90 @@ Each layer addresses a different security concern:
 
 # Layer 1: Lua Sandboxing (Language-Level)
 
-**Purpose:** Enable safe execution of community-contributed agent procedures.
+**Purpose:** Limit procedure code to the primitives and modules Tactus deliberately hands it, so that mistakes in hand-written or LLM-written procedures cannot reach the host by accident.
 
-## What It Protects Against
-- Malicious Lua code attempting to escape the runtime
-- Unauthorized access to Lua standard library functions
-- Code injection attacks via procedure parameters
+**What it promises:** every action procedure code can take goes through a Tactus primitive, a Tactus standard library module, a host-registered module or a declared tool. Procedure code has no direct route to Python, the filesystem, the network, environment variables or other processes.
 
-## How It Works
-- **Restricted VM:** Lua procedures run in a sandboxed virtual machine
-- **Limited stdlib:** Only safe standard library functions are exposed
-- **Tool-mediated access:** All I/O operations must go through registered tools
-- **Host-registered modules:** Embedding applications may explicitly register Python-backed modules for `require()`
-- **No eval:** Dynamic code execution is disabled
+**What it does not promise:** containment of a determined attacker. The Lua sandbox runs inside the host Python process, so a memory-safety bug in Lua or lupa, or a capability that does more than it should, can still be abused. For untrusted procedures, also run them in the Docker sandbox (Layer 2), which is the only containment boundary.
+
+## What procedure code can use
+
+- The Lua language itself, plus `string`, `table`, `math` (deterministic version), `utf8`, `coroutine`, `pairs`, `ipairs`, `pcall`, `error`, `select`, `tostring`, `tonumber`, `type` and similar pure functions.
+- `os.date` and the other functions of the Tactus-provided safe `os` table, `debug.getinfo` (for source locations) and `print`.
+- The injected primitives (`Log`, `State`, `Tool`, `Human`, `Procedure`, `File`, `Json`, `MessageHistory`, `Step`, `Checkpoint`, `System`, `Host`, `Retry`, `Iterations`, `Stop`, `Toolset`), the agents, models and tools the procedure declares, and the procedure's `input`.
+- `require()` for `.tac` source files under the procedure's directory, the Tactus standard library, and modules the host application registers.
+
+## What procedure code cannot use
+
+These are removed from the procedure's environment, and the conformance suite (`tests/core/test_lua_sandbox_conformance.py`) checks each one:
+
+- lupa's `python` bridge (`python.eval`, `python.builtins` and the rest).
+- `io`, the real `os`, `load`, `loadfile`, `dofile`, `string.dump`, and `package.loadlib`.
+- `package.loaded` entries for `io`, `os`, `debug` and `python`, and C modules (`package.cpath` is empty and the C searchers are removed).
+- Every `debug` function except `getinfo`.
+- Reading or replacing the metatables shared with the host (`getmetatable("")` and `getmetatable` on any Python object return `false`).
+- Precompiled Lua bytecode. `require()` reads module source on the host and compiles it as text only, from search paths fixed when the sandbox is created. A module whose real path (after following links) is outside the procedure's directory and the standard library is refused.
+
+## How Python objects look to procedure code
+
+Every read or write that procedure code makes on a Python object passes through one check (`tactus/core/lua_object_boundary.py`):
+
+- **Runtime objects are read through an allow-list.** A primitive such as `Log` or `Procedure` exposes only the attribute names listed for its class. Reading any other attribute, including the primitive's internal state, fails with a `Sandbox:` error.
+- **Nothing can be assigned.** `Log.info = ...` or assigning to any attribute or item of a Python object fails with a `Sandbox:` error.
+- **Returned values are plain data.** When a primitive or Python function returns a dict, list, tuple, set, dataclass or Pydantic model, procedure code receives a Lua table. Lists become 1-based arrays, so `#items`, `ipairs(items)` and `items[1]` work. Dates become ISO 8601 strings and enums become their values.
+- **Other Python objects are opaque.** Procedure code can hold them and pass them back to Python, but cannot read anything from them. Python functions can be called but expose no attributes.
+
+```lua
+local outcome = Procedure.await_children({ children = { { id = "child-a" } } })
+local first_child = outcome.children[1]   -- a Lua table, 1-based
+Log.info("first child", { id = first_child.id })
+
+Procedure.execution_context  -- error: Sandbox: 'execution_context' is not available
+Log.info = nil               -- error: Sandbox: procedure code cannot modify 'info'
+```
+
+## Resource limits
+
+Resource limits are off by default. Set them per run under `lua_sandbox` in the Tactus configuration:
+
+```yaml
+lua_sandbox:
+  memory_limit_mb: 256        # memory allocated by Lua code
+  time_budget_seconds: 30     # time spent running Lua instructions
+```
+
+- **Memory limit.** When Lua code allocates past the limit, the procedure fails with `LuaSandboxMemoryLimitExceeded` and the host process continues. Memory held by Python objects (for example a large tool result) is not counted.
+- **Time budget.** Time is charged only while Lua instructions run. Waiting on a model call, a tool, a human or any other Python call is not charged. When the budget is spent, the procedure fails with `LuaSandboxTimeBudgetExceeded`; wrapping the loop in `pcall`, `xpcall` or a coroutine does not stop this.
+- **What the time budget cannot interrupt.** The budget is checked between Lua instructions. A single long call into the Lua C library, such as `string.find` with a pathological pattern on a large string, runs to completion. Only the Docker sandbox's CPU and timeout limits bound that.
+
+`tactus run` and the IDE read these settings from the configuration cascade. When embedding Tactus, set them in `TactusRuntime(external_config={"lua_sandbox": {...}})`, or pass `memory_limit_megabytes` and `time_budget_seconds` to `LuaSandbox` directly. When a procedure runs in the Docker sandbox, the host forwards these settings into the container, where they apply alongside the container's own limits. One gap remains: a procedure's sidecar `.tac.yml` can change them. See the [Configuration Guide](./CONFIGURATION.md#lua-sandbox-limits).
+
+## Capabilities that act on the host by design
+
+The Lua sandbox limits procedure code to the capabilities above. It does not limit what those capabilities do:
+
+- `Tool { use = "cli.<command>" }` runs a host command, and `Tool { use = "plugin.<module>.<function>" }` imports and calls a Python function. Treat both as host access.
+- Standard library modules such as `tactus.io.*` and `tactus.web` read files and make network calls on the host.
+- Host-registered modules can do anything the host application gives them.
+
+Run untrusted procedures in the Docker sandbox, and review the tools a procedure declares before running it.
 
 ## Example: Embeddable Safety
-\`\`\`python
+
+```python
 from tactus import TactusRuntime
 
-# Safe to run user-contributed agent code
-runtime = TactusRuntime()
-result = await runtime.execute(
-    source=user_submitted_agent,  # Safe even if malicious
-    context={"user_data": sensitive_data}
+runtime = TactusRuntime(
+    procedure_id="user-procedure",
+    external_config={"lua_sandbox": {"memory_limit_mb": 256, "time_budget_seconds": 30}},
 )
-\`\`\`
+result = await runtime.execute(
+    source=user_submitted_procedure,
+    context={"user_data": sensitive_data},
+)
+```
 
-The Lua sandbox ensures that even malicious agent code cannot:
-- Access files directly (must use filesystem tool)
-- Make network requests directly (must use web tool)
-- Execute arbitrary system commands
-- Escape the Lua VM to Python
-
-## Limitations
-Lua sandboxing **cannot** protect against:
-- Agents using filesystem tools to read/modify sensitive files
-- Agents using web tools to exfiltrate data
-- Agents consuming excessive memory or CPU
-
-For these threats, you need **OS-level sandboxing** (Docker or cloud).
+Procedure code in `user_submitted_procedure` cannot open files, make network requests, run commands, read environment variables or reach Python except through the capabilities listed above.
 
 ## Host-Registered Python Modules
 
@@ -115,15 +163,30 @@ Host modules are explicit capabilities:
   preserving the existing Tactus-first loading order for `tactus.*`.
 - Re-registering a host module clears Lua's `require` cache for that name.
 
+What host functions return follows the same rules as every other value: dicts,
+lists, dataclasses and Pydantic models arrive as Lua tables. To hand procedure
+code an object with methods instead, list the names it may read on the class:
+
+```python
+class ScoreHandle:
+    lua_readable_attribute_names = frozenset({"name", "refresh"})
+
+    def __init__(self, name):
+        self.name = name
+
+    def refresh(self):
+        ...
+```
+
+Any object whose class lists no names is opaque to procedure code.
+
 Security guidance:
 
 - Treat every host module as a capability grant. Do not register broad objects
   that expose filesystem, network, secrets, or process control unless that is
   the intended capability.
-- Prefer narrow facade objects with explicit public methods.
-- Private attributes and dangerous Python attributes remain blocked by the Lua
-  sandbox attribute filter, but capability design is still the host
-  application's responsibility.
+- Prefer narrow facade functions that take and return plain data.
+
 
 ---
 
@@ -213,8 +276,8 @@ For detailed configuration syntax and examples, see the [Configuration Guide](./
 **Network isolation:**
 ```yaml
 sandbox:
-  network: "none"           # Disable all network access in the runtime container (default)
-  broker_transport: "stdio" # Brokered capabilities still work without container networking
+  network: "none"           # Disable all network access in the runtime container (default: bridge)
+  broker_transport: "stdio" # Deprecated, but works without container networking (default: tcp)
 ```
 With the brokered runtime, `network: none` can still support LLM calls (the runtime talks to the host broker over stdio).
 
@@ -274,7 +337,7 @@ sandbox:
 - Reference Docker images
 
 **Trust boundary:**
-- **`.tac` files**: Sandboxed Lua code - safe for user contributions, AI generation, public sharing
+- **`.tac` files**: Sandboxed Lua code, limited to the capabilities Tactus provides. Review the tools a procedure declares, and run untrusted procedures in the Docker sandbox
 - **`.yml` files**: Trusted configuration - only from trusted sources, review before use
 
 **Best practice**: If accepting user-contributed procedures, accept only `.tac` files. Do NOT accept their `.yml` configuration files without thorough review.
@@ -460,17 +523,21 @@ io.open("/etc/passwd"):read("*a")  -- Blocked by Lua sandbox
 
 **Code Injection**
 \`\`\`lua
--- Attacker tries to inject Python code
-getmetatable("").__index.system("rm -rf /")  -- Blocked by Lua sandbox
-loadstring("malicious_code()")()  -- Blocked (loadstring disabled)
+-- Attacker tries to reach Python or load code
+python.eval("...")                 -- Blocked: no python bridge
+getmetatable("").__index = nil     -- Blocked: shared metatables are locked
+load("malicious_code()")()         -- Blocked: load is removed
+Procedure.execution_context        -- Blocked: runtime internals are not on the allow-list
 \`\`\`
 
 **Tactus Defenses:**
 
 ✓ **Lua VM Sandboxing**
-- Restricted standard library (no \`os\`, \`io\`, \`loadstring\`)
-- All I/O through registered tools
-- No dynamic code execution
+- Restricted standard library (no \`os\`, \`io\`, \`load\`, no python bridge)
+- Runtime objects readable only through per-class allow-lists; nothing assignable
+- All I/O through primitives, standard library modules and declared tools
+- Optional memory limit and time budget (see Layer 1)
+- Not a containment boundary against a determined attacker: use Docker for that
 
 ✓ **Docker Resource Limits**
 \`\`\`yaml
@@ -533,7 +600,7 @@ logger.info(f"Tool call: {tool_name}", extra={
 \`\`\`
 
 ⚠ **Network Access**
-- Default runtime container has no outbound network (`sandbox.network: none`)
+- The runtime container has networking by default (`sandbox.network: bridge`); set `sandbox.network: none` to remove it
 - Broker process has network access for LLM calls and other brokered capabilities
 - If enabling runtime networking (`sandbox.network != none`), enforce egress controls (NetworkPolicy / SGs) so the runtime can only reach the broker
 
@@ -541,10 +608,10 @@ logger.info(f"Tool call: {tool_name}", extra={
 
 | Threat | Lua Sandbox | Docker Sandbox | Cloud Sandbox |
 |--------|-------------|----------------|---------------|
-| Malicious agent code | ✓ Protects | - | - |
+| Procedure code reaching the host directly | ✓ Protects against mistakes; not a containment boundary | ✓ Protects | ✓ Protects |
 | Filesystem access | ✗ Cannot prevent | ✓ Protects | ✓ Protects |
 | Network exfiltration | ✗ Cannot prevent | ✓ Protects | ✓ Protects |
-| Resource exhaustion | ⚠ Limited | ✓ Protects | ✓ Protects |
+| Resource exhaustion | ⚠ Optional memory limit and time budget | ✓ Protects | ✓ Protects |
 | Cross-user contamination | - | ⚠ Same machine | ✓ Protects |
 | Session leakage | - | ⚠ Same machine | ✓ Protects |
 
@@ -582,7 +649,7 @@ logger.info(f"Tool call: {tool_name}", extra={
 1. **Defense-in-depth:** Three layers address different threat models
 2. **Default security:** Sandbox enabled by default, opt-out requires explicit acknowledgment
 3. **AI-native design:** Built from the ground up to prevent session leakage
-4. **Embeddable safety:** Lua sandboxing makes Tactus safe for user-contributed code
+4. **Embeddable safety:** Lua sandboxing keeps procedure code to the capabilities Tactus provides; add Docker to contain untrusted code
 5. **Multi-tenant isolation:** Cloud sandboxing provides per-invocation isolation at scale
 6. **Information security DNA:** Per-invocation sandboxing prevents AI session leakage, a critical requirement for multi-tenant AI systems
 

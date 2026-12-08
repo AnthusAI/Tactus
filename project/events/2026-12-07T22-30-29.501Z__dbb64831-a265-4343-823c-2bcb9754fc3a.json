@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "dbb64831-a265-4343-823c-2bcb9754fc3a",
+  "issue_id": "tcts-0cf9dbab-3a37-4d0f-b692-0eb4ec048e65",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:29.501Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Extend the decision point to model, MCP, sub-procedure and human call sites",
+    "description": "Add the request and outcome calls at: the model call, through the existing model-attempt authority so the decision is made before provider contact; MCP tool calls (tactus/adapters/mcp.py and mcp_manager.py); the Procedure primitive's sub-procedure call; the Human primitive's interactions. Extend the generated schema with the action groups named in the mapping note (tcts-2e8c2a). Update docs/POLICY.md first with one example per action kind and send it to Ryan before implementing. File paths are from the earlier plan and the review; re-check each before editing.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

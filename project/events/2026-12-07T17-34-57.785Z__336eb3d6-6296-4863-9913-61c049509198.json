@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "336eb3d6-6296-4863-9913-61c049509198",
+  "issue_id": "tcts-27a2b904-2d5d-466b-ba1c-ec17a9576c69",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:57.785Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Every policy decision is recorded with the rule that made it",
+    "description": "As an operator, I want each permit and deny recorded with its rule, so that I can audit a run and explain any refusal after the fact.\n\nFeature: Policy decision audit\n\nScenario: Permit is recorded\n  Given a run in which a permitted action occurs\n  When the run completes\n  Then its events include the action, the resource and a permit decision\n\nScenario: Deny is recorded with the rule\n  Given a run in which an action is denied by a rule\n  When the run completes\n  Then its events include the action, the resource, a deny decision and the rule's identifier\n\nScenario: All four action kinds are covered\n  Given a run that makes a model call, a host tool call, an MCP tool call and a gateway request\n  When the run completes\n  Then its events include one decision for each",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

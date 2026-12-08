@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "36a6c5d8-2c2b-43ae-b6a6-5bc31a418fab",
+  "issue_id": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:42.869Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Core milestone 3: Policy authoring, testing and replay tools",
+    "description": "Purpose: make Dogwood policies practical to write, test and change for people who author Tactus procedures, using the tooling Dogwood already provides instead of inventing any.\n\nReasoning: a policy that cannot be tested will be wrong or will be turned off. Dogwood ships validate, explain and replay operations, and the Python bindings expose all three. Tactus already records every action of a run, so a recorded run can be replayed against a changed policy to see which decisions would differ before the policy is deployed. Tactus also has first-class behavior specs with mocks, so a policy outcome should be assertable in a spec.\n\nHow: (a) a tactus policy command group: validate (policy against the generated action schema, with file and line diagnostics from Dogwood), explain (Dogwood's explanation of what a policy set does), schema (print the action schema generated for a procedure), and replay (run a recorded run's events through a policy and report each decision that differs from what was recorded); (b) spec steps that assert an action was permitted or denied and by which rule, working with mocked tools and models so no network is needed; (c) example policies under examples/policies written in Dogwood, each exercised by a spec; (d) editor support for Dogwood embedded in a .tac file: diagnostics located inside the Policy block through the language server, and syntax highlighting for the block in the VS Code extension and the IDE.\n\nDefinition of done: an author can validate and explain a policy from the command line, replay a recorded run against a new policy and read the differences, and assert policy outcomes in a behavior spec, all offline.\n\nNot included: a policy editor; generating policies from natural language.\n\nSequence: core track, third milestone, blocked by core milestone 1 (tcts-74c4f7). Runs in parallel with core milestone 2 (tcts-bc333c). The replay story needs the recorded policy events defined in core milestone 1; its temporal scenarios need core milestone 2.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-5afb8305-ba22-4302-a791-c6322968d0e4",
+  "title": "Update in-repo documentation for policy tooling",
+  "description": "Lands with this milestone's stories. Document the tactus policy commands, the replay workflow for changing a policy safely, and the spec steps for asserting policy outcomes, in docs/ and SPECIFICATION.md, and add them to llms.txt. Each example policy under examples/policies is referenced from the documentation.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T21:45:45.322380Z",
+  "updated_at": "2026-12-07T21:45:45.322800Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "88f54f68-995c-4954-a98c-60cd33ce8489",
+  "issue_id": "tcts-66e3534f-1ff3-4eaa-b4db-525dfe1fc603",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T18:55:31.591Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Purpose: give sandboxed code a controlled way out. After milestone 1 the sandbox can reach nothing, which is safe but blocks legitimate work such as fetching a package or calling an API. The gateway lets an operator declare exactly which destinations a procedure may reach and refuses everything else with a reason the agent can read.\n\nReasoning: this is the central idea in Strands Box. It replaces the broker's current rule of no general HTTP at all with a narrower one, no HTTP except to declared destinations, which keeps the broker from becoming an exfiltration proxy while removing the pressure to turn on open networking.\n\nHow: (a) add an HTTP proxy listener to the broker (reached through the milestone 1 relay) and set HTTP_PROXY and HTTPS_PROXY in the container so ordinary clients use it; (b) for HTTPS, allow or refuse at CONNECT time by host and port, without decrypting, so no certificate is installed in this milestone; (c) read destinations from sandbox.egress.destinations in the procedure's sidecar configuration (host, port, optional methods and path prefixes for plain HTTP); (d) deny by default and answer refusals with HTTP 403 and a body naming the destination and how to declare it; (e) emit an event per request (destination, method, decision, bytes) on the existing event stream.\n\nDefinition of done: a declared destination is reachable from the sandbox, any other is refused with a readable reason, and every request appears in the run's events. No destination is reachable when none is declared.\n\nNot included: credentials (milestone 3); policy rules beyond the destination list (milestone 4); non-HTTP protocols such as SSH or raw TCP, which stay blocked.",
+        "to": "Purpose: give sandboxed code a controlled way out. After milestone 1 the sandbox can reach nothing, which is safe but blocks legitimate work such as fetching a package or calling an API. The gateway lets an operator declare exactly which destinations a procedure may reach and refuses everything else with a reason the agent can read.\n\nReasoning: this is the central idea in Strands Box. It replaces the broker's current rule of no general HTTP at all with a narrower one, no HTTP except to declared destinations, which keeps the broker from becoming an exfiltration proxy while removing the pressure to turn on open networking.\n\nHow: (a) add an HTTP proxy listener to the broker (reached through the milestone 1 relay) and set HTTP_PROXY and HTTPS_PROXY in the container so ordinary clients use it; (b) for HTTPS, allow or refuse at CONNECT time by host and port, without decrypting, so no certificate is installed in this milestone; (c) read destinations from sandbox.egress.destinations in the procedure's sidecar configuration (host, port, optional methods and path prefixes for plain HTTP); (d) deny by default and answer refusals with HTTP 403 and a body naming the destination and how to declare it; (e) emit an event per request (destination, method, decision, bytes) on the existing event stream.\n\nDefinition of done: a declared destination is reachable from the sandbox, any other is refused with a readable reason, and every request appears in the run's events. No destination is reachable when none is declared.\n\nNot included: credentials (milestone 3); policy rules beyond the destination list (milestone 4); non-HTTP protocols such as SSH or raw TCP, which stay blocked.\n\nSequence: network track, second milestone. The epic is blocked by Milestone 1 (tcts-46a47e) because the gateway is reached through the relay, but its two tasks are not: the egress schema (tcts-b9d143) and the gateway listener (tcts-093f70) can be built in parallel with Milestone 1 and with each other, and tested against a local listener. After both tasks and Milestone 1: declared destination (tcts-3e1e53), readable refusal (tcts-72ddc0) and egress audit (tcts-e11f01), in parallel. This milestone also unblocks the gateway stories of Milestone 4."
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "track-network"
+        ]
+      }
+    }
+  }
+}

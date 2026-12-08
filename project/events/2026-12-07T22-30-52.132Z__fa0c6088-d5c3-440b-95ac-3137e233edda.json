@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "fa0c6088-d5c3-440b-95ac-3137e233edda",
+  "issue_id": "tcts-52a3692b-0c6c-4d1a-817e-94118d23f695",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:30:52.132Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Document the optional Cedar and AWS extras across the site and books",
+        "to": "Document the optional AWS extras across the site and books"
+      }
+    }
+  }
+}

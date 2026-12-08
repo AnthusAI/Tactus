@@ -1,0 +1,38 @@
+{
+  "id": "tcts-9f5800a1-82da-461f-bf11-4bea837ac378",
+  "title": "History-aware limits hold across checkpoint and resume",
+  "description": "As an operator, I want limits to survive suspension and replay, so that a durable procedure cannot reset its quota by pausing for human input.\n\nFeature: Durable policy history\n\nScenario: Quota persists across a human-in-the-loop pause\n  Given a rate cap that has been reached\n  When the procedure suspends for approval and later resumes within the window\n  Then the next capped action is still denied\n\nScenario: Replay does not double-count\n  Given a procedure that resumes and replays completed steps\n  When the history is rebuilt\n  Then each completed action is counted once\n\nScenario: Approval granted before a pause still counts after it\n  Given an approval-gated action and an approval granted before the procedure suspended\n  When the procedure resumes within the approval's validity\n  Then the action is permitted\n\nScenario: Resume in a different process\n  Given a procedure that suspended in one process\n  When it resumes in another process\n  Then history-aware rules decide as if the run had never stopped",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-6fa0be4e-f2ad-4f6b-be1b-e4c682c869c6",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "e30fe9e0-2401-4f7a-81c0-ceea4e966671",
+      "author": "unknown",
+      "text": "2026-12-07: stays in core milestone 4. The rate cap and approval stories it builds on moved to core milestone 3 (tcts-6fa0be, tcts-b8268f). The replay rule this story relies on is specified in the epic and in the story about steps that really run again.",
+      "created_at": "2026-12-07T22:30:40.266863Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T17:35:01.815412Z",
+  "updated_at": "2026-12-07T22:30:40.278149Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

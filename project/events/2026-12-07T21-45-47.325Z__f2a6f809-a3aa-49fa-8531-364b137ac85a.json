@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f2a6f809-a3aa-49fa-8531-364b137ac85a",
+  "issue_id": "tcts-3717c4c0-a939-4ad9-a736-e472505b8814",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:47.325Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Add dogwood-aws as a core dependency and replace the YAML and Cedar engines",
+    "description": "Add dogwood-aws (import name dogwood) to the core dependencies in pyproject.toml, pinned to the 1.2 line. Confirm before merging: the licence of the wheel and its bundled third-party notices are compatible with Tactus's licence; wheels install on every platform and Python version in the CI matrix and in the sandbox image without a Rust toolchain; import adds no network access. Implement the engine behind the decision point with DogwoodAuthorizer. Remove the YAML rule format, the built-in allow-list rule engine's policy-file path, the cedarpy extra and the tactus.policy_engines Cedar entry point from PR 127; the built-in default that reproduces today's behavior when no policy file exists stays. Policy files are Dogwood (.dw). Dogwood facts verified on 2026-12-07: the language is at github.com/dogwood-policy/dogwood (Apache 2.0); the embeddable engine is the Dogwood Local Engine at github.com/dogwood-policy/dogwood-local-engine (Rust, crate version 1.2, durable on-disk state); the official Python bindings are github.com/dogwood-policy/dogwood-python, published on PyPI as dogwood-aws 1.2.0 with wheels for Linux, macOS and Windows, imported as dogwood. The bindings expose validate, lower, explain, replay, mcp_to_cedar_schema and a live DogwoodAuthorizer whose is_authorized(event) takes request events and history events with caller-supplied timestamps and fails closed on evaluation errors. Everything runs in-process and offline; no AWS account or service is involved. The package pydogwood on PyPI is third-party and is not used.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

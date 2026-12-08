@@ -79,7 +79,10 @@ function LLMGenerator:generate(prompt)
             local reasoning_text = nil
 
             -- Handle different output formats from DSPy modules
-            if type(output) == "table" then
+            if type(output) == "table" and output.response == nil then
+                response_text = require("tactus.io.json").encode(output)
+                last_response = response_text
+            elseif type(output) == "table" then
                 -- ChainOfThought returns {reasoning: ..., response: ...}
                 response_text = tostring(output.response or "")
                 reasoning_text = output.reasoning and tostring(output.reasoning) or nil

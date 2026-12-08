@@ -1,0 +1,34 @@
+{
+  "id": "tcts-84d56ba2-01e6-4445-b4e5-c1346c2a4846",
+  "title": "A rule blocks an agent's tool call and the agent sees which rule",
+  "description": "As a procedure author, I want to forbid specific tool calls in a Dogwood policy, so that an agent cannot make them and can understand the refusal.\n\nFeature: Policy-enforced tool calls\n\nScenario: Forbidden tool call is denied with the rule's identity\n  Given a policy that forbids a named tool, with an identifier\n  When an agent calls that tool\n  Then the call is denied\n  And the tool is not invoked\n  And the agent receives the rule's identifier\n\nScenario: A condition on the tool's input decides\n  Given a policy that forbids a tool when an input field exceeds a limit\n  When the agent calls the tool above and below the limit\n  Then the call above the limit is denied and the call below it is permitted\n\nScenario: Forbid overrides permit\n  Given a policy with a permit and a forbid that both match a tool call\n  When the call is attempted\n  Then it is denied\n\nScenario: Nothing permits the call\n  Given a policy with no permit that matches a tool\n  When an agent calls that tool\n  Then the call is denied and the agent is told that no permit matched\n\nScenario: The agent can continue after a denial\n  Given an agent whose tool call was denied\n  When the agent takes its next turn\n  Then the denial is in the agent's context\n  And the procedure has not failed",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:56.769879Z",
+  "updated_at": "2026-12-07T22:28:24.251206Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

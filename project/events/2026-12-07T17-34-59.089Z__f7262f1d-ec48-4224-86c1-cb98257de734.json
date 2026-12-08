@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f7262f1d-ec48-4224-86c1-cb98257de734",
+  "issue_id": "tcts-2ffde7e0-9b3e-4266-9096-12d42ce8d66f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:59.089Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Consolidate the duplicated broker request handlers behind the policy check",
+    "description": "broker/server.py handles each method in several parallel code paths (anyio, asyncio, and a second server class). Route them through one dispatch function so the policy check is added once. Behavior must not change; existing broker tests stay green.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

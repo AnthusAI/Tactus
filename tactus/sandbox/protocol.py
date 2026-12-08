@@ -66,6 +66,9 @@ class ExecutionRequest:
     # Optional task name to execute
     task_name: Optional[str] = None
 
+    # Lua sandbox resource limits (memory_limit_mb, time_budget_seconds)
+    lua_sandbox_limits: Optional[dict[str, Any]] = None
+
     def to_json(self) -> str:
         """Serialize to JSON string."""
         return json.dumps(asdict(self), indent=None, separators=(",", ":"))

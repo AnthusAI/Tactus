@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "84e1d598-4931-45db-a658-42c85e4b7566",
+  "issue_id": "tcts-c715641b-a462-4d49-9c17-105fcd01ac1c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:28:21.965Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Update in-repo documentation for Dogwood policy in the runtime",
+        "to": "Write the usage page and one runnable example before any implementation"
+      },
+      "description": {
+        "from": "Lands with this milestone's stories. Rewrite the layer description in docs/SANDBOXING.md so that Dogwood policy in the runtime is its own layer between the Lua sandbox and the optional Docker sandbox, and say which layers apply without a container. Add a policy guide under docs/ that teaches, by example, how to write a Dogwood policy for a procedure, the Policy block in a .tac file and the separate-file and operator forms, what actions and context fields exist, what a denial looks like to an agent, and what is recorded; link Dogwood's own language guide for the language itself and do not restate it. State plainly that policy applies with or without the Docker sandbox, and that no policy file means unchanged behavior. Update docs/CONFIGURATION.md, docs/TOOLS.md, docs/SANDBOXING.md (policy is no longer a sandbox feature), SPECIFICATION.md, the README and llms.txt. Replace docs/SANDBOX_POLICY.md from PR 127.",
+        "to": "Ryan reviews by reading usage documentation. Before any code in this milestone, write docs/POLICY.md as it will read when the milestone is done, and one example procedure with a Specification block showing a permitted tool call, a denied tool call, and a rule that depends on an earlier tool call. The page states the Tier 1 promise in these words: policy governs what agents do. It states what is not covered yet: what an allowed tool does internally, anything procedure code does directly, and history across suspend and resume. It leads with the baseline permit pattern, because a policy denies everything it does not permit. Send it to Ryan and wait for his approval before the implementation tasks start. Update it as later milestones land."
+      },
+      "priority": {
+        "from": 2,
+        "to": 0
+      }
+    }
+  }
+}

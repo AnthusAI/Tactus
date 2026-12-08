@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "f0dcee41-86e1-44d4-8304-5b4297484a70",
+  "issue_id": "tcts-3a16fcbd-be67-461f-93ca-4cc0dcda06d2",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:53.392Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As an operator, I want to forbid sending data out after sensitive data was read, so that a procedure that touches protected material cannot then exfiltrate it.\n\nFeature: Order-dependent rules\n\nScenario: Egress is denied after a sensitive tool was used\n  Given a policy that forbids outbound posts once a named sensitive tool has been called in the run\n  And the sensitive tool has been called\n  When sandboxed code sends an outbound post\n  Then the post is denied with the rule's identifier\n\nScenario: Egress is allowed before the sensitive tool is used\n  Given the same policy and a run in which the sensitive tool has not been called\n  When sandboxed code sends an outbound post to a declared destination\n  Then the post succeeds",
+        "to": "As an operator, I want to forbid sending data out after sensitive data was read, so that a procedure that touches protected material cannot then exfiltrate it.\n\nFeature: Order-dependent rules\n\nScenario: Action is denied after a sensitive tool was used\n  Given a Dogwood policy that forbids a messaging tool once a named sensitive tool has been called in the run\n  And the sensitive tool has been called\n  When the agent calls the messaging tool\n  Then the call is denied with the rule's identifier\n\nScenario: Action is allowed before the sensitive tool is used\n  Given the same policy and a run in which the sensitive tool has not been called\n  When the agent calls the messaging tool\n  Then the call succeeds\n\nScenario: The rule can match on what was read\n  Given a policy that applies only when the sensitive tool was called with a particular input\n  When the sensitive tool was called with a different input\n  Then the messaging tool is still permitted"
+      },
+      "priority": {
+        "from": 2,
+        "to": 1
+      }
+    }
+  }
+}

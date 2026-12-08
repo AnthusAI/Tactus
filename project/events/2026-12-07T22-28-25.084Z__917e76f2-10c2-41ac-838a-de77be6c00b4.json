@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "917e76f2-10c2-41ac-838a-de77be6c00b4",
+  "issue_id": "tcts-27a2b904-2d5d-466b-ba1c-ec17a9576c69",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:28:25.084Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As an operator, I want each permit and deny recorded with its rule, so that I can audit a run and explain any refusal after the fact.\n\nFeature: Policy decision audit\n\nScenario: Permit is recorded\n  Given a run under a policy in which a permitted action occurs\n  When the run completes\n  Then its events include the action, the resource and a permit decision\n\nScenario: Deny is recorded with the rule\n  Given a run in which an action is denied by a rule\n  When the run completes\n  Then its events include the action, the resource, a deny decision and the rule's identifier\n\nScenario: Every kind of action is covered\n  Given a run that makes a model call, a tool call, an MCP tool call and a sub-procedure call\n  When the run completes\n  Then its events include one decision for each\n\nScenario: Recorded on both run paths\n  Given the same procedure run without a container and with one\n  When each run completes\n  Then both have the decision events\n\nScenario: Recorded events hold no secrets\n  Given an action whose inputs include a credential\n  When the decision is recorded\n  Then the recorded event does not contain the credential's value",
+        "to": "As an operator, I want each permit and deny recorded with its rule, so that I can audit a run and explain any refusal after the fact.\n\nFeature: Policy decision audit\n\nScenario: Permit is recorded\n  Given a run under a policy in which a permitted tool call occurs\n  When the run completes\n  Then its events include the action, the resource and a permit decision\n\nScenario: Deny is recorded with the rule\n  Given a run in which a tool call is denied by a rule\n  When the run completes\n  Then its events include the action, the resource, a deny decision and the rule's identifier\n\nScenario: Outcome is recorded\n  Given a permitted tool call that returns or fails\n  When the run completes\n  Then its events include the outcome after the request\n\nScenario: Recorded events hold no secrets\n  Given a tool call whose inputs include a credential\n  When the decision is recorded\n  Then the recorded event does not contain the credential's value"
+      }
+    }
+  }
+}

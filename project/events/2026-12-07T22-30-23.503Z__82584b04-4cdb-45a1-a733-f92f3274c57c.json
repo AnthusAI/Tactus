@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "82584b04-4cdb-45a1-a733-f92f3274c57c",
+  "issue_id": "tcts-bcc70a8f-b59b-4566-b5e1-98509a2e8d1a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:23.503Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An operator supplies a policy from outside the procedure",
+    "description": "As an operator, I want to give Tactus a policy file when I run or embed a procedure, so that my rules apply to procedures I did not write.\n\nFeature: Operator policy\n\nScenario: From the command line\n  Given a procedure and an operator policy file\n  When the procedure is run with the policy flag naming that file\n  Then the operator policy is enforced\n\nScenario: From the Python API\n  Given an application that constructs the runtime with an operator policy\n  When it runs a procedure\n  Then the operator policy is enforced\n\nScenario: From user or system configuration\n  Given user configuration that names an operator policy file\n  When any procedure runs\n  Then the operator policy is enforced\n\nScenario: Operator policy alone\n  Given a procedure with no Policy block and an operator policy\n  When it runs\n  Then the operator policy is enforced\n\nScenario: Missing operator policy file fails closed\n  Given configuration that names an operator policy file that does not exist\n  When the run starts\n  Then the run fails before the procedure executes",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

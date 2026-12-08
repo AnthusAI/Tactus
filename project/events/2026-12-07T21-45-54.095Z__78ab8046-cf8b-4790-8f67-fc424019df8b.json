@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "78ab8046-cf8b-4790-8f67-fc424019df8b",
+  "issue_id": "tcts-459fb5d7-6272-40c2-9cd5-aa778f4f1c21",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:54.095Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Design per-run policy history storage and its replay semantics",
+        "to": "Design durable policy history: rebuild on resume versus binding the Dogwood Local Engine store"
+      },
+      "description": {
+        "from": "Specify what is recorded per action, how it is stored alongside checkpoints, how replay rebuilds it without double counting, and which derived context fields are exposed to policy. Keep field names aligned with Dogwood's temporal concepts (since, once, counts) to ease later adoption.",
+        "to": "The official Python bindings keep the authorizer's history in memory; the durable on-disk store belongs to the Rust Dogwood Local Engine, which has no Python binding today. Specify the primary approach: Tactus records every request, outcome and human-decision event with its timestamp alongside the run's checkpoints, and on resume builds a fresh authorizer and resubmits them in order, each exactly once, keyed so that replayed steps are not submitted twice. Cover: where the events are stored for each storage backend, how timestamps stay monotonic across processes and machines, cost of rebuilding a long history, and what happens if a recorded event is rejected on resubmission. Evaluate the alternative of a thin binding over the Dogwood Local Engine's store and record why it is or is not chosen. Reuse the per-run history persistence from PR 127 where it fits."
+      },
+      "priority": {
+        "from": 2,
+        "to": 1
+      }
+    }
+  }
+}

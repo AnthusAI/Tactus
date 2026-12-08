@@ -1,0 +1,25 @@
+{
+  "id": "tcts-bd81b88a-681b-4a05-acee-7f9fe318878a",
+  "title": "Update in-repo documentation for credential injection",
+  "description": "Lands with this milestone's stories. Update docs/SANDBOXING.md (placeholders, bindings, the per-run certificate authority and what it does and does not expose), docs/CONFIGURATION.md (credential bindings, secret references, auth forms), docs/TOOLS.md, SPECIFICATION.md, the README secretless section and llms.txt. Add a runnable example under examples/ with an environment-referenced credential.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T18:55:07.374833Z",
+  "updated_at": "2026-12-07T18:55:07.375184Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

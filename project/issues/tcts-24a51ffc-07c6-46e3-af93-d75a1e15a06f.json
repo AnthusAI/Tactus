@@ -1,0 +1,25 @@
+{
+  "id": "tcts-24a51ffc-07c6-46e3-af93-d75a1e15a06f",
+  "title": "An action runs only when every policy layer allows it",
+  "description": "As an operator, I want my policy and the author's policy applied together, so that neither can widen the other.\n\nFeature: Layered policy decision\n\nScenario: Operator denies what the author permits\n  Given an operator policy that caps a tool's amount at 100\n  And an author policy that permits everything\n  When the agent calls the tool with an amount of 5000\n  Then the call is denied by the operator layer\n\nScenario: Both allow\n  Given the same policies\n  When the agent calls the tool with an amount of 50\n  Then the call is permitted\n\nScenario: Author denies what the operator permits\n  Given an author policy that limits how often the tool may be called\n  And the limit has been reached\n  When the agent calls the tool with an amount the operator permits\n  Then the call is denied by the author layer\n\nScenario: Both layers see the same history\n  Given a request that one layer denied\n  When a later rule in the other layer counts attempts\n  Then the denied request is counted",
+  "type": "story",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:23.959571Z",
+  "updated_at": "2026-12-07T22:30:23.959889Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "671259ae-44fc-4fa4-8082-2969cd33b947",
+  "issue_id": "tcts-8482cf36-36c4-451e-8349-0ea9c7a4c596",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:28:23.829Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As a procedure author, I want to write the Dogwood policy inside the procedure file, so that the rules travel with the agents and tools they govern and are reviewed in the same place, the way a Specification block already holds the procedure's Gherkin.\n\nFeature: Dogwood policy embedded in a procedure\n\nScenario: Inline policy block is enforced\n  Given a procedure file with a Policy block that contains Dogwood source forbidding one of its tools\n  When the procedure runs and the agent calls that tool\n  Then the call is denied with the rule's identifier and description\n\nScenario: Policy block refers to the procedure's own tools by name\n  Given a procedure that declares a tool\n  When its Policy block names that tool as an action\n  Then validation succeeds\n  And a Policy block that names a tool the procedure does not declare fails validation with the line inside the block\n\nScenario: Policy can come from a separate file\n  Given a procedure whose Policy block names a Dogwood file beside it\n  When the procedure runs\n  Then the rules in that file are enforced\n\nScenario: An operator can impose a policy the procedure cannot weaken\n  Given an operator supplies a policy through configuration or the command line\n  And the procedure's own Policy block permits an action that the operator's policy forbids\n  When the action is attempted\n  Then it is denied\n\nScenario: A procedure without a Policy block is unchanged\n  Given a procedure file with no Policy block and no operator policy\n  When it runs\n  Then it behaves as before",
+        "to": "As a procedure author, I want to write the Dogwood policy inside the procedure file, so that the rules travel with the agents and tools they govern and are reviewed in the same place, the way a Specification block already holds the procedure's Gherkin.\n\nFeature: Dogwood policy embedded in a procedure\n\nScenario: Inline policy block is enforced\n  Given a procedure file with a Policy block that contains Dogwood source forbidding one of its tools\n  When the procedure runs and the agent calls that tool\n  Then the call is denied with the rule's identifier\n\nScenario: Policy block refers to the procedure's own tools by name\n  Given a procedure that declares a tool\n  When its Policy block names that tool as an action\n  Then validation succeeds\n  And a Policy block that names a tool the procedure does not declare fails validation with the line inside the block\n\nScenario: Policy can come from a separate file\n  Given a procedure whose Policy block names a Dogwood file beside it\n  When the procedure runs\n  Then the rules in that file are enforced\n\nScenario: The policy text is plain Dogwood\n  Given the text of a Policy block and the generated schema\n  When they are checked with the dogwood command line tool\n  Then they validate without changes\n\nScenario: A procedure without a Policy block is unchanged\n  Given a procedure file with no Policy block\n  When it runs\n  Then it behaves as before"
+      }
+    }
+  }
+}

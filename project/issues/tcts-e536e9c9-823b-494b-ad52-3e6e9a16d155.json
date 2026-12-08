@@ -1,0 +1,25 @@
+{
+  "id": "tcts-e536e9c9-823b-494b-ad52-3e6e9a16d155",
+  "title": "Add Docker-marked behavior specs for egress and container posture",
+  "description": "Write the failing specs for this milestone's stories under features/ using the existing docker marker (TACTUS_RUN_DOCKER_TESTS=1), so they run in make test-docker-sandbox and are skipped where Docker is absent. Confirm each fails against main before implementation.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:49.151536Z",
+  "updated_at": "2026-12-07T17:34:49.151895Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

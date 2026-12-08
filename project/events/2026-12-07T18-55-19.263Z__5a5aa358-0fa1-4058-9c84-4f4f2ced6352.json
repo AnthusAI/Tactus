@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5a5aa358-0fa1-4058-9c84-4f4f2ced6352",
+  "issue_id": "tcts-2dbf2072-827f-4614-afdd-296436355ad4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:19.263Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus in a Nutshell: update the reference chapters",
+    "description": "Repository AnthusAI/Tactus-in-a-Nutshell. Rewrite chapter 08 (sandboxing and security) around the layered model. Update chapter 05 (configuration reference: sandbox.egress, credential bindings, policy), chapter 14 (CLI reference: sandbox validate output), chapter 06 (tools and toolsets: network access from sandboxed tools), chapters 04 and 07 where they mention sandbox limits, and chapter 18 (migration guide: the sealed-egress default and how to declare destinations). Confirm the book builds.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "0210c914-c310-4ea6-ba6f-c33873940754",
+  "issue_id": "tcts-2dfa1c32-d675-4c19-9a9b-309b9850032b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:28:20.509Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Turn the private findings list into a permanent conformance test suite",
+    "description": "Take each item on the findings list in the private review document and write a regression test that fails before the fix and passes after. Land each test in the same change as its fix. Keep the suite as a required gate so that a new primitive that hands a raw runtime object to Lua fails the build. Cover the runtime surface, the object boundary, and resource limits. Record in a comment here which items were tested and which could not be.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}
