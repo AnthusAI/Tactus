@@ -66,6 +66,12 @@ class ExecutionRequest:
     # Optional task name to execute
     task_name: Optional[str] = None
 
+    # Operator Dogwood policy text, read on the host, and its name for errors
+    operator_policy_source: Optional[str] = None
+    operator_policy_source_label: Optional[str] = None
+
+    # When true, every policy decision is made by the host through the broker
+    host_decides_policy: bool = False
     # Lua sandbox resource limits (memory_limit_mb, time_budget_seconds)
     lua_sandbox_limits: Optional[dict[str, Any]] = None
 

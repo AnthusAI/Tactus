@@ -5,6 +5,7 @@ Stores procedure metadata and execution log as JSON files on disk.
 """
 
 import json
+import os
 from pathlib import Path
 from typing import Any, Optional
 from datetime import datetime
@@ -204,6 +205,47 @@ class FileStorage:
         procedure_metadata = self.load_procedure_metadata(procedure_id)
         procedure_metadata.state = state
         self.save_procedure_metadata(procedure_id, procedure_metadata)
+
+    def _policy_event_file_path(self, procedure_id: str) -> Path:
+        return self.storage_dir / f"{procedure_id}.policy-events.jsonl"
+
+    def append_policy_event(self, procedure_id: str, policy_event: dict[str, Any]) -> None:
+        policy_event_file_path = self._policy_event_file_path(procedure_id)
+        try:
+            with open(policy_event_file_path, "a") as file_handle:
+                file_handle.write(json.dumps(policy_event, default=str) + "\n")
+                file_handle.flush()
+                os.fsync(file_handle.fileno())
+        except (IOError, OSError) as error:
+            raise RuntimeError(
+                f"Failed to write policy event file {policy_event_file_path}: {error}"
+            )
+
+    def load_policy_events(self, procedure_id: str) -> list[dict[str, Any]]:
+        policy_event_file_path = self._policy_event_file_path(procedure_id)
+        if not policy_event_file_path.exists():
+            return []
+        try:
+            with open(policy_event_file_path, "r") as file_handle:
+                policy_event_lines = file_handle.read().splitlines()
+        except (IOError, OSError) as error:
+            raise RuntimeError(
+                f"Failed to read policy event file {policy_event_file_path}: {error}"
+            )
+        policy_events = []
+        for line_number, policy_event_line in enumerate(policy_event_lines, start=1):
+            if not policy_event_line.strip():
+                continue
+            try:
+                policy_events.append(json.loads(policy_event_line))
+            except json.JSONDecodeError as error:
+                if line_number == len(policy_event_lines):
+                    break
+                raise RuntimeError(
+                    f"Failed to read policy event file {policy_event_file_path} "
+                    f"at line {line_number}: {error}"
+                )
+        return policy_events
 
     # Tracing & Debugging Methods
 

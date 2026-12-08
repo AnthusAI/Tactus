@@ -10,7 +10,7 @@ Provides:
 
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ class FilePrimitive:
                 stacklevel=3,
             )
 
-    def read(self, path: str) -> str:
+    def _read_without_policy(self, path: str) -> str:
         """
         Read file contents as string.
 
@@ -106,7 +106,7 @@ class FilePrimitive:
             logger.error(error_message)
             raise IOError(error_message)
 
-    def write(self, path: str, content: str) -> bool:
+    def _write_without_policy(self, path: str, content: str) -> bool:
         """
         Write content to file.
 
@@ -144,7 +144,7 @@ class FilePrimitive:
             logger.error(error_message)
             raise IOError(error_message)
 
-    def exists(self, path: str) -> bool:
+    def _exists_without_policy(self, path: str) -> bool:
         """
         Check if file exists.
 
@@ -168,7 +168,7 @@ class FilePrimitive:
         logger.debug("File exists check for %s: %s", file_path, file_exists)
         return file_exists
 
-    def size(self, path: str) -> int:
+    def _size_without_policy(self, path: str) -> int:
         """
         Get file size in bytes.
 
@@ -196,6 +196,45 @@ class FilePrimitive:
         file_size_bytes = file_path.stat().st_size
         logger.debug("File size for %s: %s bytes", file_path, file_size_bytes)
         return file_size_bytes
+
+    def _file_action_under_policy(self, action_name: str, path: str, perform_action: Any) -> Any:
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+        from tactus.policy.vocabulary import FILE_ACTION_GROUP
+
+        return run_under_the_current_procedure_policy(
+            action_name=action_name,
+            action_group=FILE_ACTION_GROUP,
+            input_arguments={"path": str(path)},
+            perform_action=perform_action,
+        )
+
+    def read(self, path: str) -> str:
+        from tactus.policy.vocabulary import FILE_READ_ACTION
+
+        return self._file_action_under_policy(
+            FILE_READ_ACTION, path, lambda: self._read_without_policy(path)
+        )
+
+    def write(self, path: str, content: str) -> bool:
+        from tactus.policy.vocabulary import FILE_WRITE_ACTION
+
+        return self._file_action_under_policy(
+            FILE_WRITE_ACTION, path, lambda: self._write_without_policy(path, content)
+        )
+
+    def exists(self, path: str) -> bool:
+        from tactus.policy.vocabulary import FILE_READ_ACTION
+
+        return self._file_action_under_policy(
+            FILE_READ_ACTION, path, lambda: self._exists_without_policy(path)
+        )
+
+    def size(self, path: str) -> int:
+        from tactus.policy.vocabulary import FILE_READ_ACTION
+
+        return self._file_action_under_policy(
+            FILE_READ_ACTION, path, lambda: self._size_without_policy(path)
+        )
 
     def _resolve_path(self, path: str) -> Path:
         """

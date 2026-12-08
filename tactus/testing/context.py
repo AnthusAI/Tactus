@@ -29,8 +29,10 @@ class TactusTestContext:
         mcp_servers: Optional[Dict] = None,
         tool_paths: Optional[List[str]] = None,
         mocked: bool = False,
+        operator_policy_file: Optional[str] = None,
     ):
         self.procedure_file = procedure_file
+        self.operator_policy_file = operator_policy_file
         self.params = params or {}
         self.mock_tools = mock_tools  # tool_name -> mock_response
         self.mcp_servers = mcp_servers or {}
@@ -38,6 +40,10 @@ class TactusTestContext:
         self.mocked = mocked  # Whether to use mocked dependencies
         self.mock_registry = None  # Unified mock registry for dependencies + HITL
         self.runtime = None
+        self.mocked_human_approval_answer: Optional[bool] = None
+        self.human_answers_only_after_resuming = False
+        self.procedure_has_resumed = False
+        self._storage_backend = None
         self.execution_result: Optional[Dict] = None
         self._primitives: Dict[str, Any] = {}  # Captured primitives
         self._procedure_executed = False
@@ -172,7 +178,9 @@ class TactusTestContext:
         from tactus.adapters.cli_log import CLILogHandler
 
         os.environ["TACTUS_MOCK_MODE"] = "1" if self.mocked else "0"
-        storage = MemoryStorage()
+        if self._storage_backend is None:
+            self._storage_backend = MemoryStorage()
+        storage = self._storage_backend
 
         # Setup mock registry if in mocked mode
         if self.mocked:
@@ -183,6 +191,16 @@ class TactusTestContext:
             logger.info("Mock mode enabled - using UnifiedMockRegistry")
         else:
             hitl = MockHITLHandler()  # Auto-approve for tests
+
+        if self.mocked_human_approval_answer is not None:
+            hitl.default_responses["_type_approval"] = self.mocked_human_approval_answer
+
+        if self.human_answers_only_after_resuming:
+            from tactus.testing.mock_hitl import HumanWhoAnswersOnlyAfterResuming
+
+            hitl = HumanWhoAnswersOnlyAfterResuming(
+                hitl, procedure_has_resumed=lambda: self.procedure_has_resumed
+            )
 
         log_handler = CLILogHandler()  # Capture cost events
 
@@ -203,6 +221,7 @@ class TactusTestContext:
             source_file_path=str(self.procedure_file.resolve()),  # For require() path resolution
             mcp_servers=self.mcp_servers,
             tool_paths=self.tool_paths,
+            operator_policy_file=self.operator_policy_file,
         )
 
         # Create MockManager for handling Mocks {} blocks when in mocked mode
@@ -353,6 +372,70 @@ class TactusTestContext:
         if tool_prim and hasattr(tool_prim, "_tool_calls"):
             return sum(1 for call in tool_prim._tool_calls if call.name == tool_name)
         return 0
+
+    def use_operator_policy_file(self, operator_policy_file_reference: str) -> None:
+        operator_policy_path = Path(operator_policy_file_reference).expanduser()
+        if not operator_policy_path.is_absolute():
+            operator_policy_path = Path(self.procedure_file).resolve().parent / operator_policy_path
+        self.operator_policy_file = str(operator_policy_path)
+        if self.runtime is not None:
+            self.runtime.operator_policy_file = operator_policy_path
+            self.runtime.operator_policy_source = None
+            self.runtime.operator_policy_source_label = None
+
+    def answer_human_requests_only_after_resuming(self) -> None:
+        self.human_answers_only_after_resuming = True
+        if self.runtime is not None and self.runtime.hitl_handler is not None:
+            from tactus.testing.mock_hitl import HumanWhoAnswersOnlyAfterResuming
+
+            self.runtime.hitl_handler = HumanWhoAnswersOnlyAfterResuming(
+                self.runtime.hitl_handler,
+                procedure_has_resumed=lambda: self.procedure_has_resumed,
+            )
+
+    def resume_procedure(self) -> None:
+        if not self._procedure_executed:
+            raise AssertionError("The procedure has not run yet, so it cannot resume")
+        self.procedure_has_resumed = True
+        self._procedure_executed = False
+        paused_runtime_mock_manager = getattr(self.runtime, "mock_manager", None)
+        self.setup_runtime()
+        if paused_runtime_mock_manager is not None:
+            from tactus.core.mocking import set_current_mock_manager
+
+            self.runtime.mock_manager = paused_runtime_mock_manager
+            set_current_mock_manager(paused_runtime_mock_manager)
+        self.runtime.external_agent_mocks = self._agent_mock_turns
+        self.run_procedure()
+
+    def answer_human_approval_requests_with(self, approved: bool) -> None:
+        self.mocked_human_approval_answer = approved
+        hitl_handler = getattr(self.runtime, "hitl_handler", None) if self.runtime else None
+        if hitl_handler is not None and hasattr(hitl_handler, "default_responses"):
+            hitl_handler.default_responses["_type_approval"] = approved
+
+    def policy_decisions_for_action(self, action_name: str) -> List[Dict]:
+        policy_decision_point = getattr(self.runtime, "policy_decision_point", None)
+        decision_history = getattr(policy_decision_point, "decision_history", None) or []
+        return [
+            {
+                "verdict": policy_decision.verdict,
+                "deciding_rules": [
+                    rule_identifier
+                    for layer_decision in (policy_decision.layer_decisions or (policy_decision,))
+                    for rule_identifier in layer_decision.deciding_rule_identifiers
+                ],
+                "reason": policy_decision.reason,
+            }
+            for policy_decision in decision_history
+            if policy_decision.action_name == action_name
+        ]
+
+    def policy_decisions_for_tool(self, tool_name: str) -> List[Dict]:
+        tool_prim = self._primitives.get("tool")
+        if tool_prim and hasattr(tool_prim, "policy_decisions_for"):
+            return tool_prim.policy_decisions_for(tool_name)
+        return []
 
     def tool_calls(self, tool_name: str) -> List[Dict]:
         """Get all calls to a specific tool."""

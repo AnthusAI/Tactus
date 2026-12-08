@@ -3,16 +3,31 @@
   "title": "Write the usage page and one runnable example before any implementation",
   "description": "Ryan reviews by reading usage documentation. Before any code in this milestone, write docs/POLICY.md as it will read when the milestone is done, and one example procedure with a Specification block showing a permitted tool call, a denied tool call, and a rule that depends on an earlier tool call. The page states the Tier 1 promise in these words: policy governs what agents do. It states what is not covered yet: what an allowed tool does internally, anything procedure code does directly, and history across suspend and resume. It leads with the baseline permit pattern, because a policy denies everything it does not permit. Send it to Ryan and wait for his approval before the implementation tasks start. Update it as later milestones land.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c79f28b3-b6a2-415a-88a3-c32c4bffa4b6",
+      "author": "unknown",
+      "text": "Draft usage page docs/POLICY.md and example examples/80-policy-hello-world.tac written, sent to Ryan for review. Every rule shown in the page was run through dogwood-aws 1.2.0 with a hand-written Tactus-namespace schema (principal Tactus::Principal, resource Tactus::Run, group Tactus::Action::\"Tool\", context input/tactus/system). Mocked agent tool calls currently bypass _execute_tool (recorded only, in _wrap_mock_response); the page promises that mocks go through policy, so tcts-ef89c9 must add the decision point on the mock path too.",
+      "created_at": "2026-12-07T22:56:17.437190Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "7d04c82f-3781-47bb-98ba-95896e694fd3",
+      "author": "unknown",
+      "text": "Ryan approved the page and example on 2026-12-07 (\"I love it. Proceed.\"), including the three proposals (principal/resource/context names, the two new test steps, mocked agents going through policy). Page updated during the build: field type table, Policy { from = ... }, real error format, tactus validate checks syntax only.",
+      "created_at": "2026-12-07T23:21:09.613086Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T18:55:07.850582Z",
-  "updated_at": "2026-12-07T22:28:21.966244Z",
+  "updated_at": "2026-12-07T23:21:09.623682Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

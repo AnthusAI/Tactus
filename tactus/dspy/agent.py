@@ -26,7 +26,7 @@ import uuid
 import hashlib
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import dspy
 
@@ -38,6 +38,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from tactus.dspy.history import TactusHistory, create_history
 from tactus.dspy.module import TactusModule, create_module
 from tactus.dspy.prediction import TactusPrediction, wrap_prediction
+from tactus.policy.decision_point import PolicyDeniedError
 from tactus.protocols.cost import CostStats, UsageStats
 from tactus.protocols.result import TactusResult
 from tactus.core.template_resolver import TemplateResolver
@@ -246,6 +247,7 @@ class DSPyAgentHandle:
         self.provider = provider
         self.tools = tools or []
         self.toolsets = toolsets or []
+        self.policy_decision_point: Optional[Any] = None
         self.execution_context = execution_context
         self.model_attempt_authority: Optional[ModelAttemptAuthority] = kwargs.get(
             "model_attempt_authority"
@@ -1135,6 +1137,147 @@ class DSPyAgentHandle:
         except Exception:
             logger.debug("Failed to record tool execution for '%s'", clean_tool_name, exc_info=True)
 
+    def _policy_decision_for_tool_call(
+        self, tool_name: str, tool_args: Dict[str, Any]
+    ) -> Optional[Any]:
+        if self.policy_decision_point is None:
+            return None
+        from tactus.policy.decision_point import PolicyEvent
+        from tactus.policy.vocabulary import REQUEST_EVENT_KIND, TOOL_ACTION_GROUP
+
+        action_name = self._normalize_tool_name(tool_name)
+        if not self.policy_decision_point.governs_action(TOOL_ACTION_GROUP, action_name):
+            return None
+        policy_decision = self.policy_decision_point.request(
+            PolicyEvent(
+                kind=REQUEST_EVENT_KIND,
+                action_name=action_name,
+                agent_name=self.name,
+                input_arguments=tool_args or {},
+            )
+        )
+        self._record_policy_decision_for_tool_call(action_name, tool_args, policy_decision)
+        return policy_decision
+
+    def _record_policy_decision_for_tool_call(
+        self, action_name: str, tool_args: Dict[str, Any], policy_decision: Any
+    ) -> None:
+        tool_primitive = getattr(self, "_tool_primitive", None)
+        record_policy_decision = getattr(tool_primitive, "record_policy_decision", None)
+        if not callable(record_policy_decision):
+            return
+        record_policy_decision(
+            action_name,
+            tool_args,
+            policy_decision.verdict,
+            list(policy_decision.deciding_rule_identifiers),
+            reason=policy_decision.reason,
+            agent_name=self.name,
+            layer_decisions=[
+                {
+                    "layer": layer_decision.layer,
+                    "verdict": layer_decision.verdict,
+                    "deciding_rules": list(layer_decision.deciding_rule_identifiers),
+                    "reason": layer_decision.reason,
+                }
+                for layer_decision in getattr(policy_decision, "layer_decisions", ())
+            ],
+        )
+
+    def _record_tool_call_outcome_in_policy_history(
+        self, tool_name: str, tool_args: Dict[str, Any], tool_result: Any
+    ) -> None:
+        if self.policy_decision_point is None:
+            return
+        from tactus.policy.decision_point import PolicyEvent
+        from tactus.policy.vocabulary import ERROR_EVENT_KIND, RESPONSE_EVENT_KIND
+
+        tool_call_failed = isinstance(tool_result, dict) and set(tool_result) == {"error"}
+        self.policy_decision_point.record_outcome(
+            PolicyEvent(
+                kind=ERROR_EVENT_KIND if tool_call_failed else RESPONSE_EVENT_KIND,
+                action_name=self._normalize_tool_name(tool_name),
+                agent_name=self.name,
+                input_arguments=tool_args or {},
+            )
+        )
+
+    def _provider_and_model_for_policy(self) -> tuple[str, str]:
+        model_text = str(self.model or "")
+        provider_text = str(self.provider or "")
+        if "/" in model_text:
+            model_prefix, model_remainder = model_text.split("/", 1)
+            if not provider_text:
+                provider_text = model_prefix
+            if model_prefix == provider_text:
+                model_text = model_remainder
+        return provider_text, model_text
+
+    def _model_call_policy_event(
+        self, event_kind: str, output_values: Optional[Dict[str, Any]] = None
+    ) -> Any:
+        from tactus.policy.decision_point import PolicyEvent
+        from tactus.policy.vocabulary import MODEL_ACTION_GROUP, MODEL_CALL_ACTION
+
+        provider_text, model_text = self._provider_and_model_for_policy()
+        return PolicyEvent(
+            kind=event_kind,
+            action_name=MODEL_CALL_ACTION,
+            agent_name=self.name,
+            action_group=MODEL_ACTION_GROUP,
+            input_arguments={"provider": provider_text, "model": model_text},
+            output_values=output_values or {},
+        )
+
+    def _authorize_model_call(self) -> None:
+        if self.policy_decision_point is None:
+            return
+        from tactus.policy.decision_point import PolicyDeniedError
+        from tactus.policy.vocabulary import (
+            MODEL_ACTION_GROUP,
+            MODEL_CALL_ACTION,
+            REQUEST_EVENT_KIND,
+        )
+
+        if not self.policy_decision_point.governs_action(MODEL_ACTION_GROUP, MODEL_CALL_ACTION):
+            return
+        policy_decision = self.policy_decision_point.request(
+            self._model_call_policy_event(REQUEST_EVENT_KIND)
+        )
+        if not policy_decision.allowed:
+            raise PolicyDeniedError(policy_decision)
+
+    def _record_model_call_outcome_in_policy_history(
+        self, model_call_succeeded: bool, input_tokens: int = 0, output_tokens: int = 0
+    ) -> None:
+        if self.policy_decision_point is None:
+            return
+        from tactus.policy.vocabulary import ERROR_EVENT_KIND, RESPONSE_EVENT_KIND
+
+        if model_call_succeeded:
+            policy_event = self._model_call_policy_event(
+                RESPONSE_EVENT_KIND,
+                {"input_tokens": input_tokens, "output_tokens": output_tokens},
+            )
+        else:
+            policy_event = self._model_call_policy_event(ERROR_EVENT_KIND)
+        self.policy_decision_point.record_outcome(policy_event)
+
+    def _model_call_under_policy(self, make_model_call: Callable[[], Any]) -> Any:
+        if self.policy_decision_point is None:
+            return make_model_call()
+        self._authorize_model_call()
+        try:
+            model_call_result = make_model_call()
+        except Exception:
+            self._record_model_call_outcome_in_policy_history(False)
+            raise
+        usage_stats, _ = self._extract_last_call_stats()
+        self._record_model_call_outcome_in_policy_history(
+            True, usage_stats.prompt_tokens, usage_stats.completion_tokens
+        )
+        return model_call_result
+
     def _normalize_tool_name(self, tool_name: Any) -> str:
         name = str(tool_name or "")
         prefix = f"{self.name}_"
@@ -1164,9 +1307,19 @@ class DSPyAgentHandle:
             )
             tool_id = tc["id"]
 
-            tool_result = self._execute_tool(tool_name, tool_args)
-            self._record_tool_execution(tool_name, tool_args, tool_result)
-            terminal_done_called = terminal_done_called or self._is_terminal_done_tool(tool_name)
+            policy_decision = self._policy_decision_for_tool_call(tool_name, tool_args)
+            if policy_decision is not None and not policy_decision.allowed:
+                tool_result = policy_decision.denial_message()
+            else:
+                tool_result = self._execute_tool(tool_name, tool_args)
+                self._record_tool_execution(tool_name, tool_args, tool_result)
+                if policy_decision is not None:
+                    self._record_tool_call_outcome_in_policy_history(
+                        tool_name, tool_args, tool_result
+                    )
+                terminal_done_called = terminal_done_called or self._is_terminal_done_tool(
+                    tool_name
+                )
 
             tool_result_str = (
                 json.dumps(tool_result) if isinstance(tool_result, dict) else str(tool_result)
@@ -1408,7 +1561,9 @@ class DSPyAgentHandle:
         tool_followup_rounds = 0
         while True:
             try:
-                dspy_result = _stream_once(current_prompt_context)
+                dspy_result = self._model_call_under_policy(
+                    lambda: _stream_once(current_prompt_context)
+                )
             except ModelAttemptOutcomeUnknown:
                 raise
             except RuntimeError as error:
@@ -1534,10 +1689,12 @@ class DSPyAgentHandle:
         forced_synthesis = False
         tool_followup_rounds = 0
         while True:
-            dspy_result = self._run_provider_attempt(
-                opts,
-                current_prompt_context,
-                lambda: self._module.module(**current_prompt_context),
+            dspy_result = self._model_call_under_policy(
+                lambda: self._run_provider_attempt(
+                    opts,
+                    current_prompt_context,
+                    lambda: self._module.module(**current_prompt_context),
+                )
             )
             if os.environ.get("PRIMUS_DEBUG_LLM"):
                 self._log_llm_debug_output(dspy_result)
@@ -2562,6 +2719,7 @@ class DSPyAgentHandle:
                             asyncio.CancelledError,
                             ModelAttemptRejected,
                             ModelAttemptOutcomeUnknown,
+                            PolicyDeniedError,
                         ),
                     ):
                         raise
@@ -2829,6 +2987,8 @@ class DSPyAgentHandle:
         if self.output_schema and data:
             mock_data["data"] = data
 
+        self._authorize_model_call()
+        self._record_model_call_outcome_in_policy_history(True)
         try:
             return self._wrap_mock_response(mock_data, opts)
         except Exception:
@@ -2913,6 +3073,10 @@ class DSPyAgentHandle:
                         tool_name = tool_call["tool"]
                         tool_args = tool_call.get("args", {})
 
+                        policy_decision = self._policy_decision_for_tool_call(tool_name, tool_args)
+                        if policy_decision is not None and not policy_decision.allowed:
+                            continue
+
                         # For done tool, extract reason for result
                         if tool_name == "done":
                             reason = tool_args.get(
@@ -2931,6 +3095,10 @@ class DSPyAgentHandle:
                             tool_result,
                             agent_name=self.name,
                         )
+                        if policy_decision is not None:
+                            self._record_tool_call_outcome_in_policy_history(
+                                tool_name, tool_args, tool_result
+                            )
 
         # Return as TactusResult with zeroed usage/cost (mocks don't incur costs)
         return self._wrap_as_result(result, UsageStats(), CostStats())

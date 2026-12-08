@@ -737,6 +737,11 @@ def create_dsl_stubs(
             return
         raise TypeError("Specification expects gherkin_text, {from='path'}, or (name, scenarios)")
 
+    def _policy(policy_source: Any = None) -> None:
+        if policy_source is not None and not isinstance(policy_source, str):
+            policy_source = lua_table_to_dict(policy_source)
+        builder.register_policy(policy_source)
+
     def _specifications(gherkin_text: str) -> None:
         """Register Gherkin BDD specifications."""
         builder.register_specifications(gherkin_text)
@@ -2570,6 +2575,7 @@ def create_dsl_stubs(
         "Specification": _specification,
         # BDD Testing
         "Specifications": _specifications,
+        "Policy": _policy,
         "Step": _step,
         "Evaluation": _evaluation,
         # Pydantic Evals Integration

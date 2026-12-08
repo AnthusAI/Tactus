@@ -3,16 +3,24 @@
   "title": "Forward policy requests and outcomes from the in-container runtime to the broker",
   "description": "Give the decision-point interface a second implementation that forwards request, record_outcome and restore to the host over the existing broker connection, and have the broker hold the Dogwood authorizers and the event log. Select it when the runtime starts inside the container. Reuse PR 126's dispatch path and the broker check from PR 127. Test on a machine with Docker and record here what was run.",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "3763bbb4-2e3f-40bf-a7ce-27884cc418d7",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:19:00.833511Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:30:47.431809Z",
-  "updated_at": "2026-12-07T22:30:47.432247Z",
+  "updated_at": "2026-12-08T11:19:00.842919Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

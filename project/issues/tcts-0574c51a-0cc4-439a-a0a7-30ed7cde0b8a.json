@@ -3,7 +3,7 @@
   "title": "Core milestone 7: In container runs the decision is made on the host",
   "description": "Goal: Tier 3. When a procedure runs in the Docker sandbox, the authorizer lives on the host side of the broker, so code inside the container cannot skip, reset or read it.\n\nIntent: inside the container the runtime shares a process with the procedure it judges. For untrusted procedures the only real boundary is the container, so the decision has to be made outside it. Up to this milestone a container run enforces policy in the in-container runtime, which is Tier 1 and Tier 2 only.\n\nThe promise, in the words the documentation will use: for untrusted procedures, run in the container sandbox; policy is then enforced at the broker.\n\nIn scope: the in-container runtime forwards each request and outcome to the host through the broker; the host holds the authorizers and the event log; one history per run. This uses PR 126's single broker dispatch path and the broker hook from PR 127.\n\nNot in scope: network egress, which is the container layers (tcts-46a47e, tcts-66e353, tcts-66e83f). Their gateway story tcts-73fedb plugs into this milestone's host-side decision point.\n\nOrder: depends on core milestone 3. Independent of milestones 4 to 6 except that the event log location follows milestone 4 when both exist. Needs a machine with Docker to test; nothing here is called tested without it.\n\nDefinition of done: the stories pass on a real Docker run; the usage page states the Tier 3 promise.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "96f3266a-dcf0-43f3-b8de-697a7e401581",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:18:59.877764Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:30:46.334335Z",
-  "updated_at": "2026-12-07T22:30:49.021734Z",
+  "updated_at": "2026-12-08T11:18:59.891686Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -181,6 +181,8 @@ class ProcedureRegistry(BaseModel):
 
     # Gherkin BDD Testing
     gherkin_specifications: Optional[str] = None  # Raw Gherkin text
+    policy_source: Optional[str] = None
+    policy_source_file_reference: Optional[str] = None
     specs_from_references: list[str] = Field(default_factory=list)  # External spec file paths
     custom_steps: dict[str, Any] = Field(default_factory=dict)  # step_text -> lua_function
     evaluation_config: dict[str, Any] = Field(default_factory=dict)  # runs, parallel, etc.
@@ -565,6 +567,31 @@ class RegistryBuilder:
         """Register Gherkin BDD specifications."""
         self.registry.gherkin_specifications = gherkin_text
 
+    def register_policy(self, policy_source: Any) -> None:
+        if isinstance(policy_source, dict) and isinstance(policy_source.get("from"), str):
+            if self._policy_already_declared():
+                return
+            self.registry.policy_source_file_reference = policy_source["from"]
+            return
+        if not isinstance(policy_source, str):
+            self._add_error(
+                "Policy expects Dogwood source text in a Lua long string, such as "
+                'Policy([[ ... ]]), or a file reference, such as Policy { from = "policy.dw" }'
+            )
+            return
+        if self._policy_already_declared():
+            return
+        self.registry.policy_source = policy_source
+
+    def _policy_already_declared(self) -> bool:
+        if (
+            self.registry.policy_source is None
+            and self.registry.policy_source_file_reference is None
+        ):
+            return False
+        self._add_error("A procedure file can declare only one Policy block")
+        return True
+
     def register_specs_from(self, file_path: str) -> None:
         """Register a reference to external specifications.
 
@@ -664,6 +691,16 @@ class RegistryBuilder:
                         message=f"Agent '{agent_declaration.name}' missing provider",
                         declaration=agent_declaration.name,
                     )
+                )
+
+        if self.registry.policy_source is not None:
+            from tactus.policy.policy_source_checks import policy_syntax_error_messages
+
+            for policy_syntax_error_message in policy_syntax_error_messages(
+                self.registry.policy_source
+            ):
+                validation_errors.append(
+                    ValidationMessage(level="error", message=policy_syntax_error_message)
                 )
 
         # Warnings for missing specifications

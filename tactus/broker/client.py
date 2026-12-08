@@ -314,3 +314,13 @@ class BrokerClient:
     async def emit_event(self, event: dict[str, Any]) -> None:
         async for _ in self._request("events.emit", {"event": event}):
             pass
+
+    async def policy_request(self, policy_message: dict[str, Any]) -> dict[str, Any]:
+        async for event_payload in self._request("policy.request", {"message": policy_message}):
+            event_type = event_payload.get("event")
+            if event_type == "done":
+                return event_payload.get("data") or {}
+            if event_type == "error":
+                error_payload = event_payload.get("error") or {}
+                return {"ok": False, "error": str(error_payload.get("message") or "broker error")}
+        return {"ok": False, "error": "the broker closed the connection without an answer"}

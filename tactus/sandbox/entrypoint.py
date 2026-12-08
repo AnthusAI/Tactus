@@ -91,6 +91,9 @@ async def execute_procedure(
     run_id: Optional[str] = None,
     task_name: Optional[str] = None,
     mcp_servers: Optional[dict[str, Any]] = None,
+    operator_policy_source: Optional[str] = None,
+    operator_policy_source_label: Optional[str] = None,
+    host_decides_policy: bool = False,
     lua_sandbox_limits: Optional[dict[str, Any]] = None,
 ) -> Any:
     """
@@ -176,7 +179,19 @@ async def execute_procedure(
         log_handler=log_handler,  # Enable event streaming to IDE
         hitl_handler=hitl_handler,  # Enable HITL control channel
         run_id=run_id,  # Pass run_id for checkpoint isolation
+        operator_policy_source=operator_policy_source,
+        operator_policy_source_label=operator_policy_source_label,
     )
+    if host_decides_policy:
+        from tactus.broker.client import BrokerClient
+        from tactus.policy.remote_decision_point import policy_message_sender_through_broker
+
+        broker_client = BrokerClient.from_environment()
+        if broker_client is None:
+            raise RuntimeError(
+                "The host decides this run's policy, but no broker is configured to ask it"
+            )
+        runtime.host_policy_message_sender = policy_message_sender_through_broker(broker_client)
 
     # Execute procedure
     result = await runtime.execute(
@@ -228,6 +243,9 @@ async def main_async() -> int:
                 run_id=request.run_id,
                 task_name=request.task_name,
                 mcp_servers=request.mcp_servers,
+                operator_policy_source=request.operator_policy_source,
+                operator_policy_source_label=request.operator_policy_source_label,
+                host_decides_policy=request.host_decides_policy,
                 lua_sandbox_limits=request.lua_sandbox_limits,
             )
         except Exception as exc:

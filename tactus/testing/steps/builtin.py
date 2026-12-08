@@ -96,6 +96,43 @@ def register_tool_steps(registry: StepRegistry) -> None:
     registry.register(r"the (?P<tool>[-\w]+) tool should not be called", step_tool_not_called)
 
     registry.register(
+        r'the (?P<tool>[-\w]+) tool call should be (?P<verdict_word>denied|permitted) by policy rule "(?P<rule>[^"]+)"',
+        step_tool_call_decided_by_policy_rule,
+    )
+
+    registry.register(
+        r'the (?P<tool>[-\w]+) tool call should be (?P<verdict_word>denied|permitted) by (?P<layer>operator|author) policy rule "(?P<rule>[^"]+)"',
+        step_tool_call_decided_by_layer_policy_rule,
+    )
+
+    registry.register(
+        r'the operator policy "(?P<operator_policy_file>[^"]+)"',
+        step_use_operator_policy_file,
+    )
+
+    registry.register(
+        r'the (?P<action>[-\w.]+) action should be (?P<verdict_word>denied|permitted) by policy rule "(?P<rule>[^"]+)"',
+        step_action_decided_by_policy_rule,
+    )
+
+    registry.register(
+        r"the human (?P<answer>approves|rejects) approval requests",
+        step_human_answers_approval_requests,
+    )
+
+    registry.register(
+        r"the human answers approval requests only after the procedure resumes",
+        step_human_answers_only_after_the_procedure_resumes,
+    )
+
+    registry.register(
+        r"the procedure should be waiting for a person",
+        step_procedure_is_waiting_for_a_person,
+    )
+
+    registry.register(r"the procedure resumes", step_procedure_resumes)
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called at least (?P<n>\d+) time",
         step_tool_called_at_least,
     )
@@ -134,6 +171,111 @@ def step_tool_called(context: Any, tool: str) -> None:
 def step_tool_not_called(context: Any, tool: str) -> None:
     """Check if a tool was not called."""
     assert not context.tool_called(tool), f"Tool '{tool}' was called but shouldn't be"
+
+
+def step_human_answers_approval_requests(context: Any, answer: str) -> None:
+    context.answer_human_approval_requests_with(answer == "approves")
+
+
+def step_human_answers_only_after_the_procedure_resumes(context: Any) -> None:
+    context.answer_human_requests_only_after_resuming()
+
+
+def step_procedure_is_waiting_for_a_person(context: Any) -> None:
+    execution_status = (context.execution_result or {}).get("status")
+    assert (
+        execution_status == "WAITING_FOR_HUMAN"
+    ), f"The procedure is not waiting for a person (status: {execution_status})"
+
+
+def step_procedure_resumes(context: Any) -> None:
+    context.resume_procedure()
+    raise_if_the_procedure_failed(context)
+
+
+def step_action_decided_by_policy_rule(
+    context: Any, action: str, verdict_word: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    policy_decisions = context.policy_decisions_for_action(action)
+    matching_decisions = [
+        policy_decision
+        for policy_decision in policy_decisions
+        if policy_decision["verdict"] == expected_verdict
+        and rule in policy_decision["deciding_rules"]
+    ]
+    if matching_decisions:
+        return
+    observed_decisions = (
+        "; ".join(
+            f"{policy_decision['verdict']} by "
+            f"{', '.join(policy_decision['deciding_rules']) or policy_decision['reason']}"
+            for policy_decision in policy_decisions
+        )
+        or "no policy decisions"
+    )
+    raise AssertionError(
+        f"Expected the '{action}' action to be {verdict_word} by policy rule '{rule}', "
+        f"but saw: {observed_decisions}"
+    )
+
+
+def step_tool_call_decided_by_policy_rule(
+    context: Any, tool: str, verdict_word: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    policy_decisions = context.policy_decisions_for_tool(tool)
+    matching_decisions = [
+        policy_decision
+        for policy_decision in policy_decisions
+        if policy_decision["verdict"] == expected_verdict
+        and rule in policy_decision["deciding_rules"]
+    ]
+    recorded_decisions_summary = (
+        ", ".join(
+            f"{policy_decision['verdict']} by {', '.join(policy_decision['deciding_rules']) or policy_decision['reason']}"
+            for policy_decision in policy_decisions
+        )
+        or "no policy decisions"
+    )
+    assert matching_decisions, (
+        f"Expected a '{tool}' tool call to be {verdict_word} by policy rule '{rule}', "
+        f"but recorded {recorded_decisions_summary}"
+    )
+
+
+def step_tool_call_decided_by_layer_policy_rule(
+    context: Any, tool: str, verdict_word: str, layer: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    recorded_layer_decisions = [
+        layer_decision
+        for policy_decision in context.policy_decisions_for_tool(tool)
+        for layer_decision in policy_decision.get("layer_decisions") or []
+        if layer_decision["layer"] == layer.lower()
+    ]
+    matching_layer_decisions = [
+        layer_decision
+        for layer_decision in recorded_layer_decisions
+        if layer_decision["verdict"] == expected_verdict
+        and rule in layer_decision["deciding_rules"]
+    ]
+    recorded_layer_decisions_summary = (
+        ", ".join(
+            f"{layer_decision['verdict']} by "
+            f"{', '.join(layer_decision['deciding_rules']) or layer_decision['reason']}"
+            for layer_decision in recorded_layer_decisions
+        )
+        or f"no {layer.lower()} policy decisions"
+    )
+    assert matching_layer_decisions, (
+        f"Expected a '{tool}' tool call to be {verdict_word} by {layer.lower()} policy rule "
+        f"'{rule}', but the {layer.lower()} layer recorded {recorded_layer_decisions_summary}"
+    )
+
+
+def step_use_operator_policy_file(context: Any, operator_policy_file: str) -> None:
+    context.use_operator_policy_file(operator_policy_file)
 
 
 def step_tool_called_at_least(context: Any, tool: str, n: str) -> None:
@@ -676,6 +818,11 @@ def register_agent_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r'the agent "(?P<agent>[^"]+)" responds to (?P<when_message>"[^"]*") with (?P<message>.+)',
+        step_mock_agent_responds_with,
+    )
+
+    registry.register(
         r'the agent "(?P<agent>[^"]+)" calls tool "(?P<tool>[^"]+)" with args (?P<args>.+)',
         step_mock_agent_calls_tool_with_args,
     )
@@ -760,14 +907,18 @@ def step_procedure_runs(context: Any) -> None:
     Fails the step if the procedure has an execution error (e.g., undefined variables).
     """
     context.run_procedure()
+    raise_if_the_procedure_failed(context)
 
-    # Check for execution errors (e.g., Lua errors like undefined variables)
-    # context is TactusTestContext when called from generated behave steps
-    if hasattr(context, "execution_result") and context.execution_result:
-        result = context.execution_result
-        if not result.get("success", True):
-            error = result.get("error", "Unknown error")
-            raise AssertionError(f"Procedure execution failed: {error}")
+
+def raise_if_the_procedure_failed(context: Any) -> None:
+    if not (hasattr(context, "execution_result") and context.execution_result):
+        return
+    execution_result = context.execution_result
+    if str(execution_result.get("status", "")).startswith("WAITING_FOR_"):
+        return
+    if not execution_result.get("success", True):
+        error = execution_result.get("error", "Unknown error")
+        raise AssertionError(f"Procedure execution failed: {error}")
 
 
 # Regex pattern matching steps

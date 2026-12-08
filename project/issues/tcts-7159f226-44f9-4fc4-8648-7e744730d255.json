@@ -3,7 +3,7 @@
   "title": "An exported run replays to the same verdicts under the dogwood command line tool",
   "description": "As an operator, I want to take a run's policy and history out of Tactus, so that I can audit it with Dogwood's own tools and know my policies are portable.\n\nFeature: Policy export\n\nScenario: Export writes Dogwood files\n  Given a completed run under a policy\n  When the run's policy is exported\n  Then the output has the policy text, the action schema and the event log in Dogwood's formats\n\nScenario: Dogwood reproduces the verdicts\n  Given the exported files\n  When they are replayed with the dogwood command line tool\n  Then every verdict matches the one Tactus recorded\n\nScenario: Each layer exports separately\n  Given a run with an author policy and an operator policy\n  When the run's policy is exported\n  Then each layer's policy is exported with the shared event log",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -15,9 +15,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2c45a1a7-f796-47ae-81c0-ce0fc1aa5b64",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges. Export bundles are checked with dogwood.replay from the Python package; the dogwood command-line tool itself could not be installed in the build environment, so a CLI replay is still unverified.",
+      "created_at": "2026-12-08T11:19:02.979808Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:30:41.283691Z",
-  "updated_at": "2026-12-07T22:30:41.833850Z",
+  "updated_at": "2026-12-08T11:19:02.994023Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

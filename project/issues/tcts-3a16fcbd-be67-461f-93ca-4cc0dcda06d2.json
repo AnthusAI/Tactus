@@ -3,7 +3,7 @@
   "title": "A rule can forbid an action after another action has occurred",
   "description": "As an operator, I want to forbid sending data out after sensitive data was read, so that a procedure that touches protected material cannot then exfiltrate it.\n\nFeature: Order-dependent rules\n\nScenario: Action is denied after a sensitive tool was used\n  Given a Dogwood policy that forbids a messaging tool once a named sensitive tool has been called in the run\n  And the sensitive tool has been called\n  When the agent calls the messaging tool\n  Then the call is denied with the rule's identifier\n\nScenario: Action is allowed before the sensitive tool is used\n  Given the same policy and a run in which the sensitive tool has not been called\n  When the agent calls the messaging tool\n  Then the call succeeds\n\nScenario: The rule can match on what was read\n  Given a policy that applies only when the sensitive tool was called with a particular input\n  When the sensitive tool was called with a different input\n  Then the messaging tool is still permitted",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,17 @@
       "text": "Moved to core milestone 3 on 2026-12-07. Within one process the authorizer already holds the run's history, so this behaviour does not wait for durable history. Holding across suspend and resume is specified separately in tcts-9f5800 under core milestone 4.",
       "created_at": "2026-12-07T22:30:32.848696Z",
       "comment_type": "default"
+    },
+    {
+      "id": "f13015eb-cef0-4e47-b518-b6a9cf0738a9",
+      "author": "unknown",
+      "text": "Covered by example 82 'Reading the secrets file blocks email' scenario.",
+      "created_at": "2026-12-08T03:08:32.161917Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T17:35:01.404555Z",
-  "updated_at": "2026-12-07T22:30:32.859660Z",
+  "updated_at": "2026-12-08T03:08:32.173447Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

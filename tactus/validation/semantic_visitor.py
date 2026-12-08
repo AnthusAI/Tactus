@@ -35,6 +35,7 @@ class TactusDSLVisitor(LuaParserVisitor):
         "Hitl",  # CamelCase
         "Specification",  # CamelCase
         "Specifications",  # CamelCase - Gherkin BDD specs
+        "Policy",
         "Step",  # CamelCase - Custom step definitions
         "Evaluation",  # CamelCase - Evaluation configuration
         "Evaluations",  # CamelCase - Pydantic Evals configuration
@@ -865,6 +866,8 @@ class TactusDSLVisitor(LuaParserVisitor):
             # Specifications([[ Gherkin text ]]) (plural form; singular is Specification([[...]]))
             if argument_values and len(argument_values) >= 1:
                 self.builder.register_specifications(argument_values[0])
+        elif function_name == "Policy":
+            self.builder.register_policy(argument_values[0] if argument_values else None)
         elif function_name == "Step":  # CamelCase
             # Step("step text", function() ... end)
             if argument_values and len(argument_values) >= 2:
