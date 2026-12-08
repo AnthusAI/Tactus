@@ -41,6 +41,9 @@ class TactusTestContext:
         self.mock_registry = None  # Unified mock registry for dependencies + HITL
         self.runtime = None
         self.mocked_human_approval_answer: Optional[bool] = None
+        self.human_answers_only_after_resuming = False
+        self.procedure_has_resumed = False
+        self._storage_backend = None
         self.execution_result: Optional[Dict] = None
         self._primitives: Dict[str, Any] = {}  # Captured primitives
         self._procedure_executed = False
@@ -175,7 +178,9 @@ class TactusTestContext:
         from tactus.adapters.cli_log import CLILogHandler
 
         os.environ["TACTUS_MOCK_MODE"] = "1" if self.mocked else "0"
-        storage = MemoryStorage()
+        if self._storage_backend is None:
+            self._storage_backend = MemoryStorage()
+        storage = self._storage_backend
 
         # Setup mock registry if in mocked mode
         if self.mocked:
@@ -189,6 +194,13 @@ class TactusTestContext:
 
         if self.mocked_human_approval_answer is not None:
             hitl.default_responses["_type_approval"] = self.mocked_human_approval_answer
+
+        if self.human_answers_only_after_resuming:
+            from tactus.testing.mock_hitl import HumanWhoAnswersOnlyAfterResuming
+
+            hitl = HumanWhoAnswersOnlyAfterResuming(
+                hitl, procedure_has_resumed=lambda: self.procedure_has_resumed
+            )
 
         log_handler = CLILogHandler()  # Capture cost events
 
@@ -370,6 +382,31 @@ class TactusTestContext:
             self.runtime.operator_policy_file = operator_policy_path
             self.runtime.operator_policy_source = None
             self.runtime.operator_policy_source_label = None
+
+    def answer_human_requests_only_after_resuming(self) -> None:
+        self.human_answers_only_after_resuming = True
+        if self.runtime is not None and self.runtime.hitl_handler is not None:
+            from tactus.testing.mock_hitl import HumanWhoAnswersOnlyAfterResuming
+
+            self.runtime.hitl_handler = HumanWhoAnswersOnlyAfterResuming(
+                self.runtime.hitl_handler,
+                procedure_has_resumed=lambda: self.procedure_has_resumed,
+            )
+
+    def resume_procedure(self) -> None:
+        if not self._procedure_executed:
+            raise AssertionError("The procedure has not run yet, so it cannot resume")
+        self.procedure_has_resumed = True
+        self._procedure_executed = False
+        paused_runtime_mock_manager = getattr(self.runtime, "mock_manager", None)
+        self.setup_runtime()
+        if paused_runtime_mock_manager is not None:
+            from tactus.core.mocking import set_current_mock_manager
+
+            self.runtime.mock_manager = paused_runtime_mock_manager
+            set_current_mock_manager(paused_runtime_mock_manager)
+        self.runtime.external_agent_mocks = self._agent_mock_turns
+        self.run_procedure()
 
     def answer_human_approval_requests_with(self, approved: bool) -> None:
         self.mocked_human_approval_answer = approved

@@ -645,6 +645,14 @@ def run(
             "user or system configuration."
         ),
     ),
+    accept_changed_policy: bool = typer.Option(
+        False,
+        "--accept-changed-policy",
+        help=(
+            "Resume a paused run even though its author or operator policy changed "
+            "while it was paused."
+        ),
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -1025,6 +1033,7 @@ def run(
         source_file_path=str(workflow_file),
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
+        accept_changed_policy=accept_changed_policy is True,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 

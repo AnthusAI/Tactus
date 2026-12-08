@@ -121,6 +121,18 @@ def register_tool_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r"the human answers approval requests only after the procedure resumes",
+        step_human_answers_only_after_the_procedure_resumes,
+    )
+
+    registry.register(
+        r"the procedure should be waiting for a person",
+        step_procedure_is_waiting_for_a_person,
+    )
+
+    registry.register(r"the procedure resumes", step_procedure_resumes)
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called at least (?P<n>\d+) time",
         step_tool_called_at_least,
     )
@@ -163,6 +175,22 @@ def step_tool_not_called(context: Any, tool: str) -> None:
 
 def step_human_answers_approval_requests(context: Any, answer: str) -> None:
     context.answer_human_approval_requests_with(answer == "approves")
+
+
+def step_human_answers_only_after_the_procedure_resumes(context: Any) -> None:
+    context.answer_human_requests_only_after_resuming()
+
+
+def step_procedure_is_waiting_for_a_person(context: Any) -> None:
+    execution_status = (context.execution_result or {}).get("status")
+    assert (
+        execution_status == "WAITING_FOR_HUMAN"
+    ), f"The procedure is not waiting for a person (status: {execution_status})"
+
+
+def step_procedure_resumes(context: Any) -> None:
+    context.resume_procedure()
+    raise_if_the_procedure_failed(context)
 
 
 def step_action_decided_by_policy_rule(
@@ -790,6 +818,11 @@ def register_agent_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r'the agent "(?P<agent>[^"]+)" responds to (?P<when_message>"[^"]*") with (?P<message>.+)',
+        step_mock_agent_responds_with,
+    )
+
+    registry.register(
         r'the agent "(?P<agent>[^"]+)" calls tool "(?P<tool>[^"]+)" with args (?P<args>.+)',
         step_mock_agent_calls_tool_with_args,
     )
@@ -874,14 +907,18 @@ def step_procedure_runs(context: Any) -> None:
     Fails the step if the procedure has an execution error (e.g., undefined variables).
     """
     context.run_procedure()
+    raise_if_the_procedure_failed(context)
 
-    # Check for execution errors (e.g., Lua errors like undefined variables)
-    # context is TactusTestContext when called from generated behave steps
-    if hasattr(context, "execution_result") and context.execution_result:
-        result = context.execution_result
-        if not result.get("success", True):
-            error = result.get("error", "Unknown error")
-            raise AssertionError(f"Procedure execution failed: {error}")
+
+def raise_if_the_procedure_failed(context: Any) -> None:
+    if not (hasattr(context, "execution_result") and context.execution_result):
+        return
+    execution_result = context.execution_result
+    if str(execution_result.get("status", "")).startswith("WAITING_FOR_"):
+        return
+    if not execution_result.get("success", True):
+        error = execution_result.get("error", "Unknown error")
+        raise AssertionError(f"Procedure execution failed: {error}")
 
 
 # Regex pattern matching steps

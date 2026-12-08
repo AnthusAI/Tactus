@@ -443,9 +443,7 @@ async def test_operator_rule_about_a_tool_only_the_sub_procedure_has_still_appli
         forbid (principal, action == Tactus::Action::"send_email", resource);
         """)
     procedure_file = tmp_path / "procedure.tac"
-    procedure_source = caller_procedure(
-        '@id("baseline")\npermit (principal, action, resource);'
-    )
+    procedure_source = caller_procedure('@id("baseline")\npermit (principal, action, resource);')
     procedure_file.write_text(procedure_source)
     runtime = mocked_runtime(procedure_file, agent_mocks={"secretary": email_turn()})
     runtime.operator_policy_source = operator_policy
@@ -455,6 +453,4 @@ async def test_operator_rule_about_a_tool_only_the_sub_procedure_has_still_appli
 
     email_decisions = decisions_for(runtime, "send_email")
     assert [decision.verdict for decision in email_decisions] == ["deny"]
-    assert email_decisions[0].denial_message() == (
-        "Denied by policy (operator: operator_no_email)"
-    )
+    assert email_decisions[0].denial_message() == ("Denied by policy (operator: operator_no_email)")

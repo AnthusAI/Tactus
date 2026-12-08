@@ -7,7 +7,7 @@ allowing tests to run without human intervention.
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from tactus.protocols.models import HITLRequest, HITLResponse
 
@@ -170,3 +170,25 @@ class MockHITLHandler:
         """
         self.default_responses[message_prefix] = value
         logger.debug(f"Configured mock HITL response for message: {message_prefix}")
+
+
+class HumanWhoAnswersOnlyAfterResuming:
+    def __init__(self, answering_handler: Any, procedure_has_resumed: Callable[[], bool]):
+        self.answering_handler = answering_handler
+        self.procedure_has_resumed = procedure_has_resumed
+
+    @property
+    def default_responses(self) -> Dict[str, Any]:
+        return self.answering_handler.default_responses
+
+    def request_interaction(self, procedure_id: str, request: Any, execution_context=None):
+        if not self.procedure_has_resumed():
+            from tactus.core.exceptions import ProcedureWaitingForHuman
+
+            raise ProcedureWaitingForHuman(procedure_id, f"{procedure_id}-waiting-for-a-person")
+        return self.answering_handler.request_interaction(
+            procedure_id, request, execution_context=execution_context
+        )
+
+    def __getattr__(self, attribute_name: str) -> Any:
+        return getattr(self.answering_handler, attribute_name)

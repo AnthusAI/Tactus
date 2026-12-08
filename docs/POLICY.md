@@ -454,7 +454,7 @@ Decisions already made are not undone. The new rules apply from the point of res
 
 ### Storage backends
 
-The two built-in storage backends, file storage (the default for `tactus run`) and in-memory storage, keep the policy history. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
+Both built-in storage backends keep the policy history: in-memory storage, the default for `tactus run`, keeps it for as long as the process runs, and file storage (`tactus run --storage file`) keeps it on disk next to the run's saved steps, so a run can resume in another process. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
 
 ```python
 def append_policy_event(self, procedure_id: str, policy_event: dict) -> None: ...
