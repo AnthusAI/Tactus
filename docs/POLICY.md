@@ -109,6 +109,14 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | an agent calls its model | `Tactus::Action::"model.call"` | `"Model"` | `provider`, `model` |
 | procedure code calls a sub-procedure | `Tactus::Action::"procedure.call"` | `"Procedure"` | `name` |
 | procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"`, `"human.upload"`, `"human.custom"` | `"Human"` | `message` |
+| procedure code calls a tool directly | the tool's own action, such as `Tactus::Action::"send_email"` | the tool's groups | the tool's arguments |
+| procedure code uses a `Model` | `Tactus::Action::"model.predict"` | `"Model"` | `name`, `type` |
+| procedure code reads a file | `Tactus::Action::"file.read"` | `"File"` | `path` |
+| procedure code writes a file | `Tactus::Action::"file.write"` | `"File"` | `path` |
+| procedure code searches or researches the web | `Tactus::Action::"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
+| procedure code calls a host function | `Tactus::Action::"host.call"` | `"Host"` | `name` |
+
+A tool declared with `use = "cli.<program>"` runs a program, and one declared with `use = "plugin.<module>.<function>"` imports and runs a Python function. Each is a tool action like any other, and also belongs to the group `"Command"` or `"PythonFunction"`.
 
 Tool actions are named exactly as the agent sees the tool:
 
@@ -269,6 +277,64 @@ unless temporal {
 ```
 
 When `Human.approve` returns, Tactus records a `response` whose `output.approved` is `true` or `false`. A rejection is recorded too, so it does not unlock anything. `Human.review` records its decision as `output.decision`. What a person types into `Human.input` is not recorded, because it may be private.
+
+### Procedure code
+
+Procedure code, the Lua in the `Procedure` block and in the functions it calls, is governed as well as agents. When it reads or writes a file, searches the web, uses a `Model`, calls a host function or calls a tool directly, the policy decides first. A denial raises a `PolicyDenied` error, as it does for sub-procedures and people, so the code can catch it with `pcall`.
+
+```
+@id("reports_folder_only")
+@description("This procedure may only write into reports/")
+forbid (principal, action == Tactus::Action::"file.write", resource)
+unless { context.input.path like "reports/*" };
+
+@id("no_web_for_the_draft_step")
+forbid (principal, action in Tactus::Action::"Web", resource)
+when { context.tactus.procedure == "draft" };
+```
+
+`context.tactus.agent` is empty for actions taken by procedure code, so a rule can tell them apart from an agent's:
+
+```
+@id("agents_never_write_files")
+forbid (principal, action == Tactus::Action::"file.write", resource)
+when { context.tactus.agent != "" };
+```
+
+File paths are the paths as the procedure wrote them, relative to the procedure's folder, the same paths `File.read` and `tactus.io` accept. Reads cover `File.read`, `File.exists`, `File.size` and the `tactus.io` readers and directory listings; writes cover `File.write` and the `tactus.io` writers.
+
+The full example is [`examples/84-policy-procedure-code.tac`](../examples/84-policy-procedure-code.tac).
+
+#### Programs and Python functions need the operator's permit
+
+A `cli.` or `plugin.` tool runs code that the policy cannot see into, so when a procedure has a policy, such a tool runs only if the **operator's** policy permits it. A `permit` in the author's `Policy` block is not enough, because the author is the one who declared the tool. With no operator policy, these tools are denied:
+
+```
+Denied by policy (operator: no operator policy permits Tactus::Action::"convert_pdf", which runs a program)
+```
+
+The operator allows one by naming it, or allows a whole group:
+
+```
+@id("allow_pdf_conversion")
+permit (principal, action == Tactus::Action::"convert_pdf", resource);
+```
+
+A procedure with no policy at all runs these tools as before.
+
+#### Host functions
+
+An application that embeds Tactus can register Python modules for procedures to `require` (see [SANDBOXING.md](SANDBOXING.md#host-registered-python-modules)). Under a policy, every call into such a module is a `host.call` action named by its dotted path, such as `primus.score.info`, as is every `Host.call("host.ping")` through the broker:
+
+```
+@id("read_only_primus")
+forbid (principal, action == Tactus::Action::"host.call", resource)
+unless { context.input.name like "primus.*.info" };
+```
+
+#### What procedure-code policy promises
+
+Policy governs what the procedure does, provided the procedure is not actively attacking the runtime. That holds against mistakes and against procedures written by a model. It is not containment of hostile code: code that is built to escape needs the container sandbox, where policy is decided outside the container (see [Policy in the Docker sandbox](#policy-in-the-docker-sandbox)).
 
 ## Rules over the run's history
 
@@ -826,6 +892,20 @@ Each layer is replayed on its own, as Tactus evaluates it. An action ran only if
 
 Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed action (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the action they belong to. Recorded events never include tool arguments or what a person typed.
 
+## Policy in the Docker sandbox
+
+When a procedure runs in the Docker sandbox, its policy is decided on the host, outside the container. The runtime inside the container asks the host through the broker before every action and reports every outcome back. The host holds the policy, the operator's policy file and the history, so nothing running inside the container can skip a decision, change the rules, read the operator's policy or reset the count of what has happened.
+
+Nothing changes in how a policy is written or tested. The same `Policy` block and the same `--policy` file apply, and the decisions and their log events are the same as without Docker:
+
+```bash
+tactus run examples/82-policy-approvals-and-limits.tac --sandbox --policy examples/policies/refund-limits.dw
+```
+
+If the container cannot reach the broker to ask, the action is denied. The operator's policy file is never copied into the container.
+
+For untrusted procedures, run in the container sandbox: policy is then enforced at the broker. Without the container, the policy runs in the same process as the procedure, which is the guardrail described in [What procedure-code policy promises](#what-procedure-code-policy-promises).
+
 ## Procedures without a policy
 
 A procedure with no `Policy` block, run with no operator policy, behaves exactly as it did before. The policy engine is not loaded and nothing is checked.
@@ -836,22 +916,16 @@ Covered, with or without Docker:
 
 - every tool call an agent makes: inline tools, `Tool { ... }` declarations, standard library tools such as `done`, tools in toolsets, and MCP tools;
 - every model call an agent makes, decided before the provider is contacted;
-- every sub-procedure call and every `Human` interaction made through Tactus.
+- every sub-procedure call and every `Human` interaction;
+- what procedure code does through Tactus: direct tool calls, `Model` predictions, file reads and writes, web research, and host functions;
+- history that survives a pause, in the same process or another one.
 
-Applications that run procedures through the Tactus runtime API get the same enforcement with no extra setup.
+Applications that run procedures through the Tactus runtime API get the same enforcement with no extra setup. An operator policy governs exactly the same actions as the `Policy` block, checked at the same points.
 
-Not covered yet:
+Not covered:
 
-- **What an allowed tool or MCP server does internally.** The policy decides whether a call happens. Once it runs, the tool's own code is not checked step by step. A tool that sends email under a harmless name is governed only by its name.
-- **Tools that procedure code calls directly.** A tool call written in the procedure's own Lua code, rather than made by an agent, is not checked. Sub-procedure calls and `Human` interactions are checked, but the procedure's own code is trusted not to work around Tactus.
-
-An operator policy governs exactly the same actions as the `Policy` block, checked at the same point in the runtime.
-
-Policy is a guardrail on the choices agents make. It is not a substitute for the Docker sandbox or for keeping credentials out of reach; see [SANDBOXING.md](SANDBOXING.md) for those layers.
-
-## What is coming
-
-- **File, web and host access** as actions in their own groups, and tools called directly by procedure code.
+- **What an allowed tool, program or MCP server does internally.** The policy decides whether a call happens. Once it runs, its own code is not checked step by step. A tool that sends email under a harmless name is governed only by its name, which is why `cli.` and `plugin.` tools need the operator's permit.
+- **Hostile procedure code outside the container.** Without Docker, the policy runs in the same process as the procedure. It governs what the procedure does through Tactus, but code built to attack the runtime is the container's job.
 
 ## Installation note
 
