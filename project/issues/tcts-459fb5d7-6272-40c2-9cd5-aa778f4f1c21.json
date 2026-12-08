@@ -3,7 +3,7 @@
   "title": "Finish the durable policy history design and confirm it against a real suspended run",
   "description": "The approach is decided: Tactus records every request, outcome and human event in an append-only log per run and rebuilds a fresh authorizer from it on resume. The epic tcts-bc333c lists the rules. This task writes the design note and confirms it on a real Tactus procedure, which the scratch prototype did not do.\n\nCover: the storage protocol methods and what each existing backend must do; the key that tells a cached step from a step that really runs again; the cost of rebuilding a long history (measured in the prototype at about 20,000 events in 6 seconds, to be re-measured); what happens when a recorded event is rejected on resubmission; whether equal timestamps need to be made strictly increasing, since the upstream guide says strictly increasing and the binding accepts equal values; behaviour of a storage backend that lacks the new methods.\n\nConfirm with one real procedure that has a rate cap and an approval-gated tool: suspend it for human input, resume it in a second process, and record here what worked and what broke before the implementation tasks start.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -29,11 +29,18 @@
       "text": "Confirmed in tests against a real suspended run (ProcedureWaitingForHuman, fresh runtime on the same storage, memory and file backends). Docker-sandboxed runs keep history on the host only for the run's lifetime.",
       "created_at": "2026-12-08T11:19:03.454430Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3412c3a6-479a-4af2-8486-a741cb709dd8",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:53.474429Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T17:35:02.866123Z",
-  "updated_at": "2026-12-08T11:19:03.465163Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:53.562418Z",
+  "closed_at": "2026-12-08T12:19:53.561916Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

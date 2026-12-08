@@ -3,7 +3,7 @@
   "title": "A policy governs sub-procedure calls",
   "description": "As an operator, I want sub-procedure calls governed, so that a procedure cannot delegate to another procedure I have forbidden.\n\nFeature: Policy-enforced sub-procedure calls\n\nScenario: Forbidden sub-procedure is denied\n  Given a policy that forbids calling a named procedure\n  When the procedure attempts the call\n  Then it is denied with the rule's identifier\n\nScenario: Depth can be limited\n  Given a policy that forbids sub-procedure calls beyond a depth\n  When a call would exceed it\n  Then it is denied\n\nScenario: A sub-procedure shares the run's history\n  Given a rule that counts a tool across the run\n  When the tool is called in the parent and in a sub-procedure\n  Then both calls are counted",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Caller's layers are shared with the sub-procedure runtime (one history); the sub-procedure's own Policy block is an extra layer labelled 'author (<name>)'. Operator layer re-fits itself when a sub-procedure brings tools the top-level procedure lacked, so operator rules about those tools still apply. Tests: test_sub_procedure_*, test_callers_policy_also_governs_*, test_operator_rule_about_a_tool_only_the_sub_procedure_has_still_applies.",
       "created_at": "2026-12-08T03:08:30.649141Z",
       "comment_type": "default"
+    },
+    {
+      "id": "01d7048b-f3ed-43ab-8cc0-ff465873edd1",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:20:02.317016Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:27.995077Z",
-  "updated_at": "2026-12-08T03:08:30.659061Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:20:02.403020Z",
+  "closed_at": "2026-12-08T12:20:02.402613Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
