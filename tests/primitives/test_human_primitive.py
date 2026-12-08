@@ -491,7 +491,7 @@ def test_multiple_delegates_to_inputs(monkeypatch):
         called["items"] = items
         return {"ok": True}
 
-    monkeypatch.setattr(primitive, "inputs", fake_inputs)
+    monkeypatch.setattr(primitive, "_inputs_without_policy", fake_inputs)
     assert primitive.multiple([{"id": "a"}]) == {"ok": True}
     assert called["items"] == [{"id": "a"}]
 

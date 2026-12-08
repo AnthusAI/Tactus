@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "b69ad308-848f-47ff-bdac-05f6011b9447",
+  "issue_id": "tcts-3e359fb7-04a0-4181-a0c7-9f717309101f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:25.548Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Run one authorizer per layer over one shared event stream",
+    "description": "Extend the decision point so that it holds an authorizer for each layer that exists, submits every request and outcome event to all of them, and allows only when all allow. A missing layer is skipped. Add the command line flag, the runtime argument and the configuration key, and make the configuration loader refuse the key from sidecar and directory configuration. Write the usage text for the operator layer first and send it to Ryan before implementing. Record per-layer verdicts in the policy event.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

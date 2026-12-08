@@ -1,0 +1,33 @@
+{
+  "id": "tcts-ec8e7010-c98a-428c-99e9-fecd439b19b0",
+  "title": "A container run's policy decisions are made outside the container",
+  "description": "As an operator running untrusted procedures, I want the policy decided on the host, so that nothing inside the container can bypass it.\n\nFeature: Host-side policy decision\n\nScenario: Decision is made on the host\n  Given a procedure with a policy running in the Docker sandbox\n  When an agent calls a forbidden tool that needs the broker\n  Then the broker refuses the request with the rule's identifier\n\nScenario: The container holds no policy state\n  Given a container run under a policy\n  When the container's process is inspected\n  Then it holds no authorizer and no operator policy text\n\nScenario: Same verdicts as a run without a container\n  Given a procedure that makes a model call, a tool call and an MCP tool call under a policy\n  When it runs once without a container and once with one\n  Then the recorded decisions are the same on both runs\n\nScenario: One history per run\n  Given a container run with a rule that counts calls\n  When calls are made through the broker\n  Then they are counted in one history kept on the host",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "c95e8a69-4906-40f9-a8ab-2bb49b26e2a4",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:19:01.910766Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:30:46.840206Z",
+  "updated_at": "2026-12-08T11:19:01.925649Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

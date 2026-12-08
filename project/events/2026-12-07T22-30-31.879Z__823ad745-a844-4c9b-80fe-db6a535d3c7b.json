@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "823ad745-a844-4c9b-80fe-db6a535d3c7b",
+  "issue_id": "tcts-3a16fcbd-be67-461f-93ca-4cc0dcda06d2",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T22:30:31.879Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "parent": {
+        "from": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+        "to": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30"
+      }
+    }
+  }
+}

@@ -23,6 +23,8 @@ Tactus uses a **cascading configuration system** where settings from multiple so
 - **Lists**: Extended (combined) - items from all levels are included
 - **Dictionaries**: Deep merged - nested keys are combined
 
+**Exception: `operator_policy`.** The operator's Dogwood policy file is read only from user and system configuration (and from `tactus run --policy`). It is ignored, with a warning, in sidecar, directory and project configuration, because those files can ship with a procedure. See [POLICY.md](POLICY.md#operator-policy).
+
 ## Configuration Files
 
 ### User Configuration (`~/.tactus/config.yml`)
@@ -35,6 +37,9 @@ Use a user-wide config if you want to install Tactus once and run it from any di
 ```yaml
 # API Keys (sensitive - keep private)
 openai_api_key: "sk-..."
+
+# Operator Dogwood policy applied to every procedure you run (relative to this file)
+operator_policy: policies/operator.dw
 ```
 
 ### Project Configuration (`.tactus/config.yml`)
@@ -149,6 +154,20 @@ response = { retries = 1, retry_delay = 0.25 }
 ```
 
 This remains supported. If both `retry` and `response` are present, `retry` takes precedence.
+
+## Lua Sandbox Limits
+
+Procedure code always runs in the Lua sandbox. These optional limits apply to it whether or not the Docker sandbox is used:
+
+```yaml
+lua_sandbox:
+  memory_limit_mb: 256        # memory allocated by Lua code; unset means no limit
+  time_budget_seconds: 30     # time spent running Lua instructions; unset means no limit
+```
+
+Time spent waiting on models, tools, humans or other Python calls is not charged to the time budget. See [Sandboxing: Resource limits](./SANDBOXING.md#resource-limits) for what each limit covers.
+
+`tactus run` reads these from the configuration cascade, and the IDE passes its merged configuration. When embedding, pass them in `TactusRuntime(external_config={"lua_sandbox": {...}})`. In Docker sandbox runs the host forwards them into the container, where they apply alongside the container's memory, CPU and timeout limits. Because a sidecar `.tac.yml` takes part in the cascade, a procedure's own sidecar can change these limits; do not rely on them as operator policy for procedures whose sidecar you do not control.
 
 ## Sandbox Configuration
 

@@ -1,0 +1,33 @@
+{
+  "id": "tcts-cd342690-e98d-46b3-889a-da2e3633d799",
+  "title": "A run does not silently resume under a changed policy",
+  "description": "As an operator, I want to know when a suspended run's policy has changed, so that old decisions are not quietly judged by new rules.\n\nFeature: Policy change across suspend and resume\n\nScenario: Resume is refused by default\n  Given a run that suspended under one policy\n  When it is resumed after the policy text changed\n  Then the resume fails with an error that names the layer whose policy changed\n\nScenario: The operator can choose to continue\n  Given the operator has set policy change handling to continue\n  When the run resumes under the changed policy\n  Then it continues under the new rules\n  And any recorded verdict that the new rules would decide differently is logged\n\nScenario: An unchanged policy resumes normally\n  Given a run that suspended\n  When it resumes with the same policy\n  Then it resumes without a policy change error",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "d3c03376-0605-4d80-8ab0-81f4d68206da",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:18:48.647701Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:30:38.079728Z",
+  "updated_at": "2026-12-08T11:18:48.663587Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

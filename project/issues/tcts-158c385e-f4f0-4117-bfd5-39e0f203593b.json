@@ -1,0 +1,30 @@
+{
+  "id": "tcts-158c385e-f4f0-4117-bfd5-39e0f203593b",
+  "title": "Verify that Tactus Dogwood policies are portable to Amazon Bedrock AgentCore Policy",
+  "description": "Amazon Bedrock AgentCore Policy evaluates Dogwood policies as a managed service. Take the example policies and a generated action schema from core milestones 1 and 2 and check whether they load and decide the same way in AgentCore Policy. Record what transfers unchanged and what does not (action naming, context fields, event schema) as a comment. The aim is that a team on AWS can move a policy between local Tactus and AgentCore without rewriting it; Tactus itself never calls AgentCore. If a remote AgentCore engine is wanted later, file it as its own epic.",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T21:45:48.681843Z",
+  "updated_at": "2026-12-07T21:46:14.304419Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

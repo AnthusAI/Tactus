@@ -1,0 +1,9 @@
+@id("baseline")
+permit (principal, action, resource);
+
+@id("refund_cap")
+forbid (principal, action == Tactus::Action::"refund", resource)
+when { context.input.amount.greaterThan(decimal("100.0")) };
+
+@id("no_wire_transfers")
+forbid (principal, action == Tactus::Action::"wire_transfer", resource);

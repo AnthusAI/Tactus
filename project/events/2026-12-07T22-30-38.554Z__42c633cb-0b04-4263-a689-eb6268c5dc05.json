@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "42c633cb-0b04-4263-a689-eb6268c5dc05",
+  "issue_id": "tcts-4bfe464f-a9f4-44c8-a527-5f604607021f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:38.554Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A step that really runs again is decided again, and a cached step is not",
+    "description": "As an operator, I want the policy history to match what actually happened, so that resuming neither double-counts nor skips a decision.\n\nFeature: Policy decisions on resume\n\nScenario: A checkpointed step is not decided twice\n  Given a step whose result is returned from the checkpoint record on resume\n  When the run resumes\n  Then no new policy event is written for it\n\nScenario: A step outside a checkpoint is decided again\n  Given an action that executes again on resume\n  When the run resumes\n  Then a new request is decided and recorded\n\nScenario: A crash between request and outcome is visible\n  Given a run that stopped after a request was recorded and before its outcome\n  When the history is rebuilt\n  Then the attempt is present with no outcome",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

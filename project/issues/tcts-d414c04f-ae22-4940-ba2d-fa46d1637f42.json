@@ -1,0 +1,38 @@
+{
+  "id": "tcts-d414c04f-ae22-4940-ba2d-fa46d1637f42",
+  "title": "Evaluate Dogwood against written adoption criteria",
+  "description": "Time-boxed evaluation of github.com/dogwood-policy/dogwood. Go criteria: a tagged release; an interpreter documented as suitable for production; a maintained Python binding or a Rust API stable enough for a thin binding; Apache 2.0 or compatible licence confirmed; the milestone 5 example policies translate and produce the same decisions. Record the result and evidence as a comment. If go, file a new epic for a Dogwood PolicyEngine.",
+  "type": "task",
+  "status": "closed",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "c5ba3e72-c5c3-4c31-8683-60f53f445917",
+      "author": "unknown",
+      "text": "Superseded on 2026-12-07. Dogwood is adopted directly as a core dependency by Ryan's decision. The premise of this task, that Dogwood was too immature to depend on, was wrong: it examined only the language repository's reference interpreter and missed the Dogwood Local Engine 1.2 and the official dogwood-aws Python bindings 1.2.0.",
+      "created_at": "2026-12-07T21:45:57.975472Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T17:35:05.882912Z",
+  "updated_at": "2026-12-07T21:45:58.040879Z",
+  "closed_at": "2026-12-07T21:45:58.040505Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

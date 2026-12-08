@@ -853,6 +853,12 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                     # Wrap in adapter for backward compatibility
                     hitl_handler = ControlLoopHITLAdapter(control_handler)
 
+                    from tactus.policy.operator_policy_sources import (
+                        operator_policy_file_for_command_line_run,
+                    )
+
+                    operator_policy_file = operator_policy_file_for_command_line_run(path, None)
+
                     # Create runtime with log handler, run_id, and loaded config
                     runtime = TactusRuntime(
                         procedure_id=procedure_id,
@@ -865,6 +871,7 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                         tool_paths=tool_paths,
                         mcp_servers=mcp_servers,
                         external_config=merged_config,
+                        operator_policy_file=operator_policy_file,
                     )
 
                     # Read procedure source
@@ -1011,6 +1018,13 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                                 if openai_api_key:
                                     llm_backend_config["openai_api_key"] = openai_api_key
 
+                                operator_policy_text_and_label = (
+                                    runtime.operator_policy_text_and_label()
+                                )
+                                operator_policy_text, operator_policy_label = (
+                                    operator_policy_text_and_label or (None, None)
+                                )
+
                                 exec_result = loop.run_until_complete(
                                     runner.run(
                                         source=source,
@@ -1023,6 +1037,9 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                                         run_id=run_id,
                                         control_handler=handle_container_control_request,
                                         llm_backend_config=llm_backend_config,
+                                        operator_policy_source=operator_policy_text,
+                                        operator_policy_source_label=operator_policy_label,
+                                        lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                                     )
                                 )
 

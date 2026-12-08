@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "839fb381-39f3-453e-81ca-0d83e9c40d3e",
+  "issue_id": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:26.535Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Core milestone 3: Every agent-caused action is governed, with rules over history within a run",
+    "description": "Goal: the Tier 1 promise is complete. A policy governs model calls, MCP tool calls, sub-procedure calls and human interactions as well as tools, and rules can count, order and require approval within a run.\n\nIntent: milestone 1 proved the path on one call site. This milestone carries it to every action an agent can cause, and records human approvals as ordinary history so that approval-before-action is plain Dogwood.\n\nWhy it matters for release: a policy denies whatever it does not permit. When model calls become governed, a milestone 1 policy that permits only tools would start denying model calls. The Policy block is therefore a preview until this milestone lands, and validation warns about declared tools and models that no permit can reach.\n\nIn scope: model calls decided before the provider is contacted, through the existing model-attempt authority seam; MCP tool calls; sub-procedure calls; Human.approve, Human.input and the other human interactions recorded as request and response events; rate caps, ordering rules and approval-gated actions within one process; an existing Cedar policy accepted unchanged.\n\nNot in scope: history across suspend and resume (milestone 4); actions taken directly by procedure code (milestone 6).\n\nOrder: extend the mapping note, then the call sites in parallel (they are in different modules), then the history stories. Depends on core milestone 1. Can run in parallel with core milestone 2.\n\nDefinition of done: the stories pass; the usage page covers every action kind with one example each; the Tier 1 promise is stated without the preview label.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

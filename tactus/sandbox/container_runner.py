@@ -474,6 +474,10 @@ class ContainerRunner:
         run_id: Optional[str] = None,
         control_handler: Optional[Callable[[dict], Any]] = None,
         llm_backend_config: Optional[Dict[str, Any]] = None,
+        operator_policy_source: Optional[str] = None,
+        operator_policy_source_label: Optional[str] = None,
+        accept_changed_policy: bool = False,
+        lua_sandbox_limits: Optional[Dict[str, Any]] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -489,6 +493,9 @@ class ContainerRunner:
             run_id: Optional run ID for checkpoint isolation across executions
             control_handler: Optional callback for handling container HITL requests
             llm_backend_config: Optional config for broker's LLM backend (provider-agnostic)
+            operator_policy_source: Operator Dogwood policy text, decided on the host
+            operator_policy_source_label: Name of the operator policy, for errors
+            accept_changed_policy: Resume even if a policy changed while the run was paused
 
         Returns:
             ExecutionResult with status, result/error, and metadata.
@@ -545,6 +552,15 @@ class ContainerRunner:
                 except Exception:
                     broker_mcp_servers = {}
 
+            from tactus.policy.host_policy_service import HostPolicyService
+
+            host_policy_service = HostPolicyService(
+                operator_policy_source=operator_policy_source,
+                operator_policy_source_label=operator_policy_source_label,
+                run_identifier_for_history=run_id,
+                accept_changed_policy=accept_changed_policy,
+            )
+
             if broker_transport == "stdio":
                 STDIO_TRANSPORT_VALUE, _ = _import_broker_stdio_components()
 
@@ -584,6 +600,7 @@ class ContainerRunner:
                     broker_mcp_servers=broker_mcp_servers,
                     event_handler=event_handler,
                     control_handler=control_handler,
+                    policy_handler=host_policy_service.handle_policy_message,
                 )
                 await broker_server.start()
                 if broker_server.bound_port is None:
@@ -624,6 +641,8 @@ class ContainerRunner:
                 format=format,
                 task_name=task_name,
                 mcp_servers=sanitized_mcp_servers or None,
+                host_decides_policy=True,
+                lua_sandbox_limits=lua_sandbox_limits or None,
             )
 
             # Run container
@@ -649,6 +668,7 @@ class ContainerRunner:
                         control_handler=control_handler,
                         llm_backend_config=llm_backend_config,
                         broker_mcp_servers=broker_mcp_servers,
+                        policy_handler=host_policy_service.handle_policy_message,
                     )
                 finally:
                     try:
@@ -671,6 +691,7 @@ class ContainerRunner:
                     control_handler=control_handler,
                     llm_backend_config=llm_backend_config,
                     broker_mcp_servers=broker_mcp_servers,
+                    policy_handler=host_policy_service.handle_policy_message,
                 )
 
             result.duration_seconds = time.time() - start_timestamp
@@ -710,6 +731,7 @@ class ContainerRunner:
         control_handler: Optional[Callable[[dict], Any]] = None,
         llm_backend_config: Optional[Dict[str, Any]] = None,
         broker_mcp_servers: Optional[Dict[str, Any]] = None,
+        policy_handler: Optional[Callable[[dict], dict]] = None,
     ) -> ExecutionResult:
         """
         Run the container and communicate via stdio.
@@ -783,6 +805,21 @@ class ContainerRunner:
                     await send_event(
                         writer,
                         {"id": request_id, "event": "done", "data": {"ok": True}},
+                    )
+                    return
+
+                if request_method == "policy.request":
+                    policy_message = (
+                        request_params.get("message") if isinstance(request_params, dict) else None
+                    )
+                    if policy_handler is None:
+                        policy_answer = {"ok": False, "error": "this broker does not decide policy"}
+                    elif not isinstance(policy_message, dict):
+                        policy_answer = {"ok": False, "error": "params.message must be an object"}
+                    else:
+                        policy_answer = policy_handler(policy_message)
+                    await send_event(
+                        writer, {"id": request_id, "event": "done", "data": policy_answer}
                     )
                     return
 

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "28407cea-a721-4074-93f1-f9070ff3970b",
+  "issue_id": "tcts-03313b2c-8cd2-4d88-b5e8-a3b9ce5e9bdc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:28:21.004Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Correct docs/SANDBOXING.md where it disagrees with the code",
+    "description": "docs/SANDBOXING.md states defaults that the code does not have. The document says the container is networkless and the broker uses stdio by default; tactus/sandbox/config.py defaults to a bridge network and tcp transport. The document says procedures run in Docker by default; that holds for the tactus run command only, while the configuration default is automatic with fallback and embedding through the Python API uses no container. Reported by review on 2026-12-07 from reading the code; re-check each line reference before editing. Fix the defaults section now. The layer model rewrite belongs to the documentation epic tcts-32ddfd.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

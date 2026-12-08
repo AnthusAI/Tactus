@@ -29,6 +29,7 @@ from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from tactus.cli.commands import models
+from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
 from tactus.validation import TactusValidator, ValidationMode
@@ -62,6 +63,7 @@ _CLI_SUBCOMMAND_NAMES = frozenset(
         "trace-export",
         "sandbox",
         "models",
+        "policy",
         "stdlib",
     }
 )
@@ -561,6 +563,12 @@ def _print_waiting_for_time(console: Console, *, resume_at: str | None, reason: 
     )
 
 
+def operator_policy_file_for_test_command(policy: Any) -> Optional[str]:
+    if not isinstance(policy, (str, Path)):
+        return None
+    return str(Path(policy).expanduser().absolute())
+
+
 @app.command()
 def run(
     workflow_file: Path = typer.Argument(..., help="Path to workflow file (.tac)"),
@@ -629,6 +637,23 @@ def run(
         None,
         "--sandbox-broker-host",
         help="Broker hostname from inside the sandbox container (tcp/tls only).",
+    ),
+    policy: Optional[Path] = typer.Option(
+        None,
+        "--policy",
+        help=(
+            "Operator Dogwood policy file. An action runs only if this policy and the "
+            "procedure's own Policy block both allow it. Defaults to operator_policy in "
+            "user or system configuration."
+        ),
+    ),
+    accept_changed_policy: bool = typer.Option(
+        False,
+        "--accept-changed-policy",
+        help=(
+            "Resume a paused run even though its author or operator policy changed "
+            "while it was paused."
+        ),
     ),
 ):
     """
@@ -974,6 +999,29 @@ def run(
     control_handler = ControlLoopHandler(channels=channels, storage=storage_backend)
     hitl_handler = ControlLoopHITLAdapter(control_handler)
 
+    from tactus.policy.operator_policy_sources import (
+        operator_policy_file_for_command_line_run,
+        operator_policy_source_label,
+        read_operator_policy_file,
+    )
+
+    operator_policy_file = operator_policy_file_for_command_line_run(
+        workflow_file, policy if isinstance(policy, (str, Path)) else None
+    )
+    operator_policy_text = None
+    operator_policy_label = None
+    if operator_policy_file is not None:
+        operator_policy_label = operator_policy_source_label(operator_policy_file)
+        try:
+            operator_policy_text = read_operator_policy_file(operator_policy_file)
+        except OSError as operator_policy_file_error:
+            console.print(
+                f"[red]Error:[/red] Operator policy file {operator_policy_file} could not be "
+                f"read: {operator_policy_file_error}. The run does not start without its policy."
+            )
+            raise typer.Exit(1)
+        console.print(f"[blue]Operator policy:[/blue] {operator_policy_file}")
+
     runtime = TactusRuntime(
         procedure_id=procedure_id,
         storage_backend=storage_backend,
@@ -985,6 +1033,10 @@ def run(
         log_handler=log_handler,
         tool_paths=tool_paths,
         source_file_path=str(workflow_file),
+        operator_policy_source=operator_policy_text,
+        operator_policy_source_label=operator_policy_label,
+        accept_changed_policy=accept_changed_policy is True,
+        external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1070,6 +1122,9 @@ def run(
                     source_file_path=str(workflow_file),
                     format=file_format,
                     task_name=task,
+                    operator_policy_source=operator_policy_text,
+                    operator_policy_source_label=operator_policy_label,
+                    lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                 )
             )
 
@@ -1241,6 +1296,7 @@ app.add_typer(sandbox_app, name="sandbox")
 
 # Models subcommand group
 app.add_typer(models.app, name="models")
+app.add_typer(policy_commands.app, name="policy")
 
 
 @sandbox_app.command("status")
@@ -1800,6 +1856,14 @@ def test(
     param: Optional[list[str]] = typer.Option(None, help="Parameters in format key=value"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose logging"),
     debug: bool = typer.Option(False, "--debug", help="Enable debug logging + context tracing"),
+    policy: Optional[Path] = typer.Option(
+        None,
+        "--policy",
+        help=(
+            "Operator Dogwood policy file applied to every scenario that does not name its "
+            "own. Configured operator policy is not used by tactus test."
+        ),
+    ),
 ):
     """
     Run BDD specifications for a procedure.
@@ -1932,6 +1996,7 @@ def test(
                 mock_tools=mock_tools,
                 params=test_params,
                 mocked=bool(mock or mock_config),
+                operator_policy_file=operator_policy_file_for_test_command(policy),
             )
             evaluator.setup(
                 result.registry.gherkin_specifications,
@@ -1953,6 +2018,7 @@ def test(
                 mock_tools=mock_tools,
                 params=test_params,
                 mocked=bool(mock or mock_config),
+                operator_policy_file=operator_policy_file_for_test_command(policy),
             )
             runner.setup(
                 result.registry.gherkin_specifications,

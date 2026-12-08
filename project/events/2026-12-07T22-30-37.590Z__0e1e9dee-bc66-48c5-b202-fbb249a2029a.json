@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "0e1e9dee-bc66-48c5-b202-fbb249a2029a",
+  "issue_id": "tcts-bf532623-05e2-42fb-99c8-4b43c59eb636",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:37.590Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Add an append-only policy event log to the storage protocol and the file backend",
+    "description": "Add append and load operations for policy events to the storage protocol (tactus/protocols/storage.py) and implement them for the file backend as one line per event, flushed before the action runs. Do not store the log inside the run metadata, which is rewritten whole on each save. A backend without the operations fails with a clear error when a policy is present and is unaffected otherwise. Blocked by the design task tcts-459fb5.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

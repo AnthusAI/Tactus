@@ -1,0 +1,38 @@
+{
+  "id": "tcts-6675ccd4-6084-412c-a5b5-de4586194af3",
+  "title": "An author can validate and explain a policy from the command line",
+  "description": "As a procedure author, I want to check a Dogwood policy against my procedure before running it, so that I find mistakes without executing anything.\n\nFeature: Policy validation and explanation\n\nScenario: Valid policy\n  Given a procedure and a Dogwood policy that refers only to actions the procedure can take\n  When the author validates the policy\n  Then the result reports that the policy is valid\n\nScenario: Policy refers to an action the procedure does not have\n  Given a Dogwood policy that names a tool the procedure does not declare\n  When the author validates the policy\n  Then validation fails\n  And the message gives the file, the line and the unknown action\n\nScenario: Explanation\n  Given a valid Dogwood policy\n  When the author asks for an explanation\n  Then the output describes what each rule permits or forbids\n\nScenario: Works offline\n  Given a machine with no network access\n  When the author validates a policy\n  Then validation completes",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-3dd1f1fc-1856-4919-84d4-8dad48495e7e",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "2fe3e8df-0a9b-427b-84b4-bbae3a55cf43",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:18:54.297458Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T21:45:44.068895Z",
+  "updated_at": "2026-12-08T11:18:54.307504Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

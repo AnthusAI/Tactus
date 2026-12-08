@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3c3126a6-686f-470e-b7bc-66606ac1ac22",
+  "issue_id": "tcts-b60ceaae-f61e-4fd4-9889-120ec230a884",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:25.153Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus-examples: add runnable gateway and policy examples",
+    "description": "Repository AnthusAI/Tactus-examples. Add examples for a declared destination, a credential-injected API call and a policy file that forbids a tool, each with a spec and a mock so it runs in CI without network access. Update 06-advanced-features/README.md to index them.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "44588432-b58a-4bfd-9ac1-b120ca2244e8",
+  "issue_id": "tcts-6174e762-bea1-4094-a92c-88d464d57c9e",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:52.707Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "A Cedar policy governs a procedure when the Cedar extra is installed",
+        "to": "An existing Cedar policy works unchanged as a Dogwood policy"
+      },
+      "description": {
+        "from": "As an operator, I want to write policy in Cedar, so that I can express conditions on tools, destinations and arguments in a standard language.\n\nFeature: Cedar policy engine\n\nScenario: Cedar permit and forbid are enforced\n  Given the Cedar extra is installed and a procedure selects the Cedar engine\n  And a Cedar policy permits one tool and forbids another\n  When an agent calls each tool\n  Then the permitted call succeeds\n  And the forbidden call is denied with the policy's identifier\n\nScenario: Cedar engine selected without the extra\n  Given the Cedar extra is not installed\n  When a procedure selects the Cedar engine\n  Then the run fails before executing and names the extra to install\n\nScenario: Core has no Cedar dependency\n  Given Tactus installed without extras\n  When a procedure with the built-in engine runs\n  Then it succeeds and no Cedar package is imported",
+        "to": "As an operator who already writes Cedar, I want my Cedar policies accepted as they are, so that adopting Tactus policy does not mean rewriting them.\n\nFeature: Cedar compatibility\n\nScenario: Cedar permit and forbid are enforced\n  Given a policy file that contains only standard Cedar permit and forbid rules\n  When a procedure runs under it\n  Then the permitted action succeeds\n  And the forbidden action is denied with the policy's identifier\n\nScenario: Cedar and temporal rules in one file\n  Given a policy file with a standard Cedar rule and a Dogwood temporal rule\n  When a procedure runs under it\n  Then both rules are enforced"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5c32ccb7-9eb6-4222-8a66-37ed8d67186e",
+  "issue_id": "tcts-8455f25c-2bd2-47f9-940a-4cd89c86bd8d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:35:06.371Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Decide whether Strands Box becomes an optional sandbox backend",
+    "description": "Check github.com/strands-agents/box against criteria: Linux support, a stable release, resource limits, and a way to embed it without one-box-per-process restrictions. The use case is local development on macOS where Docker is unavailable and the current fallback is no isolation. Record go or no-go with evidence. If go, file a new epic for a sandbox backend interface.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

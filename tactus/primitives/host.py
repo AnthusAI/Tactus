@@ -87,6 +87,18 @@ class HostPrimitive:
         if not isinstance(args_payload, dict):
             raise ValueError("Host.call args must be an object/table")
 
+        from tactus.policy.procedure_code_library_actions import host_call_action
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+
+        governed_host_call = host_call_action(name)
+        return run_under_the_current_procedure_policy(
+            action_name=governed_host_call.action_name,
+            action_group=governed_host_call.action_group,
+            input_arguments=governed_host_call.input_arguments,
+            perform_action=lambda: self._call_without_policy(name, args_payload),
+        )
+
+    def _call_without_policy(self, name: str, args_payload: dict[str, Any]) -> Any:
         if self._client is not None:
             return self._run_coro(self._client.call_tool(name=name, args=args_payload))
 

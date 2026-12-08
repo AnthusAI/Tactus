@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "16782e1d-e6d9-43de-a714-2516ea354dac",
+  "issue_id": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:52.648Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Milestone 3: Credential injection at the gateway",
+    "description": "Purpose: let sandboxed code make authenticated calls without ever holding the credential. The sandbox gets a placeholder token; the gateway swaps in the real secret only on a request to the destination that secret is bound to.\n\nReasoning: today a tool that needs an API key must be rewritten as a host tool or MCP server, or the key must be passed into the container, which defeats the secretless design. Injection at the gateway keeps the invariant and makes ordinary tools (a package manager against a private registry, git over HTTPS, an API client) usable inside the sandbox. A stolen placeholder is worthless anywhere but through the gateway, and through the gateway it only works for its bound destination.\n\nHow: (a) add credential bindings to sandbox.egress: a destination name, an auth form (bearer, named header, HTTP Basic, query parameter) and a secret reference; (b) resolve references through a SecretSource interface with env:// built in, and fail closed at startup when a reference cannot be resolved; (c) for bound HTTPS destinations only, terminate TLS at the gateway using a per-run certificate authority whose public certificate is mounted read-only into the container and whose key never leaves the broker, then re-encrypt to the real host with normal verification; (d) generate a random placeholder per binding per run and expose it to the container as an environment variable; (e) substitute only in the declared auth location and only for the bound destination, and scrub real secret values from any response headers and logs.\n\nDefinition of done: a sandboxed request to a bound destination arrives with the real credential, the real value is not observable anywhere in the container, and a placeholder sent anywhere else is never substituted.\n\nNot included: AWS SigV4 and Secrets Manager (milestone 6); OAuth flows and token refresh; credentials for non-HTTP protocols.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -225,6 +225,25 @@ class BaseExecutionContext(ExecutionContext):
         if input_data is not None:
             self._input_data = input_data
 
+    def saved_state_of_next_checkpoint(self, checkpoint_type: str) -> str:
+        checkpoint_position = self.metadata.replay_index
+        if checkpoint_position >= len(self.metadata.execution_log):
+            return "fresh"
+        checkpoint_entry = self.metadata.execution_log[checkpoint_position]
+        if (
+            checkpoint_entry.run_id != self.current_run_id
+            or checkpoint_entry.type != checkpoint_type
+        ):
+            return "fresh"
+        if checkpoint_entry.result is None and checkpoint_type.startswith("hitl_"):
+            return "pending"
+        if (
+            isinstance(checkpoint_entry.result, dict)
+            and checkpoint_entry.result.get("pending") is True
+        ):
+            return "pending"
+        return "replayed"
+
     def checkpoint(
         self,
         fn: Callable[[], Any],

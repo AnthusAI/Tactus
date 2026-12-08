@@ -391,7 +391,7 @@ def test_cli_test_command_parses_params(monkeypatch, tmp_path, cli_runner):
     captured = {}
 
     class FakeRunner:
-        def __init__(self, _path, mock_tools, params, mocked=False):
+        def __init__(self, _path, mock_tools, params, mocked=False, operator_policy_file=None):
             captured.update(params)
 
         def setup(self, *args, **kwargs):
@@ -436,7 +436,7 @@ def test_cli_test_command_ignores_bad_param(monkeypatch, tmp_path, cli_runner):
     monkeypatch.setattr("tactus.validation.TactusValidator", lambda: FakeValidator(result))
 
     class FakeRunner:
-        def __init__(self, _path, mock_tools, params, mocked=False):
+        def __init__(self, _path, mock_tools, params, mocked=False, operator_policy_file=None):
             self.params = params
 
         def setup(self, *args, **kwargs):

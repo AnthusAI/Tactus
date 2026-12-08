@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "64e70a44-58ac-45d2-bab7-a5b7ca4a1bee",
+  "issue_id": "tcts-c3a31d6c-c8bb-4bea-911b-d486ef51fac7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T17:34:48.693Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Design and spike the broker relay for an internal Docker network",
+    "description": "Decide how a container on a network with no outside route reaches the host broker on Linux and Docker Desktop. Preferred: a dual-homed relay container that forwards only the broker port. Alternatives to rule out with evidence: bind-mounted Unix socket (failed on Docker Desktop per the planning document), reviving stdio transport, host firewall rules. Output: a short decision recorded as a comment here, and a working spike that runs examples/06-basics-streaming.tac sealed. Note the image the relay uses and its startup cost per run.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-46a47e28-233a-44c3-95e4-cdd8ffe7a64e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "tcts-edc7a554-e0a8-4fa0-9cd7-24b4ebe9a9da",
+  "title": "Procedures without a policy behave as they do today",
+  "description": "As a maintainer of existing procedures, I want nothing to change until I add a policy, so that upgrading Tactus is safe.\n\nFeature: No policy means no change\n\nScenario: Existing procedure runs unchanged\n  Given a procedure with no Policy block and no operator policy\n  When it runs with or without the Docker sandbox\n  Then every model, tool and MCP call behaves as it did before\n\nScenario: Existing host tool allow list still applies\n  Given a procedure with no policy that calls a host tool outside the allow list\n  When it runs\n  Then the call is refused as before\n\nScenario: No policy overhead is observable\n  Given a procedure with no policy\n  When it runs\n  Then no policy decision events are emitted\n  And the dogwood package is not imported",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:57.353615Z",
+  "updated_at": "2026-12-07T23:21:08.282216Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

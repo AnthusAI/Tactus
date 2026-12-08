@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "60fced24-2547-4cc1-a6d7-242789d47049",
+  "issue_id": "tcts-c9c597e5-7fa9-4ece-b10d-b92dfb3f8d7c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:28:19.042Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A procedure can reach only what the runtime deliberately hands it",
+    "description": "As an operator, I want procedure code limited to the primitives and modules Tactus provides, so that the sandbox documentation is true.\n\nFeature: Sandbox conformance\n\nScenario: Documented exclusions hold\n  Given the list of facilities the sandbox documentation says are unavailable\n  When a procedure tries to reach each one\n  Then each attempt fails with a sandbox error\n\nScenario: Only listed attributes of runtime objects are readable\n  Given a runtime object handed to a procedure\n  When the procedure reads an attribute that is not on that object's allow-list\n  Then the read fails with a sandbox error\n\nScenario: Runtime objects cannot be modified from a procedure\n  Given a runtime object handed to a procedure\n  When the procedure assigns to one of its attributes\n  Then the assignment fails with a sandbox error\n\nScenario: Values returned to a procedure are plain data\n  Given a primitive that returns a collection\n  When the procedure receives it\n  Then it is a Lua table of plain values",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "a15eead8-5f43-49d1-9d4b-467c6844433b",
+  "issue_id": "tcts-c715641b-a462-4d49-9c17-105fcd01ac1c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:51.968Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Update in-repo documentation for the policy decision point",
+        "to": "Update in-repo documentation for Dogwood policy in the runtime"
+      },
+      "description": {
+        "from": "Lands with this milestone's stories. Add a policy reference page under docs/ (actions, resources, context fields, policy file format, denial messages, decision events) and link it from docs/README.md. Update docs/SANDBOXING.md, docs/CONFIGURATION.md, docs/TOOLS.md, SPECIFICATION.md, the README and llms.txt. State plainly that no policy file means unchanged behavior.",
+        "to": "Lands with this milestone's stories. Rewrite the layer description in docs/SANDBOXING.md so that Dogwood policy in the runtime is its own layer between the Lua sandbox and the optional Docker sandbox, and say which layers apply without a container. Add a policy guide under docs/ that teaches, by example, how to write a Dogwood policy for a procedure, the Policy block in a .tac file and the separate-file and operator forms, what actions and context fields exist, what a denial looks like to an agent, and what is recorded; link Dogwood's own language guide for the language itself and do not restate it. State plainly that policy applies with or without the Docker sandbox, and that no policy file means unchanged behavior. Update docs/CONFIGURATION.md, docs/TOOLS.md, docs/SANDBOXING.md (policy is no longer a sandbox feature), SPECIFICATION.md, the README and llms.txt. Replace docs/SANDBOX_POLICY.md from PR 127."
+      }
+    }
+  }
+}

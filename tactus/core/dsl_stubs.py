@@ -36,6 +36,7 @@ from typing import Any, Callable, Dict, Optional
 
 from jinja2 import Environment, BaseLoader
 
+from .lua_object_boundary import EveryPublicAttributeName
 from .registry import RegistryBuilder
 from tactus.primitives.handles import (
     AgentHandle,
@@ -270,6 +271,8 @@ def create_dsl_stubs(
             This gets replaced during runtime initialization.
             """
 
+            lua_readable_attribute_names = frozenset()
+
             def __init__(self, proc_name, registry):
                 self.name = proc_name
                 self.registry = registry
@@ -377,6 +380,8 @@ def create_dsl_stubs(
                 Stub that delegates to the actual ProcedureCallable when called.
                 This gets replaced during runtime initialization.
                 """
+
+                lua_readable_attribute_names = frozenset()
 
                 def __init__(self, proc_name, registry):
                     self.name = proc_name
@@ -732,6 +737,11 @@ def create_dsl_stubs(
             return
         raise TypeError("Specification expects gherkin_text, {from='path'}, or (name, scenarios)")
 
+    def _policy(policy_source: Any = None) -> None:
+        if policy_source is not None and not isinstance(policy_source, str):
+            policy_source = lua_table_to_dict(policy_source)
+        builder.register_policy(policy_source)
+
     def _specifications(gherkin_text: str) -> None:
         """Register Gherkin BDD specifications."""
         builder.register_specifications(gherkin_text)
@@ -946,6 +956,8 @@ def create_dsl_stubs(
     # Create hybrid functions that handle both definition and lookup
     class HybridModel:
         """Callable that handles both Model definition and lookup."""
+
+        lua_readable_attribute_names = frozenset()
 
         def __init__(self, definer, lookup):
             self.definer = definer
@@ -1266,6 +1278,8 @@ def create_dsl_stubs(
 
         VALID_ROLES = {"user", "assistant", "system"}
 
+        lua_readable_attribute_names = frozenset({"role", "content", "metadata", "to_dict"})
+
         def __init__(self, role: str, content: str, **metadata):
             if role not in self.VALID_ROLES:
                 raise ValueError(
@@ -1436,6 +1450,8 @@ def create_dsl_stubs(
     class McpServerNamespace:
         """Namespace for a specific MCP server's tools."""
 
+        lua_readable_attribute_names = EveryPublicAttributeName()
+
         def __init__(self, server_name: str):
             self.server_name = server_name
 
@@ -1481,6 +1497,8 @@ def create_dsl_stubs(
         The tool handle is created as a placeholder that will be
         connected to the actual MCP server at runtime.
         """
+
+        lua_readable_attribute_names = EveryPublicAttributeName()
 
         def __getattr__(self, server_name: str):
             """Return a server namespace for the given MCP server."""
@@ -2557,6 +2575,7 @@ def create_dsl_stubs(
         "Specification": _specification,
         # BDD Testing
         "Specifications": _specifications,
+        "Policy": _policy,
         "Step": _step,
         "Evaluation": _evaluation,
         # Pydantic Evals Integration

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3b900f0e-93a9-49fb-8c00-65a7f41e8da2",
+  "issue_id": "tcts-864e421f-41dd-4bb5-946b-c04016f291dc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:44.253Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tools that run a command or import a Python function are policy actions",
+    "description": "As an operator, I want to decide whether a procedure may declare a tool that runs a command line program or imports a Python function, so that these powerful tool sources are not available to every procedure under a policy.\n\nFeature: Policy-enforced tool sources\n\nScenario: A command line tool needs a permit\n  Given an operator policy that does not permit command line tools\n  When a procedure that declares one is run\n  Then the run fails before it executes and names the tool\n\nScenario: A permitted command is allowed\n  Given an operator policy that permits one named command\n  When a procedure declares a tool that runs it\n  Then the tool is available\n\nScenario: A Python function tool needs a permit\n  Given an operator policy that does not permit imported Python tools\n  When a procedure that declares one is run\n  Then the run fails before it executes and names the module\n\nScenario: No policy means no change\n  Given no policy\n  When a procedure declares either kind of tool\n  Then it behaves as it does today",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-0770d218-598d-4223-a816-663f6ffaae6b",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

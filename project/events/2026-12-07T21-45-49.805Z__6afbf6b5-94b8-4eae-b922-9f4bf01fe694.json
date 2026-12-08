@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "6afbf6b5-94b8-4eae-b922-9f4bf01fe694",
+  "issue_id": "tcts-84d56ba2-01e6-4445-b4e5-c1346c2a4846",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:49.805Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "As an operator, I want to forbid specific actions by rule, so that I can constrain a procedure without changing its code, and the agent can understand the refusal.\n\nFeature: Policy-enforced actions\n\nScenario: Forbidden tool call is denied with the rule's identity\n  Given a policy that forbids a named tool with an identifier and a description\n  When an agent calls that tool\n  Then the call is denied\n  And the agent receives the rule's identifier and description\n\nScenario: Forbidden egress is denied with the rule's identity\n  Given a policy that forbids a method on a declared destination\n  When sandboxed code sends that method to the destination\n  Then the request is refused with a forbidden status\n  And the response carries the rule's identifier and description\n\nScenario: Forbid overrides permit\n  Given a policy with a permit and a forbid that both match an action\n  When the action is attempted\n  Then it is denied",
+        "to": "As an operator, I want to forbid specific actions in a Dogwood policy, so that I can constrain a procedure without changing its code, and the agent can understand the refusal.\n\nFeature: Policy-enforced actions\n\nScenario: Forbidden tool call is denied with the rule's identity\n  Given a Dogwood policy that forbids a named tool, with an identifier and a description\n  When an agent calls that tool\n  Then the call is denied\n  And the tool is not invoked\n  And the agent receives the rule's identifier and description\n\nScenario: Forbidden model is denied before the provider is contacted\n  Given a Dogwood policy that forbids a model\n  When an agent configured with that model takes a turn\n  Then the turn is denied with the rule's identifier\n  And the provider is not contacted\n\nScenario: Forbidden MCP tool and sub-procedure call are denied\n  Given a Dogwood policy that forbids an MCP tool and a sub-procedure\n  When the procedure attempts each\n  Then each is denied with its rule's identifier\n\nScenario: Forbid overrides permit\n  Given a policy with a permit and a forbid that both match an action\n  When the action is attempted\n  Then it is denied\n\nScenario: The agent can continue after a denial\n  Given an agent whose tool call was denied\n  When the agent takes its next turn\n  Then the denial and its description are in the agent's context\n  And the procedure has not failed"
+      },
+      "priority": {
+        "from": 2,
+        "to": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-26152d7c-5dc2-481d-9061-23f0764790ae",
+  "title": "Configuration that travels with a procedure cannot supply or weaken operator policy",
+  "description": "As an operator, I want operator policy read only from places the procedure's author does not control, so that a procedure cannot ship its own operator policy.\n\nFeature: Operator policy source\n\nScenario: Sidecar configuration is ignored for operator policy\n  Given a procedure whose sidecar configuration names an operator policy\n  When the procedure runs\n  Then that setting is ignored and a warning says why\n\nScenario: Sidecar configuration cannot turn operator policy off\n  Given user configuration that names an operator policy\n  And sidecar configuration that tries to clear it\n  When the procedure runs\n  Then the operator policy is still enforced",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T22:30:24.503175Z",
+  "updated_at": "2026-12-08T03:09:49.474871Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

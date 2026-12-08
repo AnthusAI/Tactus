@@ -1,0 +1,27 @@
+{
+  "id": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "title": "Core milestone 1: Author policy on agent tool calls",
+  "description": "Goal: a procedure author writes a Dogwood policy in the procedure file and the runtime enforces it on every tool call an agent makes, with or without Docker.\n\nIntent: the smallest slice that proves the whole path: language surface, schema generation, Dogwood evaluation, enforcement, denial the agent can read, and a recorded decision. Small enough to review in one sitting.\n\nWhy this slice first: a model can only act through the Python tool dispatcher (tactus/dspy/agent.py, _execute_tool), so this promise holds regardless of the state of the Lua sandbox and regardless of container. It is Tier 1.\n\nIn scope: the Policy block registered the way the Specification block is; an action schema generated from declared tools; a Tactus-owned decision-point interface with request, record_outcome and restore operations, shaped like the existing model-attempt authority (tactus/protocols/model_attempt.py); a Dogwood implementation of it, one layer; enforcement at agent tool dispatch; the outcome of each tool call recorded as a history event; a decision event per request; no policy means no change and dogwood is not imported.\n\nNot in scope: the operator layer (milestone 2); model, MCP, sub-procedure and human events (milestone 3); restoring history on resume (milestone 4); tools called directly by procedure code (milestone 6).\n\nOrder inside the milestone: the usage page and example first (tcts-c71564), reviewed by Ryan. Then in parallel the mapping (tcts-2e8c2a) and the dependency and interface (tcts-3717c4). Then enforcement at tool dispatch (tcts-ef89c9). Then the stories, which can be specified in parallel.\n\nDefinition of done: all stories under this epic pass as behaviour specs; the example procedure shows an allow, a deny and a rule that depends on an earlier tool call; the usage page states the Tier 1 promise and what it does not cover.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [
+    "track-core"
+  ],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-07T17:34:56.285233Z",
+  "updated_at": "2026-12-07T22:56:16.587168Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

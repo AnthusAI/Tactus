@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ca4708fc-8717-4c7d-8fac-716b5540292d",
+  "issue_id": "tcts-04e100b8-dc9b-49d8-b1dd-67117d878279",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T18:55:17.284Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus-web: update the site content and sandbox diagram",
+    "description": "Repository AnthusAI/Tactus-web. Update content/guardrails.md (the main home for this material), features.md, getting-started.md, index.md, why-new-language.md, guiding-principles.md, learn-more.md and download.md wherever they describe sandboxing or secrets. Redraw the ContainerSandboxDiagram component and its story to show the sealed container, the gateway with declared destinations and credential injection, and the policy check in the broker.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-32ddfdff-1af2-4e94-aa63-d20041d1ebab",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

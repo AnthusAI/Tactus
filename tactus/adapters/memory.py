@@ -5,7 +5,8 @@ Simple implementation that stores all data in memory (RAM).
 Useful for testing and simple CLI workflows that don't need persistence.
 """
 
-from typing import Optional, Any, Dict
+import copy
+from typing import Optional, Any, Dict, List
 
 from tactus.protocols.models import ProcedureMetadata
 
@@ -37,6 +38,7 @@ class MemoryStorage:
     def __init__(self):
         """Initialize in-memory storage."""
         self._procedures: Dict[str, ProcedureMetadata] = {}
+        self._policy_events_by_procedure_id: Dict[str, List[Dict[str, Any]]] = {}
 
     def load_procedure_metadata(self, procedure_id: str) -> ProcedureMetadata:
         """Load procedure metadata from memory."""
@@ -74,3 +76,11 @@ class MemoryStorage:
         procedure_metadata = self.load_procedure_metadata(procedure_id)
         procedure_metadata.state[key] = _detach_lua_value(value)
         self.save_procedure_metadata(procedure_id, procedure_metadata)
+
+    def append_policy_event(self, procedure_id: str, policy_event: Dict[str, Any]) -> None:
+        self._policy_events_by_procedure_id.setdefault(procedure_id, []).append(
+            copy.deepcopy(policy_event)
+        )
+
+    def load_policy_events(self, procedure_id: str) -> List[Dict[str, Any]]:
+        return copy.deepcopy(self._policy_events_by_procedure_id.get(procedure_id, []))

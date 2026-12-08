@@ -1,0 +1,42 @@
+{
+  "id": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
+  "title": "Put the decision point in front of agent tool dispatch",
+  "description": "Call the decision point before an agent's tool call is dispatched and record the outcome after it returns or fails. The site is _execute_tool in tactus/dspy/agent.py and the toolset call paths beside it (line numbers reported by review on 2026-12-07; re-check before editing). A denial is returned to the model as a tool error it can read, naming the rule, and the run continues. The decision point is Python; nothing about enforcement lives in Lua.\n\nThis task covers agent tool calls only. Model, MCP, sub-procedure and human events are core milestone 3. Tools called directly by procedure code are core milestone 6. Which side owns the authorizer in a container run is core milestone 7; in this milestone the runtime's own dispatcher enforces on both paths.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-3717c4c0-a939-4ad9-a736-e472505b8814",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "99fc25dc-9ed4-49cd-af91-fe1dcb8bb29c",
+      "author": "unknown",
+      "text": "Done on branch claude/project-thread-3m9zev: decision point in DSPyAgentHandle._execute_assistant_tool_calls (real path) and _wrap_mock_response (mocked agents). Denial returned to the model as the tool result; denied done is not terminal. Runtime installs it after agent setup (TactusRuntime._install_author_policy), so the same code runs with or without Docker. Container path not exercised here: no Docker daemon in the build environment.",
+      "created_at": "2026-12-07T23:21:11.132992Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T21:45:46.883677Z",
+  "updated_at": "2026-12-07T23:21:11.144052Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

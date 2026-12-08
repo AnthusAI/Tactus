@@ -1,0 +1,33 @@
+{
+  "id": "tcts-64beb970-1167-4055-9b18-f1875e529599",
+  "title": "Validation warns about tools and models no permit can reach",
+  "description": "As a procedure author, I want to be told before a run that my policy denies something my procedure needs, so that default deny does not surprise me.\n\nFeature: Unreachable action warning\n\nScenario: A declared tool with no matching permit\n  Given a policy and a procedure that declares a tool no permit can match\n  When the procedure is validated\n  Then a warning names the tool\n\nScenario: The agent's model with no matching permit\n  Given a policy with no permit that matches the agent's model call\n  When the procedure is validated\n  Then a warning names the model call\n\nScenario: A baseline permit clears the warnings\n  Given a policy that begins with a permit for everything and then forbids\n  When the procedure is validated\n  Then there are no unreachable action warnings",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "85b1b293-fa68-4c0e-8ec1-933f6582cf68",
+      "author": "unknown",
+      "text": "Warnings are logged at run start (the tool list is only complete then), per layer, from the lowered Cedar permit scopes. Test: test_warns_about_actions_no_permit_can_match.",
+      "created_at": "2026-12-08T03:08:33.757996Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:30:28.934317Z",
+  "updated_at": "2026-12-08T03:08:33.771283Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

@@ -75,6 +75,9 @@ class FakeRuntime:
     def __init__(self, *args, **kwargs):
         pass
 
+    def operator_policy_text_and_label(self):
+        return None
+
     async def execute(self, source, context=None, format=None):
         return {"ok": True, "source": source, "context": context, "format": format}
 

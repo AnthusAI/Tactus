@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "8574ddb2-90f5-4503-a456-33809a6175b8",
+  "issue_id": "tcts-eb641c14-dc8f-4d13-9199-f5eaf3810223",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:30:47.431Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Forward policy requests and outcomes from the in-container runtime to the broker",
+    "description": "Give the decision-point interface a second implementation that forwards request, record_outcome and restore to the host over the existing broker connection, and have the broker hold the Dogwood authorizers and the event log. Select it when the runtime starts inside the container. Reuse PR 126's dispatch path and the broker check from PR 127. Test on a machine with Docker and record here what was run.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-0574c51a-0cc4-439a-a0a7-30ed7cde0b8a",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

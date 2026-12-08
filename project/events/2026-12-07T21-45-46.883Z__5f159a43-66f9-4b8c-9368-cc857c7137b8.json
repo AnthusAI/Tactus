@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5f159a43-66f9-4b8c-9368-cc857c7137b8",
+  "issue_id": "tcts-ef89c980-e1f9-4df7-8f8d-6a357268b8e4",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:46.883Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Move the policy decision point into the runtime's action call sites",
+    "description": "The decision point built for the broker (PR 127, tactus/policy/) only sees requests that cross the broker, which happens only in Docker runs. Without TACTUS_BROKER_SOCKET the runtime calls models through DSPy in-process (tactus/dspy/config.py), tools through ToolHandle (tactus/primitives/tool_handle.py) and the agent's tool dispatch (tactus/dspy/agent.py), MCP tools through tactus/adapters/mcp.py and mcp_manager.py, host tools through Host.call, and sub-procedures through the Procedure primitive. Put one decision call in front of each of these, reusing the existing model-attempt authority seam for model calls (docs/MODEL_ATTEMPT_AUTHORITY.md, tcts-1bfc71) so authorization still happens before provider contact. Keep from PR 127: the decision point module, the request and outcome reporting, the policy.decision events, the typed PolicyDenied error with rule identifier and description, and fail-closed startup. Decide and record as a comment which side owns the single authorizer in a container run; the recommendation is the host side, with the in-container runtime forwarding decisions through the existing broker check, so that code inside the container cannot skip it and the run has one history.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

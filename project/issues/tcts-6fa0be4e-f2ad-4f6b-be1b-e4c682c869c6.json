@@ -1,0 +1,40 @@
+{
+  "id": "tcts-6fa0be4e-f2ad-4f6b-be1b-e4c682c869c6",
+  "title": "A rule can cap how often an action succeeds within a time window",
+  "description": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood a tool or an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a Dogwood policy that allows at most three successful calls to a tool per ten minutes\n  When the agent calls the tool four times within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next call succeeds\n\nScenario: Failed calls do not count\n  Given a tool call that failed\n  When the cap is evaluated\n  Then that call is not counted\n\nScenario: A cap can sum a value\n  Given a policy that limits the total of an input field across calls in a window\n  When calls whose values exceed the total are attempted\n  Then the call that would exceed the total is denied\n\nScenario: Enforced without a container\n  Given the same policy and a run without the Docker sandbox\n  When the cap is exceeded\n  Then the call is denied",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "eea4adea-f873-4137-a5c2-dff68dbe498d",
+      "author": "unknown",
+      "text": "Moved to core milestone 3 on 2026-12-07. Within one process the authorizer already holds the run's history, so this behaviour does not wait for durable history. Holding across suspend and resume is specified separately in tcts-9f5800 under core milestone 4.",
+      "created_at": "2026-12-07T22:30:31.368274Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "16857252-2317-41ff-a0e5-40b150eab891",
+      "author": "unknown",
+      "text": "Covered by example 82 'A fourth email in ten minutes is denied' scenario and the model token history test.",
+      "created_at": "2026-12-08T03:08:32.679859Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T17:35:00.944599Z",
+  "updated_at": "2026-12-08T03:08:32.690847Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

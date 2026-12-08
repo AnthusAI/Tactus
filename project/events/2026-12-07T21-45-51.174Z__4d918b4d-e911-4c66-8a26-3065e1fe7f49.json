@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "event_id": "4d918b4d-e911-4c66-8a26-3065e1fe7f49",
+  "issue_id": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:51.174Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Define the PolicyEngine interface and the action and resource vocabulary",
+        "to": "Define how Tactus actions and outcomes map onto Dogwood actions, entities and events"
+      },
+      "description": {
+        "from": "Write the interface and the stable names for actions, resources and context fields, since policies written by users will depend on them. Shape them so they map directly onto Cedar's principal, action, resource and context (milestone 5). Register engines through entry points so core never imports an optional engine.",
+        "to": "Write the stable vocabulary that policies will depend on: the Dogwood action for each kind of Tactus action (model call, each declared tool, each MCP tool, host tool, sub-procedure call, and the gateway request used by the container track); the principal (the agent, within its procedure) and resource for each; the context fields available to conditions (tool inputs, model name, procedure and run identity, current time); and the history events recorded after an action completes (outcome, and for Human.approve and Human.input the person's decision). Follow Dogwood's MCP template so that a tool declared in Tactus looks the same to a policy as the same tool would on another Dogwood host. Decide how timestamps are assigned so that replay after a checkpoint reproduces them. Record as an open question whether file reads and writes through the standard library become actions. Dogwood facts verified on 2026-12-07: the language is at github.com/dogwood-policy/dogwood (Apache 2.0); the embeddable engine is the Dogwood Local Engine at github.com/dogwood-policy/dogwood-local-engine (Rust, crate version 1.2, durable on-disk state); the official Python bindings are github.com/dogwood-policy/dogwood-python, published on PyPI as dogwood-aws 1.2.0 with wheels for Linux, macOS and Windows, imported as dogwood. The bindings expose validate, lower, explain, replay, mcp_to_cedar_schema and a live DogwoodAuthorizer whose is_authorized(event) takes request events and history events with caller-supplied timestamps and fails closed on evaluation errors. Everything runs in-process and offline; no AWS account or service is involved. The package pydogwood on PyPI is third-party and is not used."
+      },
+      "priority": {
+        "from": 2,
+        "to": 0
+      }
+    }
+  }
+}

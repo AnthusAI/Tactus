@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d0af68fa-1254-449a-9420-e8f192758c96",
+  "issue_id": "tcts-5c9357e2-21d2-4ef6-8c1f-390014ae0b84",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T22:28:19.508Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A runaway procedure is stopped by a memory limit and a time budget",
+    "description": "As an operator, I want the resource limits the sandbox documentation promises, so that one procedure cannot exhaust the host process.\n\nFeature: Sandbox resource limits\n\nScenario: Memory limit\n  Given a configured memory limit\n  When a procedure allocates past it\n  Then the procedure fails with a memory limit error and the host process continues\n\nScenario: Time budget\n  Given a configured time budget\n  When a procedure loops without yielding past the budget\n  Then the procedure fails with a time budget error\n\nScenario: Time budget cannot be swallowed\n  Given a procedure that wraps a long loop in a protected call or a coroutine\n  When the budget is exceeded\n  Then the procedure still fails with a time budget error\n\nScenario: Documented limit of the time budget\n  Given the documentation for resource limits\n  When a reader looks for what the time budget cannot interrupt\n  Then it states that a single long library call is bounded only by the container",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

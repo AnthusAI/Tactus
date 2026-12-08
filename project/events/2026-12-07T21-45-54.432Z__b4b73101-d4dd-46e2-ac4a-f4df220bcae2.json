@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "b4b73101-d4dd-46e2-ac4a-f4df220bcae2",
+  "issue_id": "tcts-f6e928c3-d661-47a9-b2d6-efb98b993364",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-07T21:45:54.432Z",
+  "actor_id": "unknown",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "Update in-repo documentation for Cedar and history-aware rules",
+        "to": "Update in-repo documentation for temporal policies"
+      },
+      "description": {
+        "from": "Lands with this milestone's stories. Extend the policy reference page with the Cedar engine (installing the extra, the published schema, selecting the engine) and history-aware rules (rate caps, order-dependent rules, what counts, behavior across checkpoint and resume), each with a complete example policy. Update docs/CONFIGURATION.md, the installation section of the README, and llms.txt.",
+        "to": "Lands with this milestone's stories. Extend the policy guide with worked examples of a rate cap, an order-dependent rule and an approval-gated action, each as a complete Dogwood policy next to the procedure it governs. Explain what counts toward a limit, how human approvals appear to a policy, and how history behaves across suspend, resume and replay. Note that Cedar policies are accepted unchanged. Update SPECIFICATION.md and llms.txt."
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "tcts-864e421f-41dd-4bb5-946b-c04016f291dc",
+  "title": "Tools that run a command or import a Python function are policy actions",
+  "description": "As an operator, I want to decide whether a procedure may declare a tool that runs a command line program or imports a Python function, so that these powerful tool sources are not available to every procedure under a policy.\n\nFeature: Policy-enforced tool sources\n\nScenario: A command line tool needs a permit\n  Given an operator policy that does not permit command line tools\n  When a procedure that declares one is run\n  Then the run fails before it executes and names the tool\n\nScenario: A permitted command is allowed\n  Given an operator policy that permits one named command\n  When a procedure declares a tool that runs it\n  Then the tool is available\n\nScenario: A Python function tool needs a permit\n  Given an operator policy that does not permit imported Python tools\n  When a procedure that declares one is run\n  Then the run fails before it executes and names the module\n\nScenario: No policy means no change\n  Given no policy\n  When a procedure declares either kind of tool\n  Then it behaves as it does today",
+  "type": "story",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-0770d218-598d-4223-a816-663f6ffaae6b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "84fa2c14-372b-4a82-a4bf-72dad8fded18",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:18:57.069188Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T22:30:44.253280Z",
+  "updated_at": "2026-12-08T11:18:57.078778Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

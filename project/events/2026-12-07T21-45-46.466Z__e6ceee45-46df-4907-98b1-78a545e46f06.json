@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e6ceee45-46df-4907-98b1-78a545e46f06",
+  "issue_id": "tcts-87f608d1-30e3-4668-8003-f424b1282b10",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T21:45:46.466Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The policy's action schema is generated from the procedure's own tools",
+    "description": "As a procedure author, I want the actions a policy can name to come from my procedure's declared tools, so that I never maintain a schema by hand and a policy cannot silently refer to something that does not exist.\n\nFeature: Generated action schema\n\nScenario: Declared tools become actions\n  Given a procedure that declares two tools with typed inputs\n  When the action schema is generated\n  Then it contains an action for each tool with its input fields\n\nScenario: Policy conditions can use tool inputs\n  Given a policy that forbids a tool when an input field exceeds a limit\n  When the agent calls the tool above and below the limit\n  Then the call above the limit is denied and the call below it is permitted\n\nScenario: Model calls, MCP tools and sub-procedure calls are actions too\n  Given a procedure that uses an agent, an MCP toolset and a sub-procedure\n  When the action schema is generated\n  Then it contains actions for the model call, each MCP tool and the sub-procedure call",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

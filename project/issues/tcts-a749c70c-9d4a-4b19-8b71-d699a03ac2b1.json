@@ -1,0 +1,50 @@
+{
+  "id": "tcts-a749c70c-9d4a-4b19-8b71-d699a03ac2b1",
+  "title": "Core milestone 2: Operator policy layer",
+  "description": "Goal: an operator supplies a Dogwood policy from outside the procedure, and an action runs only when the operator's policy and the author's policy both allow it.\n\nIntent: the author's inline policy is written by the party it constrains. Deployment control needs a second owner whose policy the procedure cannot see, change or widen.\n\nWhy two authorizers and not one merged policy: tested on 2026-12-07 in Dogwood 1.2.0, twice. With the layers merged into one policy set, an author's blanket permit let a refund of 5000 through an operator allow-list capped at 100. With one authorizer per layer and both required to allow, the same request was denied, a refund of 50 was allowed, and the author's rate limit still denied a second refund the operator allowed. Each layer receives every event, including requests the other layer denied, so both hold the same history.\n\nIn scope: the operator policy from the command line (tactus run with a policy flag), the Python API (an operator policy argument on the runtime), and user or system configuration; a policy key that is ignored when it appears in configuration that travels with the procedure, because sidecar configuration currently outranks user configuration (tactus/core/config_manager.py, reported by review, re-check); the combined decision; a denial that names the layer and rule; decisions recorded per layer.\n\nNot in scope: per-tenant policy selection; remote policy stores.\n\nOrder: usage text first, then the layered decision point, then the stories in parallel. Depends on core milestone 1. Can run in parallel with core milestone 3.\n\nDefinition of done: the stories pass; the usage page shows what the author writes, what the operator supplies and where, and the table of combined outcomes.",
+  "type": "epic",
+  "status": "in_progress",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "dbbec55a-e134-400d-bad4-4b30816772a9",
+      "author": "unknown",
+      "text": "Built on branch claude/project-thread-aede33 (on top of milestone 1, claude/project-thread-3m9zev). Usage: docs/POLICY.md#operator-policy, example examples/81-policy-operator-refunds.tac. Left in progress until the PR merges.",
+      "created_at": "2026-12-08T03:09:50.964445Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8424ec77-7bce-4aa5-a1df-d064bbaa1c8f",
+      "author": "unknown",
+      "text": "Built on branch claude/project-thread-aede33 (on top of milestone 1). Usage: docs/POLICY.md#operator-policy, example examples/81-policy-operator-refunds.tac. Left in progress until the PR merges.",
+      "created_at": "2026-12-08T03:10:05.032911Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-opus-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
+  "created_at": "2026-12-07T22:30:23.045149Z",
+  "updated_at": "2026-12-08T03:10:12.810823Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

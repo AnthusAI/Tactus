@@ -1,0 +1,40 @@
+{
+  "id": "tcts-2e8c2add-c2e1-4bc0-aea4-f5c5cd027af4",
+  "title": "Define how Tactus actions and outcomes map onto Dogwood actions, entities and events",
+  "description": "Write the stable vocabulary that policies depend on, as a short design note in the repository.\n\nNamespace Tactus. One Dogwood action per declared tool, grouped under an action group for tools. Later milestones add groups for MCP tools, the model call, sub-procedure calls, human interactions, and file, web and host actions; name them now so the names do not change. Use Dogwood's default event schema unchanged: a request event is the only kind that is decided, and response and error events are history.\n\nPrincipal: one principal per run, the identity the run acts for, defaulting to the procedure name, with the agent name in context. Do not make each agent a principal: history is counted per principal, and in a test a human approval recorded under a different principal was invisible to the agent's request. Resource: the run. Context: the tool's input, the agent name, the procedure name, the call depth, and the current time.\n\nTimestamps: whole seconds, assigned by Tactus as the later of the wall clock and the last timestamp used.\n\nStrict schemas: a request with an input field the schema does not declare is denied. List the Tactus tool declarations that produce loose schemas and say how each is handled. Not yet tested: what happens to a response whose output has no declared schema; test it and record the result.\n\nRule identity: Dogwood reports deciding rules by position. Map positions to each rule's identifier in source order, and report a default deny as no permit matched.\n\nCorrected facts for this task are in the initiative tcts-26c411. The earlier text of this task described the durable Rust engine as the embeddable one; it is not what the Python package contains.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-74c4f785-f5e7-405e-8abb-9a4672a95fbf",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "931a70bd-1dc4-43c6-a0f4-e22b4ae62312",
+      "author": "unknown",
+      "text": "Found while drafting the usage page (dogwood-aws 1.2.0): (1) actions must be fully qualified (Tactus::Action::say_hello); (2) a request needs input in both context and logged, plus context.system.now as {__extn: {fn: datetime, arg: ISO}}; (3) Dogwood's default event signature requires every declared input field to be logged, so an optional field left out (done called without reason) makes the request nonconforming and it is DENIED, and an empty input record also fails. This must be solved here (custom event schema or another mapping) before enforcement, or a real model calling done without a reason gets denied.",
+      "created_at": "2026-12-07T22:56:17.865452Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "35ebeef8-76e7-4ffa-82c7-5c5afe9e2062",
+      "author": "unknown",
+      "text": "Done on branch claude/project-thread-3m9zev: tactus/policy/vocabulary.py and the design note docs/POLICY_VOCABULARY.md. Optional fields are filled with empty values for the policy; strings/integers/numbers(decimal, 4 places)/booleans/arrays/records mapped; loose fields become String with a startup warning. Response without declared output: accepted by dogwood-aws 1.2.0 (recorded in the note).",
+      "created_at": "2026-12-07T23:21:10.186059Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-07T17:34:58.649707Z",
+  "updated_at": "2026-12-07T23:21:10.197021Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

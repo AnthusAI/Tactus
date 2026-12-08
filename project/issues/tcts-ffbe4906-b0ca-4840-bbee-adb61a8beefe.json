@@ -1,0 +1,36 @@
+{
+  "id": "tcts-ffbe4906-b0ca-4840-bbee-adb61a8beefe",
+  "title": "AWS options: portability to AgentCore, SigV4 signing and Secrets Manager",
+  "description": "Purpose: let people who run on AWS use AWS technology with Tactus, without Tactus requiring AWS.\n\nReasoning: Dogwood itself is in core because it is a local open-source library. What stays optional is anything that needs an AWS account. Three things are useful: knowing that a policy written for Tactus also works in Amazon Bedrock AgentCore Policy, which evaluates Dogwood as a managed service; signing requests to AWS services at the container gateway; and reading gateway credentials from Secrets Manager.\n\nHow: (a) verify policy portability to AgentCore Policy and document what transfers (tcts-158c38); (b) package tactus[aws] with an aws:// SecretSource for Secrets Manager and a SigV4 auth form for the container gateway; (c) keep a specification that Tactus core runs with no AWS account, credentials or network access; (d) record a decision on Strands Box as an optional sandbox backend for local macOS development (tcts-8455f2).\n\nDefinition of done: the portability findings are recorded; an AWS user can reference a Secrets Manager secret and call an AWS API from a sandboxed run with signing done on the host; core has a guard proving it needs no AWS account or network; the Strands Box decision is recorded with evidence.\n\nNot included: calling AgentCore from Tactus; deploying Tactus to AgentCore, ECS or Kubernetes.\n\nSequence: finishes last. The portability check (tcts-158c38) waits for core milestone 2 (tcts-bc333c). SigV4 signing (tcts-a3ba40) waits for container layer 3 (tcts-66e83f). The Secrets Manager source (tcts-8e82f4) needs only the SecretSource interface (tcts-07ba84). The no-AWS guard (tcts-98d3d3) and the Strands Box decision (tcts-8455f2) can start at any time.",
+  "type": "epic",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-26c4114f-5dc5-46a2-a012-0d49346cbb5e",
+  "labels": [
+    "track-extras"
+  ],
+  "dependencies": [
+    {
+      "target": "tcts-bc333c58-dcc9-498a-aca1-d3a0cbd1caa1",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-66e83f04-90ea-43ee-a5cf-3c53b909af67",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-07T17:35:03.953670Z",
+  "updated_at": "2026-12-07T21:45:57.008878Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

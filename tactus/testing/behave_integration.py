@@ -391,6 +391,7 @@ class BehaveEnvironmentGenerator:
         mcp_servers: Optional[Dict] = None,
         tool_paths: Optional[List[str]] = None,
         mocked: bool = False,
+        operator_policy_file: Optional[str] = None,
     ) -> Path:
         """
         Generate environment.py for Behave.
@@ -414,6 +415,9 @@ class BehaveEnvironmentGenerator:
         params_json = json.dumps(params or {}).replace("'", "\\'")
         mcp_servers_json = json.dumps(mcp_servers or {}).replace("'", "\\'")
         tool_paths_json = json.dumps(tool_paths or []).replace("'", "\\'")
+        operator_policy_file_json = json.dumps(
+            str(Path(operator_policy_file).resolve()) if operator_policy_file else None
+        ).replace("'", "\\'")
 
         # Convert procedure_file to absolute path so it works from temp behave directory
         absolute_procedure_file = Path(procedure_file).resolve()
@@ -451,7 +455,10 @@ class BehaveEnvironmentGenerator:
             f.write(f"    context.params = json.loads('{params_json}')\n")
             f.write(f"    context.mcp_servers = json.loads('{mcp_servers_json}')\n")
             f.write(f"    context.tool_paths = json.loads('{tool_paths_json}')\n")
-            f.write(f"    context.mocked = {mocked}\n\n")
+            f.write(f"    context.mocked = {mocked}\n")
+            f.write(
+                f"    context.operator_policy_file = json.loads('{operator_policy_file_json}')\n\n"
+            )
             f.write("    os.environ['TACTUS_MOCK_MODE'] = '1' if context.mocked else '0'\n\n")
 
             f.write("def before_scenario(context, scenario):\n")
@@ -468,6 +475,7 @@ class BehaveEnvironmentGenerator:
             f.write("        mcp_servers=context.mcp_servers,\n")
             f.write("        tool_paths=context.tool_paths,\n")
             f.write("        mocked=context.mocked,\n")
+            f.write("        operator_policy_file=context.operator_policy_file,\n")
             f.write("    )\n")
             f.write("    \n")
             f.write("    # Create mock registry for Gherkin steps to configure\n")
@@ -518,6 +526,7 @@ def setup_behave_directory(
     mcp_servers: Optional[Dict] = None,
     tool_paths: Optional[List[str]] = None,
     mocked: bool = False,
+    operator_policy_file: Optional[str] = None,
 ) -> Path:
     """
     Setup complete Behave directory structure.
@@ -551,7 +560,16 @@ def setup_behave_directory(
 
     # Generate environment.py with mock tools, params, and mocked flag
     env_gen = BehaveEnvironmentGenerator()
-    env_gen.generate(work_dir, procedure_file, mock_tools, params, mcp_servers, tool_paths, mocked)
+    env_gen.generate(
+        work_dir,
+        procedure_file,
+        mock_tools,
+        params,
+        mcp_servers,
+        tool_paths,
+        mocked,
+        operator_policy_file=operator_policy_file,
+    )
 
     logger.info(f"Behave directory setup complete: {work_dir}")
     return work_dir
