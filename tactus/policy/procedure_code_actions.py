@@ -11,6 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
+from tactus.core.exceptions import (
+    ProcedureWaitingForChildren,
+    ProcedureWaitingForHuman,
+    ProcedureWaitingForTime,
+)
 from tactus.policy.decision_point import PolicyDeniedError, PolicyEvent
 from tactus.policy.vocabulary import ERROR_EVENT_KIND, REQUEST_EVENT_KIND, RESPONSE_EVENT_KIND
 
@@ -69,6 +74,17 @@ def authorize_procedure_code_action(
     return authorized_action
 
 
+FRESH_CHECKPOINT_STATE = "fresh"
+REPLAYED_CHECKPOINT_STATE = "replayed"
+PENDING_CHECKPOINT_STATE = "pending"
+
+PROCEDURE_SUSPENSION_EXCEPTION_TYPES = (
+    ProcedureWaitingForHuman,
+    ProcedureWaitingForChildren,
+    ProcedureWaitingForTime,
+)
+
+
 def run_procedure_code_action_under_policy(
     policy_decision_point: Optional[Any],
     *,
@@ -77,15 +93,25 @@ def run_procedure_code_action_under_policy(
     input_arguments: Mapping[str, Any],
     perform_action: Callable[[], Any],
     output_values_for_result: Callable[[Any], Mapping[str, Any]] = lambda action_result: {},
+    saved_checkpoint_state: str = FRESH_CHECKPOINT_STATE,
 ) -> Any:
-    authorized_action = authorize_procedure_code_action(
-        policy_decision_point,
-        action_name=action_name,
-        action_group=action_group,
-        input_arguments=input_arguments,
-    )
+    if saved_checkpoint_state == REPLAYED_CHECKPOINT_STATE:
+        return perform_action()
+    if saved_checkpoint_state == PENDING_CHECKPOINT_STATE:
+        authorized_action = AuthorizedProcedureCodeAction(
+            policy_decision_point, action_name, action_group, input_arguments
+        )
+    else:
+        authorized_action = authorize_procedure_code_action(
+            policy_decision_point,
+            action_name=action_name,
+            action_group=action_group,
+            input_arguments=input_arguments,
+        )
     try:
         action_result = perform_action()
+    except PROCEDURE_SUSPENSION_EXCEPTION_TYPES:
+        raise
     except Exception:
         authorized_action.record_error()
         raise

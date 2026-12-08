@@ -32,6 +32,19 @@ def policy_output_values_for(interaction_kind: str, interaction_result: Any) -> 
     return {}
 
 
+CHECKPOINT_TYPES_BY_HUMAN_INTERACTION_KIND = {
+    "approve": "hitl_approval",
+    "input": "hitl_input",
+    "review": "hitl_review",
+    "escalate": "hitl_escalation",
+    "select": "hitl_select",
+    "upload": "hitl_upload",
+    "inputs": "hitl_inputs",
+    "multiple": "hitl_inputs",
+    "custom": "hitl_custom",
+}
+
+
 class HumanPrimitive:
     """
     Manages human-in-the-loop operations for procedures.
@@ -1041,6 +1054,15 @@ class HumanPrimitive:
             )
         return ""
 
+    def _saved_checkpoint_state_for(self, interaction_kind: str) -> str:
+        checkpoint_type = CHECKPOINT_TYPES_BY_HUMAN_INTERACTION_KIND.get(interaction_kind)
+        saved_state_of_next_checkpoint = getattr(
+            self.execution_context, "saved_state_of_next_checkpoint", None
+        )
+        if checkpoint_type is None or not callable(saved_state_of_next_checkpoint):
+            return "fresh"
+        return saved_state_of_next_checkpoint(checkpoint_type)
+
     def _interaction_under_policy(
         self, interaction_kind: str, options_or_items: Any, interact: Any
     ) -> Any:
@@ -1056,6 +1078,7 @@ class HumanPrimitive:
             return interact()
         return run_procedure_code_action_under_policy(
             policy_decision_point,
+            saved_checkpoint_state=self._saved_checkpoint_state_for(interaction_kind),
             action_name=human_interaction_action(interaction_kind),
             action_group=HUMAN_ACTION_GROUP,
             input_arguments={"message": self._policy_message_for(options_or_items)},

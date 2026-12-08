@@ -327,6 +327,10 @@ def install_policy_layers_on_agents(
     mcp_server_names: Sequence[str] = (),
     caller_policy_decision_point: Optional[Any] = None,
     listed_tools_by_toolset_identity: Optional[Mapping[int, list]] = None,
+    storage_backend: Optional[Any] = None,
+    procedure_identifier_for_history: Optional[str] = None,
+    run_identifier_for_history: Optional[str] = None,
+    accept_changed_policy: bool = False,
 ) -> Optional[Any]:
     caller_layer_decision_points = (
         list(caller_policy_decision_point.layer_decision_points)
@@ -392,6 +396,42 @@ def install_policy_layers_on_agents(
         agent_names_by_action(agents, mcp_server_names, listed_tools_by_toolset_identity),
     ):
         logger.warning("[POLICY] %s", policy_warning)
+    from tactus.policy.durable_policy_history import (
+        PolicyHistoryJournal,
+        policy_fingerprint,
+        restore_layered_history_from_journal,
+    )
+
+    if caller_policy_decision_point is not None:
+        policy_history_journal = getattr(
+            caller_policy_decision_point, "policy_history_journal", None
+        )
+    elif storage_backend is not None:
+        policy_history_journal = PolicyHistoryJournal(
+            storage_backend,
+            procedure_identifier_for_history or procedure_name,
+            run_identifier_for_history,
+        )
+    else:
+        policy_history_journal = None
+    layer_labels_by_policy_layer_source = {
+        id(policy_layer_source): own_layer_decision_point.layer
+        for policy_layer_source, (_, own_layer_decision_point) in zip(
+            policy_layer_sources_in_reporting_order, own_layer_decision_points
+        )
+    }
+    fingerprints_by_layer = {
+        layer_labels_by_policy_layer_source[id(policy_layer_source)]: policy_fingerprint(
+            policy_layer_source.policy_source
+        )
+        for policy_layer_source in policy_layer_sources_in_reporting_order
+    }
+    source_labels_by_layer = {
+        layer_labels_by_policy_layer_source[id(policy_layer_source)]: (
+            policy_layer_source.source_label
+        )
+        for policy_layer_source in policy_layer_sources_in_reporting_order
+    }
     layered_decision_point = LayeredPolicyDecisionPoint(
         layer_decision_points,
         event_sink=event_sink,
@@ -404,7 +444,24 @@ def install_policy_layers_on_agents(
             if caller_policy_decision_point is not None
             else None
         ),
+        policy_history_journal=policy_history_journal,
     )
+    if policy_history_journal is not None:
+        if caller_policy_decision_point is None:
+            restore_layered_history_from_journal(
+                layered_decision_point,
+                policy_history_journal,
+                fingerprints_by_layer=fingerprints_by_layer,
+                source_labels_by_layer=source_labels_by_layer,
+                accept_changed_policy=accept_changed_policy,
+            )
+        else:
+            policy_history_journal.check_and_record_fingerprints(
+                fingerprints_by_layer,
+                accept_changed_policy=accept_changed_policy,
+                source_labels_by_layer=source_labels_by_layer,
+                fingerprints_cover_every_top_level_layer=False,
+            )
     for agent in agents.values():
         if hasattr(agent, "policy_decision_point"):
             agent.policy_decision_point = layered_decision_point

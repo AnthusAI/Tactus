@@ -79,6 +79,7 @@ class LayeredPolicyDecisionPoint:
         procedure_name_for_events: Optional[str] = None,
         call_depth_for_events: Optional[int] = None,
         shared_decision_history: Optional[list[PolicyDecision]] = None,
+        policy_history_journal: Optional[Any] = None,
     ):
         if not decision_points_by_layer_in_reporting_order:
             raise ValueError("A layered policy decision point needs at least one layer")
@@ -91,6 +92,7 @@ class LayeredPolicyDecisionPoint:
         self._decision_history: list[PolicyDecision] = (
             shared_decision_history if shared_decision_history is not None else []
         )
+        self._policy_history_journal = policy_history_journal
 
     @property
     def layers(self) -> list[str]:
@@ -107,6 +109,17 @@ class LayeredPolicyDecisionPoint:
     @property
     def principal_identifier(self) -> Optional[str]:
         return self._principal_identifier
+
+    @property
+    def policy_history_journal(self) -> Optional[Any]:
+        return self._policy_history_journal
+
+    def _append_to_policy_history_journal(
+        self, policy_event: PolicyEvent, verdicts_by_layer: dict[str, str]
+    ) -> None:
+        if self._policy_history_journal is None:
+            return
+        self._policy_history_journal.append_policy_event(policy_event, verdicts_by_layer)
 
     def _with_calling_procedure(self, policy_event: PolicyEvent) -> PolicyEvent:
         if self._procedure_name_for_events is None and self._call_depth_for_events is None:
@@ -145,6 +158,26 @@ class LayeredPolicyDecisionPoint:
             if decision_point.governs_action(policy_event.action_group, policy_event.action_name)
         ]
         decision = combined_policy_decision(policy_event.action_name, layer_decisions)
+        try:
+            self._append_to_policy_history_journal(
+                policy_event,
+                {
+                    layer_decision.layer: layer_decision.verdict
+                    for layer_decision in layer_decisions
+                },
+            )
+        except Exception:
+            logger.exception(
+                "[POLICY] Could not save the policy history for %s", policy_event.action_name
+            )
+            decision = dataclasses.replace(
+                decision,
+                allowed=False,
+                deciding_rule_identifiers=(),
+                deciding_rule_descriptions=(),
+                reason="the policy history could not be saved",
+                layer_decisions=(),
+            )
         self._decision_history.append(decision)
         self._emit_decision_event(policy_event, decision)
         return decision
@@ -185,6 +218,15 @@ class LayeredPolicyDecisionPoint:
                     policy_event.kind,
                     exc_info=True,
                 )
+        try:
+            self._append_to_policy_history_journal(policy_event, {})
+        except Exception:
+            logger.warning(
+                "[POLICY] Could not save %s %s to the policy history",
+                policy_event.action_name,
+                policy_event.kind,
+                exc_info=True,
+            )
         self._emit_history_event(policy_event)
 
     def restore(self, recorded_events: Sequence[RecordedPolicyEvent]) -> list[str]:

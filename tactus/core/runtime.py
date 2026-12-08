@@ -103,6 +103,7 @@ class TactusRuntime:
         operator_policy_source: Optional[str] = None,
         operator_policy_source_label: Optional[str] = None,
         caller_policy_decision_point: Optional[Any] = None,
+        accept_changed_policy: bool = False,
     ):
         """
         Initialize the Tactus runtime.
@@ -135,6 +136,7 @@ class TactusRuntime:
             operator_policy_source: Optional operator Dogwood policy text, instead of a file.
             operator_policy_source_label: Optional name for operator_policy_source in errors.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
+            accept_changed_policy: Resume a paused run even if a policy layer changed.
         """
         if operator_policy_file is not None and operator_policy_source is not None:
             raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
@@ -241,6 +243,7 @@ class TactusRuntime:
         self.operator_policy_source = operator_policy_source
         self.operator_policy_source_label = operator_policy_source_label
         self.caller_policy_decision_point = caller_policy_decision_point
+        self.accept_changed_policy = accept_changed_policy
         self.procedure_name_for_policy: Optional[str] = None
 
         # Model primitives (one per model)
@@ -1030,6 +1033,10 @@ class TactusRuntime:
                 mcp_server_names=list((self.mcp_servers or {}).keys()),
                 caller_policy_decision_point=self.caller_policy_decision_point,
                 listed_tools_by_toolset_identity=listed_tools_by_toolset_identity,
+                storage_backend=self.storage_backend,
+                procedure_identifier_for_history=self.procedure_id,
+                run_identifier_for_history=self.run_id,
+                accept_changed_policy=self.accept_changed_policy,
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(
@@ -4349,6 +4356,7 @@ class TactusRuntime:
             operator_policy_source=self.operator_policy_source,
             operator_policy_source_label=self.operator_policy_source_label,
             caller_policy_decision_point=self.policy_decision_point,
+            accept_changed_policy=self.accept_changed_policy,
         )
         runtime.procedure_name_for_policy = Path(procedure_name).stem
 
