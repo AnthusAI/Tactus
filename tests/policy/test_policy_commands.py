@@ -17,7 +17,7 @@ REFUND_PROCEDURE = textwrap.dedent("""
 
     support = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Refund orders with refund, then call done.",
         tools = { done },
         inline_tools = {

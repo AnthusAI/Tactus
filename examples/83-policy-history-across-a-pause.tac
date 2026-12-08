@@ -28,7 +28,7 @@ send_email = Tool {
 
 secretary = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Send the emails you are asked to send with send_email, then call done.",
     tools = { send_email, done },
 }

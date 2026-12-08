@@ -15,7 +15,7 @@ local done = require("tactus.tools.done")
 
 greeter = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Greet the person by name using say_hello, then call done.",
     initial_message = "{input.name}",
     tools = { done },

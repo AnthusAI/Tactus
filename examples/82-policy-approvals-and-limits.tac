@@ -38,7 +38,7 @@ send_email = Tool {
 
 secretary = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Read the notes the person asks for, draft a short email, and send it only when told to.",
     tools = { read_notes, send_email, done }
 }
@@ -48,9 +48,9 @@ Policy([[
 permit (principal, action, resource);
 
 @id("approved_models_only")
-@description("Only gpt-4o-mini is approved for this procedure")
+@description("Only gpt-6-luna is approved for this procedure")
 forbid (principal, action == Tactus::Action::"model.call", resource)
-unless { context.input.model like "gpt-4o-mini*" };
+unless { context.input.model like "gpt-6-luna*" };
 
 @id("approve_before_email")
 @description("Email needs a person's approval in the last hour")

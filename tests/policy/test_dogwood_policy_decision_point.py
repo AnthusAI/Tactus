@@ -291,7 +291,7 @@ when temporal {
 };
 """
     decision_point, _ = build_decision_point(token_budget_policy)
-    model_input = {"provider": "openai", "model": "gpt-4o-mini"}
+    model_input = {"provider": "openai", "model": "gpt-6-luna"}
 
     first_call = decision_point.request(
         PolicyEvent("request", "model.call", "greeter", "Model", model_input)

@@ -39,9 +39,9 @@ APPROVE_THEN_EMAIL_PROCEDURE = MAILER_AGENT + textwrap.dedent("""
     permit (principal, action, resource);
 
     @id("approved_models_only")
-    @description("Only gpt-4o-mini is approved for this procedure")
+    @description("Only gpt-6-luna is approved for this procedure")
     forbid (principal, action == Tactus::Action::"model.call", resource)
-    unless { context.input.model like "gpt-4o-mini*" };
+    unless { context.input.model like "gpt-6-luna*" };
 
     @id("approve_before_email")
     @description("Email needs a person's approval in the last hour")
@@ -133,7 +133,7 @@ def mock_mode(monkeypatch):
 async def test_approval_unlocks_email_and_is_recorded_with_its_answer(tmp_path):
     runtime, execution_result = await run_procedure(
         tmp_path,
-        APPROVE_THEN_EMAIL_PROCEDURE.replace("MODEL_PLACEHOLDER", "gpt-4o-mini"),
+        APPROVE_THEN_EMAIL_PROCEDURE.replace("MODEL_PLACEHOLDER", "gpt-6-luna"),
         agent_mocks={"secretary": email_turn()},
     )
 
@@ -148,7 +148,7 @@ async def test_rejected_approval_does_not_unlock_email(tmp_path):
     rejecting_hitl_handler = MockHITLHandler({"_type_approval": False})
     runtime, execution_result = await run_procedure(
         tmp_path,
-        APPROVE_THEN_EMAIL_PROCEDURE.replace("MODEL_PLACEHOLDER", "gpt-4o-mini"),
+        APPROVE_THEN_EMAIL_PROCEDURE.replace("MODEL_PLACEHOLDER", "gpt-6-luna"),
         hitl_handler=rejecting_hitl_handler,
         agent_mocks={"secretary": email_turn()},
     )
@@ -174,7 +174,7 @@ async def test_model_call_is_denied_before_the_provider_and_the_run_fails(tmp_pa
     assert not execution_result["success"]
     assert (
         "Denied by policy (author: approved_models_only: "
-        "Only gpt-4o-mini is approved for this procedure)"
+        "Only gpt-6-luna is approved for this procedure)"
     ) in execution_result["error"]
     assert decisions_for(runtime, "send_email") == []
     assert not runtime.tool_primitive.called("send_email")
@@ -242,8 +242,7 @@ async def test_sub_procedure_call_can_be_denied(tmp_path):
     assert "Denied by policy (author: no_helper)" in execution_result["result"]["caught"]
 
 
-SUB_PROCEDURE_MAILER = MAILER_AGENT.replace("MODEL_PLACEHOLDER", "gpt-4o-mini") + textwrap.dedent(
-    """
+SUB_PROCEDURE_MAILER = MAILER_AGENT.replace("MODEL_PLACEHOLDER", "gpt-6-luna") + textwrap.dedent("""
     Policy([[
     @id("baseline")
     permit (principal, action, resource);
@@ -262,8 +261,7 @@ SUB_PROCEDURE_MAILER = MAILER_AGENT.replace("MODEL_PLACEHOLDER", "gpt-4o-mini") 
             return { sent = Tool.called("send_email") }
         end
     }
-    """
-)
+    """)
 
 
 def caller_procedure(caller_policy):
@@ -326,7 +324,7 @@ async def test_callers_policy_also_governs_the_sub_procedures_actions(tmp_path):
 @pytest.mark.asyncio
 async def test_warns_about_actions_no_permit_can_match(tmp_path, caplog):
     procedure_source = APPROVE_THEN_EMAIL_PROCEDURE.replace(
-        "MODEL_PLACEHOLDER", "gpt-4o-mini"
+        "MODEL_PLACEHOLDER", "gpt-6-luna"
     ).replace(
         "permit (principal, action, resource);",
         'permit (principal, action == Tactus::Action::"send_email", resource);',
@@ -378,7 +376,7 @@ async def test_mcp_tools_are_governed_by_name_and_by_server_group(tmp_path):
 
         librarian = Agent {
             provider = "openai",
-            model = "gpt-4o-mini",
+            model = "gpt-6-luna",
             system_prompt = "Read the note, then call done.",
             tools = { "notes_tools", done },
         }

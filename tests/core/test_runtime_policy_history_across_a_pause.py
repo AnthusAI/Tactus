@@ -16,7 +16,7 @@ SECRETARY_AGENT = textwrap.dedent("""
 
     secretary = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Send the emails with send_email, then call done.",
         tools = { done },
         inline_tools = {

@@ -16,7 +16,7 @@ local done = require("tactus.tools.done")
 
 support = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Refund the order for the amount the customer asks, using refund, then call done.",
     initial_message = "Please refund {input.amount} on order {input.order_id}.",
     tools = { done },

@@ -17,7 +17,7 @@ local done = require("tactus.tools.done")
 
 greeter = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Greet the person by name using say_hello, then call done.",
     initial_message = "{input.name}",
     tools = { done },
@@ -232,9 +232,9 @@ Each time an agent is about to call its model, the policy decides first, before 
 
 ```
 @id("approved_models_only")
-@description("Only gpt-4o-mini is approved for this procedure")
+@description("Only gpt-6-luna is approved for this procedure")
 forbid (principal, action == Tactus::Action::"model.call", resource)
-unless { context.input.model like "gpt-4o-mini*" };
+unless { context.input.model like "gpt-6-luna*" };
 ```
 
 When a model call completes, its `response` carries the token counts as `output.input_tokens` and `output.output_tokens`, so rules can look back at usage.
@@ -540,7 +540,7 @@ local done = require("tactus.tools.done")
 
 support = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Refund the order for the amount the customer asks, using refund, then call done.",
     initial_message = "Please refund {input.amount} on order {input.order_id}.",
     tools = { done },
