@@ -3,7 +3,7 @@
   "title": "Core milestone 4: Policy history that survives suspend and resume",
   "description": "Goal: rules over history decide the same after a procedure suspends and resumes, in the same process or another one.\n\nIntent: Tactus procedures are durable and Dogwood's Python authorizer is not. Tactus keeps the policy event log and rebuilds the authorizer from it.\n\nWhat is known: a scratch prototype on 2026-12-07 wrote events to an append-only file, discarded the authorizer at a simulated suspend, and rebuilt it from the log with no verdict mismatches. A rate limit counted calls from before the suspend, an approval aged out after three days, and a clock that went backwards was handled by clamping. This was a prototype outside the repository, not a Tactus run.\n\nWhat Tactus lacks today: the durable record is a position-based checkpoint log with one entry per agent turn, and there is no per-action event log (reported by review from tactus/protocols/models.py and tactus/core/execution_context.py; re-check).\n\nDesign decisions in this plan:\nWhere the log lives: an append-only policy event log per run on the storage protocol, beside the checkpoint record, with a file default. This changes the storage protocol, so every embedding application's storage backend is affected; a backend without the new methods must fail clearly when a policy is present and work as before when none is.\nWrite order: the request event is written and flushed before the action runs, the outcome after. A crash between them leaves an attempt with no outcome.\nReplay rule: a step returned from the checkpoint cache emits no policy event. Anything that actually executes again is decided again and recorded again.\nTimestamps: whole seconds, the later of the wall clock and the last timestamp, with a sequence number stored alongside.\nPolicy changed between suspend and resume: a hash of the policy text and schemas is stored per layer with the run. By default a run refuses to resume under a changed policy, with a clear error. An operator can choose to continue, which applies the new rules to the recorded facts and logs any verdicts that differ. Refusing follows what the AgentCore documentation is reported to do; that report is unverified.\nBounded rebuild: events older than the longest window need not be replayed; they stay in the log for audit.\n\nNot chosen: binding the Rust Dogwood Local Engine's store. It has no Python package and would add a native build to Tactus.\n\nOrder: the design task (tcts-459fb5) and usage text first, then the storage log, then restore, then the stories. Depends on core milestone 3.\n\nDefinition of done: the stories pass, including resume in a second process; the usage page explains what happens to limits and approvals across a pause and when the policy changes.",
   "type": "epic",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -21,9 +21,17 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8edda1b2-63d1-4107-b57b-7769ceae0a08",
+      "author": "unknown",
+      "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
+      "created_at": "2026-12-08T11:18:43.298305Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T17:35:00.031196Z",
-  "updated_at": "2026-12-07T22:30:39.792431Z",
+  "updated_at": "2026-12-08T11:18:43.313070Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
