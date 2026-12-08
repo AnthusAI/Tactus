@@ -96,6 +96,7 @@ class ProcedurePrimitive:
         self.current_depth = current_depth
         self.handles: dict[str, ProcedureHandle] = {}
         self._lock = threading.Lock()
+        self.policy_decision_point_provider: Optional[Callable[[], Any]] = None
 
         logger.info(
             "ProcedurePrimitive initialized (depth %s/%s)",
@@ -124,6 +125,23 @@ class ProcedurePrimitive:
             raise ProcedureExecutionError(f"Named procedure '{name}' not found")
 
         return procedure_callable
+
+    def _current_policy_decision_point(self) -> Optional[Any]:
+        if self.policy_decision_point_provider is None:
+            return None
+        return self.policy_decision_point_provider()
+
+    def _sub_procedure_call_under_policy(self, name: str, start_sub_procedure: Callable[[], Any]):
+        from tactus.policy.procedure_code_actions import run_procedure_code_action_under_policy
+        from tactus.policy.vocabulary import PROCEDURE_ACTION_GROUP, PROCEDURE_CALL_ACTION
+
+        return run_procedure_code_action_under_policy(
+            self._current_policy_decision_point(),
+            action_name=PROCEDURE_CALL_ACTION,
+            action_group=PROCEDURE_ACTION_GROUP,
+            input_arguments={"name": str(name)},
+            perform_action=start_sub_procedure,
+        )
 
     def run(self, name: str, params: Optional[dict[str, Any]] = None) -> Any:
         """
@@ -164,6 +182,9 @@ class ProcedurePrimitive:
 
         # Wrap execution in checkpoint for durability
         def execute_procedure():
+            return self._sub_procedure_call_under_policy(name, execute_procedure_without_policy)
+
+        def execute_procedure_without_policy():
             try:
                 # Load procedure source
                 source = self._load_procedure_source(name)
@@ -329,6 +350,16 @@ class ProcedurePrimitive:
         if self.current_depth >= self.max_depth:
             raise ProcedureRecursionError(f"Maximum recursion depth ({self.max_depth}) exceeded")
 
+        from tactus.policy.procedure_code_actions import authorize_procedure_code_action
+        from tactus.policy.vocabulary import PROCEDURE_ACTION_GROUP, PROCEDURE_CALL_ACTION
+
+        authorized_sub_procedure_call = authorize_procedure_code_action(
+            self._current_policy_decision_point(),
+            action_name=PROCEDURE_CALL_ACTION,
+            action_group=PROCEDURE_ACTION_GROUP,
+            input_arguments={"name": str(name)},
+        )
+
         # Create handle
         procedure_id = str(uuid.uuid4())
         handle = ProcedureHandle(procedure_id=procedure_id, name=name, status="running")
@@ -346,15 +377,34 @@ class ProcedurePrimitive:
         # Start async execution in thread
         procedure_params = params or {}
         thread = threading.Thread(
-            target=self._execute_async, args=(handle, name, procedure_params), daemon=True
+            target=self._execute_async,
+            args=(handle, name, procedure_params, authorized_sub_procedure_call),
+            daemon=True,
         )
         handle.thread = thread
         thread.start()
 
         return handle
 
-    def _execute_async(self, handle: ProcedureHandle, name: str, params: dict[str, Any]):
+    def _execute_async(
+        self,
+        handle: ProcedureHandle,
+        name: str,
+        params: dict[str, Any],
+        authorized_sub_procedure_call: Optional[Any] = None,
+    ):
         """Execute procedure asynchronously in background thread."""
+        self._execute_async_without_policy_record(handle, name, params)
+        if authorized_sub_procedure_call is None:
+            return
+        if handle.status == "completed":
+            authorized_sub_procedure_call.record_response()
+        else:
+            authorized_sub_procedure_call.record_error()
+
+    def _execute_async_without_policy_record(
+        self, handle: ProcedureHandle, name: str, params: dict[str, Any]
+    ):
         try:
             # Load procedure source
             source = self._load_procedure_source(name)

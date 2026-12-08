@@ -26,7 +26,7 @@ import uuid
 import hashlib
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import dspy
 
@@ -38,6 +38,7 @@ except ImportError:  # pragma: no cover - optional dependency
 from tactus.dspy.history import TactusHistory, create_history
 from tactus.dspy.module import TactusModule, create_module
 from tactus.dspy.prediction import TactusPrediction, wrap_prediction
+from tactus.policy.decision_point import PolicyDeniedError
 from tactus.protocols.cost import CostStats, UsageStats
 from tactus.protocols.result import TactusResult
 from tactus.core.template_resolver import TemplateResolver
@@ -1201,6 +1202,82 @@ class DSPyAgentHandle:
             )
         )
 
+    def _provider_and_model_for_policy(self) -> tuple[str, str]:
+        model_text = str(self.model or "")
+        provider_text = str(self.provider or "")
+        if "/" in model_text:
+            model_prefix, model_remainder = model_text.split("/", 1)
+            if not provider_text:
+                provider_text = model_prefix
+            if model_prefix == provider_text:
+                model_text = model_remainder
+        return provider_text, model_text
+
+    def _model_call_policy_event(
+        self, event_kind: str, output_values: Optional[Dict[str, Any]] = None
+    ) -> Any:
+        from tactus.policy.decision_point import PolicyEvent
+        from tactus.policy.vocabulary import MODEL_ACTION_GROUP, MODEL_CALL_ACTION
+
+        provider_text, model_text = self._provider_and_model_for_policy()
+        return PolicyEvent(
+            kind=event_kind,
+            action_name=MODEL_CALL_ACTION,
+            agent_name=self.name,
+            action_group=MODEL_ACTION_GROUP,
+            input_arguments={"provider": provider_text, "model": model_text},
+            output_values=output_values or {},
+        )
+
+    def _authorize_model_call(self) -> None:
+        if self.policy_decision_point is None:
+            return
+        from tactus.policy.decision_point import PolicyDeniedError
+        from tactus.policy.vocabulary import (
+            MODEL_ACTION_GROUP,
+            MODEL_CALL_ACTION,
+            REQUEST_EVENT_KIND,
+        )
+
+        if not self.policy_decision_point.governs_action(MODEL_ACTION_GROUP, MODEL_CALL_ACTION):
+            return
+        policy_decision = self.policy_decision_point.request(
+            self._model_call_policy_event(REQUEST_EVENT_KIND)
+        )
+        if not policy_decision.allowed:
+            raise PolicyDeniedError(policy_decision)
+
+    def _record_model_call_outcome_in_policy_history(
+        self, model_call_succeeded: bool, input_tokens: int = 0, output_tokens: int = 0
+    ) -> None:
+        if self.policy_decision_point is None:
+            return
+        from tactus.policy.vocabulary import ERROR_EVENT_KIND, RESPONSE_EVENT_KIND
+
+        if model_call_succeeded:
+            policy_event = self._model_call_policy_event(
+                RESPONSE_EVENT_KIND,
+                {"input_tokens": input_tokens, "output_tokens": output_tokens},
+            )
+        else:
+            policy_event = self._model_call_policy_event(ERROR_EVENT_KIND)
+        self.policy_decision_point.record_outcome(policy_event)
+
+    def _model_call_under_policy(self, make_model_call: Callable[[], Any]) -> Any:
+        if self.policy_decision_point is None:
+            return make_model_call()
+        self._authorize_model_call()
+        try:
+            model_call_result = make_model_call()
+        except Exception:
+            self._record_model_call_outcome_in_policy_history(False)
+            raise
+        usage_stats, _ = self._extract_last_call_stats()
+        self._record_model_call_outcome_in_policy_history(
+            True, usage_stats.prompt_tokens, usage_stats.completion_tokens
+        )
+        return model_call_result
+
     def _normalize_tool_name(self, tool_name: Any) -> str:
         name = str(tool_name or "")
         prefix = f"{self.name}_"
@@ -1484,7 +1561,9 @@ class DSPyAgentHandle:
         tool_followup_rounds = 0
         while True:
             try:
-                dspy_result = _stream_once(current_prompt_context)
+                dspy_result = self._model_call_under_policy(
+                    lambda: _stream_once(current_prompt_context)
+                )
             except ModelAttemptOutcomeUnknown:
                 raise
             except RuntimeError as error:
@@ -1610,10 +1689,12 @@ class DSPyAgentHandle:
         forced_synthesis = False
         tool_followup_rounds = 0
         while True:
-            dspy_result = self._run_provider_attempt(
-                opts,
-                current_prompt_context,
-                lambda: self._module.module(**current_prompt_context),
+            dspy_result = self._model_call_under_policy(
+                lambda: self._run_provider_attempt(
+                    opts,
+                    current_prompt_context,
+                    lambda: self._module.module(**current_prompt_context),
+                )
             )
             if os.environ.get("PRIMUS_DEBUG_LLM"):
                 self._log_llm_debug_output(dspy_result)
@@ -2638,6 +2719,7 @@ class DSPyAgentHandle:
                             asyncio.CancelledError,
                             ModelAttemptRejected,
                             ModelAttemptOutcomeUnknown,
+                            PolicyDeniedError,
                         ),
                     ):
                         raise
@@ -2905,6 +2987,8 @@ class DSPyAgentHandle:
         if self.output_schema and data:
             mock_data["data"] = data
 
+        self._authorize_model_call()
+        self._record_model_call_outcome_in_policy_history(True)
         try:
             return self._wrap_mock_response(mock_data, opts)
         except Exception:

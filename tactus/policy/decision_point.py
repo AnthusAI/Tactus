@@ -24,6 +24,9 @@ class PolicyEvent:
     agent_name: str
     action_group: str = TOOL_ACTION_GROUP
     input_arguments: Mapping[str, Any] = field(default_factory=dict)
+    output_values: Mapping[str, Any] = field(default_factory=dict)
+    procedure_name: Optional[str] = None
+    call_depth: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class PolicyDecision:
     deciding_rule_identifiers: tuple[str, ...] = ()
     reason: str = ""
     layer_decisions: tuple["PolicyDecision", ...] = ()
+    deciding_rule_descriptions: tuple[str, ...] = ()
 
     @property
     def verdict(self) -> str:
@@ -41,9 +45,17 @@ class PolicyDecision:
 
     @property
     def explanation(self) -> str:
-        if self.deciding_rule_identifiers:
-            return ", ".join(self.deciding_rule_identifiers)
-        return self.reason
+        if not self.deciding_rule_identifiers:
+            return self.reason
+        rule_descriptions = list(self.deciding_rule_descriptions) + [""] * (
+            len(self.deciding_rule_identifiers) - len(self.deciding_rule_descriptions)
+        )
+        return ", ".join(
+            f"{rule_identifier}: {rule_description}" if rule_description else rule_identifier
+            for rule_identifier, rule_description in zip(
+                self.deciding_rule_identifiers, rule_descriptions
+            )
+        )
 
     @property
     def denying_layer_decisions(self) -> tuple["PolicyDecision", ...]:
@@ -86,6 +98,14 @@ class PolicyDecisionPoint(Protocol):
     def record_outcome(self, policy_event: PolicyEvent) -> None: ...
 
     def restore(self, recorded_events: Sequence[RecordedPolicyEvent]) -> list[str]: ...
+
+
+class PolicyDeniedError(RuntimeError):
+    error_type_name = "PolicyDenied"
+
+    def __init__(self, policy_decision: PolicyDecision):
+        self.policy_decision = policy_decision
+        super().__init__(policy_decision.denial_message())
 
 
 class PolicyConfigurationError(Exception):

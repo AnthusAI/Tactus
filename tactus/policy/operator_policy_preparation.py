@@ -16,7 +16,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
-from tactus.policy.vocabulary import RESERVED_ACTION_GROUPS, PolicyToolDeclaration
+from tactus.policy.vocabulary import (
+    RESERVED_ACTION_GROUPS,
+    PolicyToolDeclaration,
+    built_in_action_declarations,
+)
 
 POLICY_ACTION_REFERENCE_PATTERN = re.compile(r'Tactus\s*::\s*Action\s*::\s*"((?:[^"\\]|\\.)*)"')
 RULE_IDENTIFIER_PATTERN = re.compile(r'@id\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
@@ -172,7 +176,11 @@ def statement_scope_names_only_absent_tools(
 def fit_operator_policy_to_procedure(
     operator_policy_source: str, procedure_tool_names: Iterable[str]
 ) -> OperatorPolicyFittedToProcedure:
-    known_action_names = set(procedure_tool_names) | set(RESERVED_ACTION_GROUPS)
+    known_action_names = (
+        set(procedure_tool_names)
+        | set(RESERVED_ACTION_GROUPS)
+        | {declaration.name for declaration in built_in_action_declarations()}
+    )
     statements = split_policy_into_statements(operator_policy_source)
     fitted_source_parts: list[str] = []
     previous_end_offset = 0

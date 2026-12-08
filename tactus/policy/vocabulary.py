@@ -15,16 +15,46 @@ from typing import Any, Mapping, Optional
 
 POLICY_NAMESPACE = "Tactus"
 TOOL_ACTION_GROUP = "Tool"
+MCP_TOOL_ACTION_GROUP = "McpTool"
+MODEL_ACTION_GROUP = "Model"
+PROCEDURE_ACTION_GROUP = "Procedure"
+HUMAN_ACTION_GROUP = "Human"
 RESERVED_ACTION_GROUPS = (
     TOOL_ACTION_GROUP,
-    "McpTool",
-    "Model",
-    "Procedure",
-    "Human",
+    MCP_TOOL_ACTION_GROUP,
+    MODEL_ACTION_GROUP,
+    PROCEDURE_ACTION_GROUP,
+    HUMAN_ACTION_GROUP,
     "File",
     "Web",
     "Host",
 )
+DECLARED_ACTION_GROUPS = RESERVED_ACTION_GROUPS[:5]
+
+MODEL_CALL_ACTION = "model.call"
+PROCEDURE_CALL_ACTION = "procedure.call"
+HUMAN_INTERACTION_KINDS = (
+    "approve",
+    "input",
+    "review",
+    "select",
+    "inputs",
+    "multiple",
+    "notify",
+    "escalate",
+    "upload",
+    "custom",
+)
+
+
+def mcp_server_action_group(server_name: str) -> str:
+    return f"mcp.{server_name}"
+
+
+def human_interaction_action(interaction_kind: str) -> str:
+    return f"human.{interaction_kind}"
+
+
 PRINCIPAL_ENTITY_TYPE = "Principal"
 RUN_ENTITY_TYPE = "Run"
 AUTHOR_POLICY_LAYER = "author"
@@ -226,22 +256,50 @@ def policy_field_type_for_json_schema(property_schema: Any) -> PolicyFieldType:
     return JsonTextPolicyFieldType()
 
 
+def record_type_for_json_schema(json_schema: Mapping[str, Any]) -> Optional[RecordPolicyFieldType]:
+    declared_properties = json_schema.get("properties") if json_schema else None
+    if not isinstance(declared_properties, Mapping) or not declared_properties:
+        return None
+    return RecordPolicyFieldType(
+        {
+            field_name: policy_field_type_for_json_schema(field_schema)
+            for field_name, field_schema in declared_properties.items()
+        }
+    )
+
+
 @dataclass(frozen=True)
 class PolicyToolDeclaration:
     name: str
     input_json_schema: Mapping[str, Any] = field(default_factory=dict)
+    action_groups: tuple[str, ...] = (TOOL_ACTION_GROUP,)
+    output_json_schema: Mapping[str, Any] = field(default_factory=dict)
+
+    @property
+    def primary_action_group(self) -> str:
+        for action_group in self.action_groups:
+            if action_group in DECLARED_ACTION_GROUPS:
+                return action_group
+        return self.action_groups[0]
 
     @property
     def input_record_type(self) -> Optional[RecordPolicyFieldType]:
-        input_properties = self.input_json_schema.get("properties")
-        if not isinstance(input_properties, Mapping) or not input_properties:
+        return record_type_for_json_schema(self.input_json_schema)
+
+    @property
+    def output_record_type(self) -> Optional[RecordPolicyFieldType]:
+        return record_type_for_json_schema(self.output_json_schema)
+
+    def policy_output_record_for(self, output_values: Mapping[str, Any]) -> Optional[dict]:
+        output_record_type = self.output_record_type
+        if output_record_type is None:
             return None
-        return RecordPolicyFieldType(
-            {
-                input_field_name: policy_field_type_for_json_schema(input_field_schema)
-                for input_field_name, input_field_schema in input_properties.items()
-            }
-        )
+        declared_output_values = {
+            field_name: field_value
+            for field_name, field_value in (output_values or {}).items()
+            if field_name in output_record_type.field_types
+        }
+        return output_record_type.policy_value_for(declared_output_values)
 
     def policy_input_record_for(self, tool_arguments: Mapping[str, Any]) -> Optional[dict]:
         input_record_type = self.input_record_type
@@ -256,6 +314,43 @@ TACTUS_CONTEXT_TYPE_NAME = "TactusContext"
 SYSTEM_CONTEXT_TYPE_NAME = "SystemContext"
 
 
+def string_fields_schema(*field_names: str) -> dict[str, Any]:
+    return {"properties": {field_name: {"type": "string"} for field_name in field_names}}
+
+
+def built_in_action_declarations() -> list[PolicyToolDeclaration]:
+    built_in_declarations = [
+        PolicyToolDeclaration(
+            MODEL_CALL_ACTION,
+            string_fields_schema("provider", "model"),
+            (MODEL_ACTION_GROUP,),
+            {
+                "properties": {
+                    "input_tokens": {"type": "integer"},
+                    "output_tokens": {"type": "integer"},
+                }
+            },
+        ),
+        PolicyToolDeclaration(
+            PROCEDURE_CALL_ACTION, string_fields_schema("name"), (PROCEDURE_ACTION_GROUP,)
+        ),
+    ]
+    human_outputs_by_kind = {
+        "approve": {"properties": {"approved": {"type": "boolean"}}},
+        "review": {"properties": {"decision": {"type": "string"}}},
+    }
+    for interaction_kind in HUMAN_INTERACTION_KINDS:
+        built_in_declarations.append(
+            PolicyToolDeclaration(
+                human_interaction_action(interaction_kind),
+                string_fields_schema("message"),
+                (HUMAN_ACTION_GROUP,),
+                human_outputs_by_kind.get(interaction_kind, {}),
+            )
+        )
+    return built_in_declarations
+
+
 def build_tool_action_schema(tool_declarations: list[PolicyToolDeclaration]) -> str:
     applies_to_clause = f"principal: [{PRINCIPAL_ENTITY_TYPE}], resource: [{RUN_ENTITY_TYPE}]"
     shared_context_fields = (
@@ -268,18 +363,49 @@ def build_tool_action_schema(tool_declarations: list[PolicyToolDeclaration]) -> 
         "{ agent: String, procedure: String, depth: Long };",
         f"  entity {PRINCIPAL_ENTITY_TYPE};",
         f"  entity {RUN_ENTITY_TYPE};",
-        f"  action {cedar_string_literal(TOOL_ACTION_GROUP)} appliesTo {{ "
-        f"{applies_to_clause}, context: {{ {shared_context_fields} }} }};",
     ]
+
+    def group_action_line(group_name: str, membership: str) -> str:
+        return (
+            f"  action {cedar_string_literal(group_name)}{membership} appliesTo {{ "
+            f"{applies_to_clause}, context: {{ {shared_context_fields} }} }};"
+        )
+
+    for declared_action_group in DECLARED_ACTION_GROUPS:
+        schema_lines.append(group_action_line(declared_action_group, ""))
+    mcp_server_groups = sorted(
+        {
+            action_group
+            for tool_declaration in tool_declarations
+            for action_group in tool_declaration.action_groups
+            if action_group not in DECLARED_ACTION_GROUPS
+        }
+    )
+    for mcp_server_group in mcp_server_groups:
+        schema_lines.append(
+            group_action_line(
+                mcp_server_group,
+                f" in [Action::{cedar_string_literal(MCP_TOOL_ACTION_GROUP)}]",
+            )
+        )
     for tool_declaration in sorted(tool_declarations, key=lambda declaration: declaration.name):
         input_record_type = tool_declaration.input_record_type
+        output_record_type = tool_declaration.output_record_type
         input_context_field = (
             f"input: {input_record_type.cedar_type_text()}, " if input_record_type else ""
         )
+        output_context_field = (
+            f"output?: {output_record_type.cedar_type_text()}, " if output_record_type else ""
+        )
+        group_memberships = ", ".join(
+            f"Action::{cedar_string_literal(action_group)}"
+            for action_group in tool_declaration.action_groups
+        )
         schema_lines.append(
             f"  action {cedar_string_literal(tool_declaration.name)} "
-            f"in [Action::{cedar_string_literal(TOOL_ACTION_GROUP)}] appliesTo {{ "
-            f"{applies_to_clause}, context: {{ {input_context_field}{shared_context_fields} }} }};"
+            f"in [{group_memberships}] appliesTo {{ "
+            f"{applies_to_clause}, context: {{ {input_context_field}{output_context_field}"
+            f"{shared_context_fields} }} }};"
         )
     schema_lines.append("}")
     return "\n".join(schema_lines) + "\n"

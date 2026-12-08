@@ -16,9 +16,20 @@ Deprecated:
 """
 
 import logging
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 logger = logging.getLogger(__name__)
+
+
+def policy_output_values_for(interaction_kind: str, interaction_result: Any) -> dict[str, Any]:
+    if interaction_kind == "approve":
+        return {"approved": bool(interaction_result)}
+    if interaction_kind == "review":
+        decision = (
+            interaction_result.get("decision") if isinstance(interaction_result, dict) else None
+        )
+        return {"decision": str(decision or "")}
+    return {}
 
 
 class HumanPrimitive:
@@ -39,6 +50,7 @@ class HumanPrimitive:
         """
         self.execution_context = execution_context
         self.hitl_config = hitl_config or {}
+        self.policy_decision_point_provider: Optional[Callable[[], Any]] = None
         logger.debug("HumanPrimitive initialized")
 
     def _convert_lua_to_python(self, lua_value: Any) -> Any:
@@ -138,7 +150,7 @@ class HumanPrimitive:
             ) from exc
         return value
 
-    def approve(self, options: Optional[dict[str, Any]] = None) -> bool:
+    def _approve_without_policy(self, options: Optional[dict[str, Any]] = None) -> bool:
         """
         Request yes/no approval from human (BLOCKING).
 
@@ -213,7 +225,7 @@ class HumanPrimitive:
 
         return self._validated_response_value(response.value, options_dict, "approve")
 
-    def input(self, options: Optional[dict[str, Any]] = None) -> Optional[str]:
+    def _input_without_policy(self, options: Optional[dict[str, Any]] = None) -> Optional[str]:
         """
         Request free-form input from human (BLOCKING).
 
@@ -273,7 +285,9 @@ class HumanPrimitive:
 
         return self._validated_response_value(response.value, options_dict, "input")
 
-    def review(self, options: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
+    def _review_without_policy(
+        self, options: Optional[dict[str, Any]] = None
+    ) -> Optional[dict[str, Any]]:
         """
         Request human review (BLOCKING).
 
@@ -358,7 +372,7 @@ class HumanPrimitive:
 
         return self._validated_response_value(response.value, options_dict, "review")
 
-    def notify(self, options: Optional[dict[str, Any]] = None) -> None:
+    def _notify_without_policy(self, options: Optional[dict[str, Any]] = None) -> None:
         """
         Send notification to human (NON-BLOCKING).
 
@@ -392,7 +406,7 @@ class HumanPrimitive:
         # In base Tactus, notifications are just logged
         # Implementations can override this to send actual notifications
 
-    def escalate(self, options: Optional[dict[str, Any]] = None) -> None:
+    def _escalate_without_policy(self, options: Optional[dict[str, Any]] = None) -> None:
         """
         Escalate to human (BLOCKING).
 
@@ -459,7 +473,7 @@ class HumanPrimitive:
 
         logger.info("Human escalation resolved - resuming workflow")
 
-    def select(self, options: Optional[dict[str, Any]] = None) -> Any:
+    def _select_without_policy(self, options: Optional[dict[str, Any]] = None) -> Any:
         """
         Request selection from options (BLOCKING).
 
@@ -560,7 +574,9 @@ class HumanPrimitive:
 
         return self._validated_response_value(response.value, options_dict, "select")
 
-    def upload(self, options: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
+    def _upload_without_policy(
+        self, options: Optional[dict[str, Any]] = None
+    ) -> Optional[dict[str, Any]]:
         """
         Request file upload from human (BLOCKING).
 
@@ -682,7 +698,9 @@ class HumanPrimitive:
             logger.warning("Could not parse size '%s', using default", size_str)
             return 10 * 1024 * 1024  # Default 10MB
 
-    def inputs(self, items: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+    def _inputs_without_policy(
+        self, items: Optional[list[dict[str, Any]]] = None
+    ) -> dict[str, Any]:
         """
         Request multiple inputs from human in a single interaction (BLOCKING).
 
@@ -858,7 +876,9 @@ class HumanPrimitive:
 
         return lua_runtime.table_from(converted_result)
 
-    def multiple(self, items: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
+    def _multiple_without_policy(
+        self, items: Optional[list[dict[str, Any]]] = None
+    ) -> dict[str, Any]:
         """
         Request multiple inputs from human in a single interaction (BLOCKING).
 
@@ -916,9 +936,9 @@ class HumanPrimitive:
                 deploy(responses.target, responses.notes)
             end
         """
-        return self.inputs(items)
+        return self._inputs_without_policy(items)
 
-    def custom(self, options: Optional[dict[str, Any]] = None) -> Any:
+    def _custom_without_policy(self, options: Optional[dict[str, Any]] = None) -> Any:
         """
         Request custom component interaction from human (BLOCKING).
 
@@ -1006,6 +1026,94 @@ class HumanPrimitive:
         response = self.execution_context.checkpoint(checkpoint_fn, "hitl_custom")
 
         return self._validated_response_value(response.value, options, "custom")
+
+    def _policy_message_for(self, options_or_items: Any) -> str:
+        converted_options = self._convert_lua_to_python(options_or_items)
+        if isinstance(converted_options, str):
+            return converted_options
+        if isinstance(converted_options, dict):
+            return str(converted_options.get("message", "") or "")
+        if isinstance(converted_options, list):
+            return "; ".join(
+                str(item.get("message", "") or "")
+                for item in converted_options
+                if isinstance(item, dict)
+            )
+        return ""
+
+    def _interaction_under_policy(
+        self, interaction_kind: str, options_or_items: Any, interact: Any
+    ) -> Any:
+        from tactus.policy.procedure_code_actions import run_procedure_code_action_under_policy
+        from tactus.policy.vocabulary import HUMAN_ACTION_GROUP, human_interaction_action
+
+        policy_decision_point = (
+            self.policy_decision_point_provider()
+            if self.policy_decision_point_provider is not None
+            else None
+        )
+        if policy_decision_point is None:
+            return interact()
+        return run_procedure_code_action_under_policy(
+            policy_decision_point,
+            action_name=human_interaction_action(interaction_kind),
+            action_group=HUMAN_ACTION_GROUP,
+            input_arguments={"message": self._policy_message_for(options_or_items)},
+            perform_action=interact,
+            output_values_for_result=lambda interaction_result: policy_output_values_for(
+                interaction_kind, interaction_result
+            ),
+        )
+
+    def approve(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "approve", options, lambda: self._approve_without_policy(options)
+        )
+
+    def input(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "input", options, lambda: self._input_without_policy(options)
+        )
+
+    def review(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "review", options, lambda: self._review_without_policy(options)
+        )
+
+    def select(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "select", options, lambda: self._select_without_policy(options)
+        )
+
+    def inputs(self, items: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "inputs", items, lambda: self._inputs_without_policy(items)
+        )
+
+    def multiple(self, items: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "multiple", items, lambda: self._multiple_without_policy(items)
+        )
+
+    def notify(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "notify", options, lambda: self._notify_without_policy(options)
+        )
+
+    def escalate(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "escalate", options, lambda: self._escalate_without_policy(options)
+        )
+
+    def upload(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "upload", options, lambda: self._upload_without_policy(options)
+        )
+
+    def custom(self, options: Any = None) -> Any:
+        return self._interaction_under_policy(
+            "custom", options, lambda: self._custom_without_policy(options)
+        )
 
     def __repr__(self) -> str:
         return f"HumanPrimitive(config_keys={list(self.hitl_config.keys())})"

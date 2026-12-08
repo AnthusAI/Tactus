@@ -242,9 +242,104 @@ def test_restore_rebuilds_history_and_reports_changed_verdicts():
     assert not decision_point.request(tool_request("say_hello", name="Ryan")).allowed
 
 
-def test_only_declared_tools_are_governed():
+def test_declared_tools_and_built_in_actions_are_governed():
     decision_point, _ = build_decision_point()
 
     assert decision_point.governs_action("Tool", "say_hello")
+    assert decision_point.governs_action("Model", "model.call")
+    assert decision_point.governs_action("Human", "human.approve")
     assert not decision_point.governs_action("Tool", "some_mcp_tool")
-    assert not decision_point.governs_action("Model", "say_hello")
+
+
+STANDARD_CEDAR_POLICY = """
+@id("tools_only_for_greeter")
+permit (principal, action in Tactus::Action::"Tool", resource)
+when { context.tactus.agent == "greeter" };
+
+@id("any_model")
+permit (principal, action in Tactus::Action::"Model", resource);
+
+@id("small_transfers")
+forbid (principal, action == Tactus::Action::"transfer", resource)
+when { context.input.amount > 100 };
+"""
+
+
+def test_an_existing_cedar_policy_works_unchanged():
+    decision_point, _ = build_decision_point(STANDARD_CEDAR_POLICY)
+
+    small_transfer = decision_point.request(tool_request("transfer", amount=50))
+    large_transfer = decision_point.request(tool_request("transfer", amount=500))
+    other_agent_greeting = decision_point.request(
+        PolicyEvent("request", "say_hello", "reviewer", input_arguments={"name": "Ryan"})
+    )
+
+    assert small_transfer.allowed
+    assert large_transfer.deciding_rule_identifiers == ("small_transfers",)
+    assert not other_agent_greeting.allowed
+
+
+def test_model_response_output_is_visible_to_rules_over_history():
+    token_budget_policy = """
+@id("baseline")
+permit (principal, action, resource);
+
+@id("one_big_model_call")
+forbid (principal, action == Tactus::Action::"model.call", resource)
+when temporal {
+    formerly within 1h Tactus::Action::"model.call"::response{ output.output_tokens: 5000 }
+};
+"""
+    decision_point, _ = build_decision_point(token_budget_policy)
+    model_input = {"provider": "openai", "model": "gpt-4o-mini"}
+
+    first_call = decision_point.request(
+        PolicyEvent("request", "model.call", "greeter", "Model", model_input)
+    )
+    decision_point.record_outcome(
+        PolicyEvent(
+            "response",
+            "model.call",
+            "greeter",
+            "Model",
+            model_input,
+            {"input_tokens": 10, "output_tokens": 5000},
+        )
+    )
+    second_call = decision_point.request(
+        PolicyEvent("request", "model.call", "greeter", "Model", model_input)
+    )
+
+    assert first_call.allowed
+    assert second_call.deciding_rule_identifiers == ("one_big_model_call",)
+
+
+def test_rule_descriptions_are_added_to_denials():
+    described_policy = """
+@id("baseline")
+permit (principal, action, resource);
+
+@id("no_email")
+@description("Email is off; use \\"say_hello\\" instead")
+forbid (principal, action == Tactus::Action::"send_email", resource);
+"""
+    decision_point, _ = build_decision_point(described_policy)
+
+    email = decision_point.request(tool_request("send_email", to="a", body="b"))
+
+    assert email.denial_message() == (
+        'Denied by policy (author: no_email: Email is off; use "say_hello" instead)'
+    )
+
+
+def test_actions_from_a_sub_procedure_can_be_added_and_history_is_kept():
+    decision_point, _ = build_decision_point()
+    decision_point.request(tool_request("say_hello", name="Ryan"))
+    decision_point.record_outcome(tool_outcome("response", "say_hello", name="Ryan"))
+
+    decision_point.extend_with_actions(
+        [PolicyToolDeclaration("archive", {"properties": {"path": {"type": "string"}}})]
+    )
+
+    assert decision_point.request(tool_request("archive", path="a")).allowed
+    assert not decision_point.request(tool_request("say_hello", name="Ryan")).allowed

@@ -39,6 +39,10 @@ def test_generated_schema_declares_one_action_per_tool_in_the_tool_group():
     authorizer = dogwood.DogwoodAuthorizer("permit (principal, action, resource);", action_schema)
     assert set(authorizer.actions) == {
         "Tactus::Action::Tool",
+        "Tactus::Action::McpTool",
+        "Tactus::Action::Model",
+        "Tactus::Action::Procedure",
+        "Tactus::Action::Human",
         "Tactus::Action::say_hello",
         "Tactus::Action::transfer",
         "Tactus::Action::ping",

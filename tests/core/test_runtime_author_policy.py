@@ -121,6 +121,7 @@ async def test_inline_policy_is_enforced_and_decisions_are_logged(tmp_path, monk
         if isinstance(event, PolicyDecisionEvent)
     ]
     assert policy_decisions == [
+        ("model.call", "allow", ["baseline"]),
         ("say_hello", "allow", ["baseline"]),
         ("send_email", "deny", ["no_email"]),
         ("done", "allow", ["baseline"]),

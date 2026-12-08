@@ -40,6 +40,18 @@ def combined_policy_decision(
             for layer_decision in deciding_layer_decisions
             for rule_identifier in layer_decision.deciding_rule_identifiers
         ),
+        deciding_rule_descriptions=tuple(
+            rule_description
+            for layer_decision in deciding_layer_decisions
+            for rule_description in (
+                list(layer_decision.deciding_rule_descriptions)
+                + [""]
+                * (
+                    len(layer_decision.deciding_rule_identifiers)
+                    - len(layer_decision.deciding_rule_descriptions)
+                )
+            )
+        ),
         reason="; ".join(
             layer_decision.reason
             for layer_decision in deciding_layer_decisions
@@ -63,16 +75,55 @@ class LayeredPolicyDecisionPoint:
         *,
         event_sink: Optional[Callable[[Any], None]] = None,
         procedure_identifier_for_events: Optional[str] = None,
+        principal_identifier: Optional[str] = None,
+        procedure_name_for_events: Optional[str] = None,
+        call_depth_for_events: Optional[int] = None,
+        shared_decision_history: Optional[list[PolicyDecision]] = None,
     ):
         if not decision_points_by_layer_in_reporting_order:
             raise ValueError("A layered policy decision point needs at least one layer")
         self._decision_points_by_layer = list(decision_points_by_layer_in_reporting_order)
         self._event_sink = event_sink
         self._procedure_identifier_for_events = procedure_identifier_for_events
+        self._principal_identifier = principal_identifier
+        self._procedure_name_for_events = procedure_name_for_events
+        self._call_depth_for_events = call_depth_for_events
+        self._decision_history: list[PolicyDecision] = (
+            shared_decision_history if shared_decision_history is not None else []
+        )
 
     @property
     def layers(self) -> list[str]:
         return [layer for layer, _ in self._decision_points_by_layer]
+
+    @property
+    def layer_decision_points(self) -> list[tuple[str, PolicyDecisionPoint]]:
+        return list(self._decision_points_by_layer)
+
+    @property
+    def decision_history(self) -> list[PolicyDecision]:
+        return self._decision_history
+
+    @property
+    def principal_identifier(self) -> Optional[str]:
+        return self._principal_identifier
+
+    def _with_calling_procedure(self, policy_event: PolicyEvent) -> PolicyEvent:
+        if self._procedure_name_for_events is None and self._call_depth_for_events is None:
+            return policy_event
+        return dataclasses.replace(
+            policy_event,
+            procedure_name=(
+                policy_event.procedure_name
+                if policy_event.procedure_name is not None
+                else self._procedure_name_for_events
+            ),
+            call_depth=(
+                policy_event.call_depth
+                if policy_event.call_depth is not None
+                else self._call_depth_for_events
+            ),
+        )
 
     def decision_point_for_layer(self, layer: str) -> Optional[PolicyDecisionPoint]:
         for candidate_layer, decision_point in self._decision_points_by_layer:
@@ -87,12 +138,14 @@ class LayeredPolicyDecisionPoint:
         )
 
     def request(self, policy_event: PolicyEvent) -> PolicyDecision:
+        policy_event = self._with_calling_procedure(policy_event)
         layer_decisions = [
             self._layer_decision(layer, decision_point, policy_event)
             for layer, decision_point in self._decision_points_by_layer
             if decision_point.governs_action(policy_event.action_group, policy_event.action_name)
         ]
         decision = combined_policy_decision(policy_event.action_name, layer_decisions)
+        self._decision_history.append(decision)
         self._emit_decision_event(policy_event, decision)
         return decision
 
@@ -116,6 +169,7 @@ class LayeredPolicyDecisionPoint:
         return layer_decision
 
     def record_outcome(self, policy_event: PolicyEvent) -> None:
+        policy_event = self._with_calling_procedure(policy_event)
         for layer, decision_point in self._decision_points_by_layer:
             if not decision_point.governs_action(
                 policy_event.action_group, policy_event.action_name

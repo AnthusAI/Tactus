@@ -1,7 +1,7 @@
 --[[
 Example: Dogwood policy over a whole run
 
-The assistant can read notes and send email. Its policy:
+The secretary agent can read notes and send email. Its policy:
 - lets the agents use only approved models,
 - forbids email until a person has approved it in the last hour,
 - allows at most three emails in ten minutes,
@@ -36,7 +36,7 @@ send_email = Tool {
     end
 }
 
-assistant = Agent {
+secretary = Agent {
     provider = "openai",
     model = "gpt-4o-mini",
     system_prompt = "Read the notes the person asks for, draft a short email, and send it only when told to.",
@@ -78,24 +78,24 @@ Procedure {
     input = { recipient = field.string{default = "ryan@example.com"} },
     output = { approved = field.boolean{required = true} },
     function(input)
-        assistant({message = "Read notes.txt and draft an email to " .. input.recipient})
+        secretary({message = "Read notes.txt and draft an email to " .. input.recipient})
         local approved = Human.approve("Send the drafted email to " .. input.recipient .. "?")
         if approved then
-            assistant({message = "Send the email now."})
+            secretary({message = "Send the email now."})
         end
         return { approved = approved }
     end
 }
 
 Specifications([[
-Feature: A policy governs the assistant's whole run
+Feature: A policy governs the secretary's whole run
 
   Scenario: Email before approval is denied
-    Given the agent "assistant" responds with "Drafted."
-    And the agent "assistant" calls tool "read_notes" with args {"path": "notes.txt"}
-    And the agent "assistant" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
-    And the agent "assistant" responds with "Sent."
-    And the agent "assistant" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
+    Given the agent "secretary" responds with "Drafted."
+    And the agent "secretary" calls tool "read_notes" with args {"path": "notes.txt"}
+    And the agent "secretary" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
+    And the agent "secretary" responds with "Sent."
+    And the agent "secretary" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
     When the procedure runs
     Then the send_email tool call should be denied by policy rule "approve_before_email"
     And the send_email tool call should be permitted by policy rule "baseline"
@@ -103,28 +103,28 @@ Feature: A policy governs the assistant's whole run
 
   Scenario: A rejected approval does not unlock email
     Given the human rejects approval requests
-    And the agent "assistant" responds with "Drafted."
-    And the agent "assistant" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
+    And the agent "secretary" responds with "Drafted."
+    And the agent "secretary" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
     When the procedure runs
     Then the send_email tool should not be called
     And the output approved should be false
 
   Scenario: A fourth email in ten minutes is denied
-    Given the agent "assistant" responds with "Drafted."
-    And the agent "assistant" responds with "Sending."
-    And the agent "assistant" calls tool "send_email" with args {"to": "a@example.com", "body": "1"}
-    And the agent "assistant" calls tool "send_email" with args {"to": "b@example.com", "body": "2"}
-    And the agent "assistant" calls tool "send_email" with args {"to": "c@example.com", "body": "3"}
-    And the agent "assistant" calls tool "send_email" with args {"to": "d@example.com", "body": "4"}
+    Given the agent "secretary" responds with "Drafted."
+    And the agent "secretary" responds with "Sending."
+    And the agent "secretary" calls tool "send_email" with args {"to": "a@example.com", "body": "1"}
+    And the agent "secretary" calls tool "send_email" with args {"to": "b@example.com", "body": "2"}
+    And the agent "secretary" calls tool "send_email" with args {"to": "c@example.com", "body": "3"}
+    And the agent "secretary" calls tool "send_email" with args {"to": "d@example.com", "body": "4"}
     When the procedure runs
     Then the send_email tool should be called exactly 3 times
     And the send_email tool call should be denied by policy rule "three_emails_per_ten_minutes"
 
   Scenario: Reading the secrets file blocks email
-    Given the agent "assistant" responds with "Drafted."
-    And the agent "assistant" calls tool "read_notes" with args {"path": "secrets.txt"}
-    And the agent "assistant" responds with "Sending."
-    And the agent "assistant" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
+    Given the agent "secretary" responds with "Drafted."
+    And the agent "secretary" calls tool "read_notes" with args {"path": "secrets.txt"}
+    And the agent "secretary" responds with "Sending."
+    And the agent "secretary" calls tool "send_email" with args {"to": "ryan@example.com", "body": "Hi"}
     When the procedure runs
     Then the send_email tool call should be denied by policy rule "no_email_after_secrets"
 ]])

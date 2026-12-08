@@ -102,6 +102,7 @@ class TactusRuntime:
         operator_policy_file: Optional[Union[str, Path]] = None,
         operator_policy_source: Optional[str] = None,
         operator_policy_source_label: Optional[str] = None,
+        caller_policy_decision_point: Optional[Any] = None,
     ):
         """
         Initialize the Tactus runtime.
@@ -133,6 +134,7 @@ class TactusRuntime:
             operator_policy_file: Optional path to the operator's Dogwood policy file.
             operator_policy_source: Optional operator Dogwood policy text, instead of a file.
             operator_policy_source_label: Optional name for operator_policy_source in errors.
+            caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
         """
         if operator_policy_file is not None and operator_policy_source is not None:
             raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
@@ -238,6 +240,8 @@ class TactusRuntime:
         )
         self.operator_policy_source = operator_policy_source
         self.operator_policy_source_label = operator_policy_source_label
+        self.caller_policy_decision_point = caller_policy_decision_point
+        self.procedure_name_for_policy: Optional[str] = None
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
@@ -559,6 +563,9 @@ class TactusRuntime:
             logger.info("Step 7: Initializing HITL and checkpoint primitives")
             hitl_config = self.config.get("hitl", {})
             self.human_primitive = HumanPrimitive(self.execution_context, hitl_config)
+            self.human_primitive.policy_decision_point_provider = (
+                self._current_policy_decision_point
+            )
             self.step_primitive = StepPrimitive(self.execution_context)
             self.checkpoint_primitive = CheckpointPrimitive(self.execution_context)
             self.log_primitive = LogPrimitive(
@@ -585,6 +592,9 @@ class TactusRuntime:
                 max_depth=max_depth,
                 current_depth=self.recursion_depth,
             )
+            self.procedure_primitive.policy_decision_point_provider = (
+                self._current_policy_decision_point
+            )
             logger.debug("HITL, checkpoint, message history, and procedure primitives initialized")
 
             # 7.5. Initialize toolset registry
@@ -609,7 +619,7 @@ class TactusRuntime:
             # Setup models for ML inference
             await self._setup_models()
 
-            self._install_policy_layers()
+            await self._install_policy_layers()
 
             # 9. Inject primitives into Lua
             logger.info("Step 9: Injecting primitives into Lua environment")
@@ -965,7 +975,10 @@ class TactusRuntime:
         self.operator_policy_source_label = operator_policy_source_label(self.operator_policy_file)
         return operator_policy_text, self.operator_policy_source_label
 
-    def _install_policy_layers(self) -> None:
+    def _current_policy_decision_point(self) -> Optional[Any]:
+        return self.policy_decision_point
+
+    async def _install_policy_layers(self) -> None:
         from tactus.policy.decision_point import PolicyConfigurationError
         from tactus.policy.runtime_installation import (
             PolicyLayerSource,
@@ -973,7 +986,7 @@ class TactusRuntime:
         )
         from tactus.policy.vocabulary import AUTHOR_POLICY_LAYER, OPERATOR_POLICY_LAYER
 
-        procedure_name = (
+        procedure_name = self.procedure_name_for_policy or (
             Path(self.source_file_path).stem
             if self.source_file_path
             else (self.procedure_id or "procedure")
@@ -998,6 +1011,13 @@ class TactusRuntime:
                     source_label=str(self.source_file_path or procedure_name),
                 )
             )
+        if not policy_layer_sources and self.caller_policy_decision_point is None:
+            return
+        from tactus.policy.runtime_installation import tools_of_toolsets_listed_by_the_toolsets
+
+        listed_tools_by_toolset_identity = await tools_of_toolsets_listed_by_the_toolsets(
+            self.agents.values()
+        )
         try:
             self.policy_decision_point = install_policy_layers_on_agents(
                 policy_layer_sources=policy_layer_sources,
@@ -1007,6 +1027,9 @@ class TactusRuntime:
                 call_depth=self.recursion_depth,
                 event_sink=self.log_handler.log if self.log_handler else None,
                 procedure_identifier_for_events=self.procedure_id,
+                mcp_server_names=list((self.mcp_servers or {}).keys()),
+                caller_policy_decision_point=self.caller_policy_decision_point,
+                listed_tools_by_toolset_identity=listed_tools_by_toolset_identity,
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(
@@ -4325,7 +4348,9 @@ class TactusRuntime:
             ),
             operator_policy_source=self.operator_policy_source,
             operator_policy_source_label=self.operator_policy_source_label,
+            caller_policy_decision_point=self.policy_decision_point,
         )
+        runtime.procedure_name_for_policy = Path(procedure_name).stem
 
         logger.info(
             f"Created runtime for sub-procedure '{procedure_name}' "

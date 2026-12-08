@@ -3,7 +3,7 @@
   "title": "A rule can require human approval before an action",
   "description": "As an operator, I want to forbid an action unless a person approved it earlier in the run, so that Human.approve is enforced by policy and not only by the procedure's own control flow.\n\nFeature: Approval-gated actions\n\nScenario: Action denied before approval\n  Given a policy that forbids a tool unless a human approval was granted earlier in the run\n  When the agent calls the tool before any approval\n  Then the call is denied with the rule's identifier and description\n\nScenario: Action permitted after approval\n  Given the same policy\n  And a person approved the request through Human.approve\n  When the agent calls the tool\n  Then the call is permitted\n\nScenario: A rejection does not unlock the action\n  Given the same policy\n  And a person rejected the request\n  When the agent calls the tool\n  Then the call is denied\n\nScenario: Approval expires\n  Given a policy that requires the approval to be within the last hour\n  And the approval was granted more than an hour ago\n  When the agent calls the tool\n  Then the call is denied",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,17 @@
       "text": "Moved to core milestone 3 on 2026-12-07. Within one process the authorizer already holds the run's history, so this behaviour does not wait for durable history. Holding across suspend and resume is specified separately in tcts-9f5800 under core milestone 4.",
       "created_at": "2026-12-07T22:30:34.394979Z",
       "comment_type": "default"
+    },
+    {
+      "id": "e0f99eed-6e9f-4d97-9138-bdf0e70fb52e",
+      "author": "unknown",
+      "text": "Covered by example 82 scenarios and test_approval_unlocks_email / test_rejected_approval_does_not_unlock_email.",
+      "created_at": "2026-12-08T03:08:31.638844Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:45:47.856528Z",
-  "updated_at": "2026-12-07T22:30:34.407619Z",
+  "updated_at": "2026-12-08T03:08:31.648232Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

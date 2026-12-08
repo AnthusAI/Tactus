@@ -108,7 +108,7 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | an agent calls an MCP tool | `Tactus::Action::"<server>_<tool>"`, such as `"filesystem_read_file"` | `"McpTool"`, and `"mcp.<server>"` | the tool's arguments |
 | an agent calls its model | `Tactus::Action::"model.call"` | `"Model"` | `provider`, `model` |
 | procedure code calls a sub-procedure | `Tactus::Action::"procedure.call"` | `"Procedure"` | `name` |
-| procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"` | `"Human"` | `message` |
+| procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"`, `"human.upload"`, `"human.custom"` | `"Human"` | `message` |
 
 Tool actions are named exactly as the agent sees the tool:
 
@@ -239,7 +239,23 @@ forbid (principal, action == Tactus::Action::"procedure.call", resource)
 when { context.tactus.depth >= 2 };
 ```
 
-A sub-procedure is part of the same run. Its actions are decided by the calling procedure's policy and by the sub-procedure's own `Policy` block if it has one, and both must allow. They share one history, so a rule that counts emails counts the ones sent by sub-procedures too.
+A sub-procedure is part of the same run. Its actions are decided by the calling procedure's policy and by the sub-procedure's own `Policy` block if it has one, and both must allow. They share one history, so a rule that counts emails counts the ones sent by sub-procedures too, and a sub-procedure's rule that needs an approval sees an approval the caller already got.
+
+The calling procedure's policy is checked against the caller's own tools when the run starts, before any sub-procedure is loaded, so it cannot name a tool that only a sub-procedure has. To govern a sub-procedure's tools from the caller, use a group and the procedure's name:
+
+```
+@id("mailer_sends_no_mail")
+forbid (principal, action in Tactus::Action::"Tool", resource)
+when { context.tactus.procedure == "mailer" && context.tactus.agent == "sender" };
+```
+
+`context.tactus.procedure` is the name of the procedure file the action happens in, without `.tac`. A denial names the sub-procedure's own policy as `author (mailer)`, so you can tell which file's rule refused:
+
+```
+Denied by policy (author (mailer): approve_before_email)
+```
+
+An operator policy applies to sub-procedures too, with the same single history.
 
 ### Human interactions
 
@@ -613,7 +629,7 @@ A denied call does not count as the tool being called, so `should be called exac
 
 - `the <tool> tool call should be denied by policy rule "<rule id>"`
 - `the <tool> tool call should be permitted by policy rule "<rule id>"`
-- `the <action> action should be denied by policy rule "<rule id>"`, for any action, such as `model.call` or `human.approve`
+- `the <action> action should be denied by policy rule "<rule id>"` (or `permitted`), for any action, such as `model.call`, `human.approve` or `procedure.call`
 
 A mocked agent turn counts as one model call, so rules about models are tested without a provider. Mocked people approve by default; these steps change their answer for a scenario:
 

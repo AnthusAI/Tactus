@@ -40,6 +40,7 @@ class TactusTestContext:
         self.mocked = mocked  # Whether to use mocked dependencies
         self.mock_registry = None  # Unified mock registry for dependencies + HITL
         self.runtime = None
+        self.mocked_human_approval_answer: Optional[bool] = None
         self.execution_result: Optional[Dict] = None
         self._primitives: Dict[str, Any] = {}  # Captured primitives
         self._procedure_executed = False
@@ -185,6 +186,9 @@ class TactusTestContext:
             logger.info("Mock mode enabled - using UnifiedMockRegistry")
         else:
             hitl = MockHITLHandler()  # Auto-approve for tests
+
+        if self.mocked_human_approval_answer is not None:
+            hitl.default_responses["_type_approval"] = self.mocked_human_approval_answer
 
         log_handler = CLILogHandler()  # Capture cost events
 
@@ -366,6 +370,29 @@ class TactusTestContext:
             self.runtime.operator_policy_file = operator_policy_path
             self.runtime.operator_policy_source = None
             self.runtime.operator_policy_source_label = None
+
+    def answer_human_approval_requests_with(self, approved: bool) -> None:
+        self.mocked_human_approval_answer = approved
+        hitl_handler = getattr(self.runtime, "hitl_handler", None) if self.runtime else None
+        if hitl_handler is not None and hasattr(hitl_handler, "default_responses"):
+            hitl_handler.default_responses["_type_approval"] = approved
+
+    def policy_decisions_for_action(self, action_name: str) -> List[Dict]:
+        policy_decision_point = getattr(self.runtime, "policy_decision_point", None)
+        decision_history = getattr(policy_decision_point, "decision_history", None) or []
+        return [
+            {
+                "verdict": policy_decision.verdict,
+                "deciding_rules": [
+                    rule_identifier
+                    for layer_decision in (policy_decision.layer_decisions or (policy_decision,))
+                    for rule_identifier in layer_decision.deciding_rule_identifiers
+                ],
+                "reason": policy_decision.reason,
+            }
+            for policy_decision in decision_history
+            if policy_decision.action_name == action_name
+        ]
 
     def policy_decisions_for_tool(self, tool_name: str) -> List[Dict]:
         tool_prim = self._primitives.get("tool")

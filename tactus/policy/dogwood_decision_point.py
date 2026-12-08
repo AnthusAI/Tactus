@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -20,17 +22,19 @@ from tactus.policy.decision_point import (
     PolicyEvent,
     RecordedPolicyEvent,
 )
+from tactus.policy.lowered_policy_rules import LoweredPolicyRule, lowered_policy_rules
 from tactus.policy.policy_source_checks import describe_dogwood_diagnostic
 from tactus.policy.vocabulary import (
     AUTHOR_POLICY_LAYER,
     POLICY_NAMESPACE,
     PRINCIPAL_ENTITY_TYPE,
     REQUEST_EVENT_KIND,
+    RESPONSE_EVENT_KIND,
     RUN_ENTITY_TYPE,
-    TOOL_ACTION_GROUP,
     PolicyToolDeclaration,
     ToolInputDoesNotMatchDeclaration,
     build_tool_action_schema,
+    built_in_action_declarations,
     qualified_action_identifier,
     qualified_entity_type,
 )
@@ -66,6 +70,24 @@ def rule_identifiers_in_source_order(
     return rule_identifiers
 
 
+def declarations_by_name_with_built_in_actions(
+    tool_declarations: Sequence[PolicyToolDeclaration],
+) -> dict[str, PolicyToolDeclaration]:
+    declarations_by_name = {
+        declaration.name: declaration for declaration in built_in_action_declarations()
+    }
+    for tool_declaration in tool_declarations:
+        declarations_by_name[tool_declaration.name] = tool_declaration
+    return declarations_by_name
+
+
+@dataclass(frozen=True)
+class PolicyFittedToActions:
+    policy_source: str
+    additional_action_declarations: Sequence[PolicyToolDeclaration] = ()
+    rule_positions_as_written: Optional[Sequence[int]] = None
+
+
 class DogwoodPolicyDecisionPoint:
     def __init__(
         self,
@@ -82,15 +104,17 @@ class DogwoodPolicyDecisionPoint:
         procedure_identifier_for_events: Optional[str] = None,
         whole_seconds_clock: Callable[[], int] = whole_seconds_wall_clock,
         rule_positions_as_written: Optional[Sequence[int]] = None,
+        refit_policy_to_actions: Optional[
+            Callable[[Sequence[PolicyToolDeclaration]], PolicyFittedToActions]
+        ] = None,
+        additional_action_declarations: Sequence[PolicyToolDeclaration] = (),
     ):
         import dogwood
 
         self._dogwood = dogwood
-        self._policy_source = policy_source
-        self._tool_declarations_by_name = {
-            tool_declaration.name: tool_declaration for tool_declaration in tool_declarations
-        }
-        self._action_schema = build_tool_action_schema(list(tool_declarations))
+        self._lock = threading.RLock()
+        self._source_label = source_label
+        self._recorded_events: list[RecordedPolicyEvent] = []
         self._principal_identifier = principal_identifier
         self._run_identifier = run_identifier
         self._procedure_name = procedure_name
@@ -100,13 +124,30 @@ class DogwoodPolicyDecisionPoint:
         self._procedure_identifier_for_events = procedure_identifier_for_events
         self._whole_seconds_clock = whole_seconds_clock
         self._last_timestamp = 0
+        self._refit_policy_to_actions = refit_policy_to_actions
+        self._procedure_action_declarations = list(tool_declarations)
+        self._compile(
+            PolicyFittedToActions(
+                policy_source, tuple(additional_action_declarations), rule_positions_as_written
+            )
+        )
 
+    def _compile(self, fitted_policy: PolicyFittedToActions) -> None:
+        dogwood = self._dogwood
+        policy_source = fitted_policy.policy_source
+        tool_declarations_by_name = declarations_by_name_with_built_in_actions(
+            [
+                *fitted_policy.additional_action_declarations,
+                *self._procedure_action_declarations,
+            ]
+        )
+        action_schema = build_tool_action_schema(list(tool_declarations_by_name.values()))
         try:
-            validation_report = dogwood.validate(policy_source, self._action_schema)
+            validation_report = dogwood.validate(policy_source, action_schema)
         except dogwood.DogwoodError as validation_failure:
             raise PolicyConfigurationError(
                 [describe_dogwood_diagnostic(validation_failure.diagnostic, policy_source)],
-                source_label=source_label,
+                source_label=self._source_label,
             ) from validation_failure
         if not validation_report["passed"]:
             raise PolicyConfigurationError(
@@ -114,12 +155,22 @@ class DogwoodPolicyDecisionPoint:
                     describe_dogwood_diagnostic(validation_error, policy_source)
                     for validation_error in validation_report["errors"]
                 ],
-                source_label=source_label,
+                source_label=self._source_label,
             )
+        self._policy_source = policy_source
+        self._tool_declarations_by_name = tool_declarations_by_name
+        self._action_schema = action_schema
         self._rule_identifiers = rule_identifiers_in_source_order(
-            policy_source, self._action_schema, rule_positions_as_written
+            policy_source, action_schema, fitted_policy.rule_positions_as_written
         )
-        self._authorizer = dogwood.DogwoodAuthorizer(policy_source, self._action_schema)
+        self._lowered_rules = lowered_policy_rules(
+            dogwood.lower(policy_source, action_schema)["cedar_policies"]
+        )
+        self._authorizer = dogwood.DogwoodAuthorizer(policy_source, action_schema)
+
+    @property
+    def layer(self) -> str:
+        return self._layer
 
     @property
     def action_schema(self) -> str:
@@ -129,8 +180,49 @@ class DogwoodPolicyDecisionPoint:
     def rule_identifiers(self) -> list[str]:
         return list(self._rule_identifiers)
 
+    @property
+    def lowered_rules(self) -> list[LoweredPolicyRule]:
+        return list(self._lowered_rules)
+
+    @property
+    def recorded_events(self) -> list[RecordedPolicyEvent]:
+        with self._lock:
+            return list(self._recorded_events)
+
+    @property
+    def tool_declarations(self) -> list[PolicyToolDeclaration]:
+        return list(self._tool_declarations_by_name.values())
+
+    @property
+    def procedure_action_declarations(self) -> list[PolicyToolDeclaration]:
+        return list(self._procedure_action_declarations)
+
     def governs_action(self, action_group: str, action_name: str) -> bool:
-        return action_group == TOOL_ACTION_GROUP and action_name in self._tool_declarations_by_name
+        return action_name in self._tool_declarations_by_name
+
+    def action_groups_of(self, action_name: str) -> tuple[str, ...]:
+        return self._tool_declarations_by_name[action_name].action_groups
+
+    def extend_with_actions(self, additional_declarations: Sequence[PolicyToolDeclaration]) -> None:
+        with self._lock:
+            known_procedure_action_names = {
+                declaration.name for declaration in self._procedure_action_declarations
+            }
+            new_declarations = [
+                declaration
+                for declaration in additional_declarations
+                if declaration.name not in known_procedure_action_names
+            ]
+            if not new_declarations:
+                return
+            self._procedure_action_declarations.extend(new_declarations)
+            if self._refit_policy_to_actions is not None:
+                fitted_policy = self._refit_policy_to_actions(self._procedure_action_declarations)
+            else:
+                fitted_policy = PolicyFittedToActions(self._policy_source)
+            self._compile(fitted_policy)
+            recorded_events = list(self._recorded_events)
+            self._restore_holding_lock(recorded_events)
 
     def _next_timestamp(self) -> int:
         self._last_timestamp = max(self._whole_seconds_clock(), self._last_timestamp)
@@ -147,8 +239,16 @@ class DogwoodPolicyDecisionPoint:
         event_context: dict[str, Any] = {
             "tactus": {
                 "agent": policy_event.agent_name,
-                "procedure": self._procedure_name,
-                "depth": self._call_depth,
+                "procedure": (
+                    policy_event.procedure_name
+                    if policy_event.procedure_name is not None
+                    else self._procedure_name
+                ),
+                "depth": (
+                    policy_event.call_depth
+                    if policy_event.call_depth is not None
+                    else self._call_depth
+                ),
             },
             "system": {"now": {"__extn": {"fn": "datetime", "arg": request_time_text}}},
         }
@@ -166,9 +266,18 @@ class DogwoodPolicyDecisionPoint:
             },
             "context": event_context,
         }
+        logged_values: dict[str, Any] = {}
         if policy_input_record is not None:
             event_context["input"] = policy_input_record
-            dogwood_event["logged"] = {"input": policy_input_record}
+            logged_values["input"] = policy_input_record
+        if policy_event.kind == RESPONSE_EVENT_KIND:
+            policy_output_record = tool_declaration.policy_output_record_for(
+                dict(policy_event.output_values or {})
+            )
+            if policy_output_record is not None:
+                logged_values["output"] = policy_output_record
+        if logged_values:
+            dogwood_event["logged"] = logged_values
         return dogwood_event
 
     def _decision_from_authorizer_result(
@@ -190,12 +299,21 @@ class DogwoodPolicyDecisionPoint:
                 action_name,
                 authorizer_result["errors"],
             )
+        deciding_rule_descriptions = tuple(
+            (
+                self._lowered_rules[rule_position].description
+                if 0 <= rule_position < len(self._lowered_rules)
+                else ""
+            )
+            for rule_position in authorizer_result.get("determining_rules", [])
+        )
         if authorizer_result.get("allowed"):
             return PolicyDecision(
                 allowed=True,
                 action_name=action_name,
                 layer=self._layer,
                 deciding_rule_identifiers=deciding_rule_identifiers,
+                deciding_rule_descriptions=deciding_rule_descriptions,
             )
         if deciding_rule_identifiers:
             reason = ""
@@ -208,6 +326,7 @@ class DogwoodPolicyDecisionPoint:
             action_name=action_name,
             layer=self._layer,
             deciding_rule_identifiers=deciding_rule_identifiers,
+            deciding_rule_descriptions=deciding_rule_descriptions,
             reason=reason,
         )
 
@@ -217,8 +336,21 @@ class DogwoodPolicyDecisionPoint:
         )
 
     def request(self, policy_event: PolicyEvent) -> PolicyDecision:
+        with self._lock:
+            return self._request_holding_lock(policy_event)
+
+    def _request_holding_lock(self, policy_event: PolicyEvent) -> PolicyDecision:
+        if policy_event.action_name not in self._tool_declarations_by_name:
+            decision = self._failed_closed_decision(
+                policy_event.action_name,
+                f'{POLICY_NAMESPACE}::Action::"{policy_event.action_name}" '
+                "is not an action this policy knows",
+            )
+            self._emit_decision_event(policy_event, decision)
+            return decision
+        timestamp = self._next_timestamp()
         try:
-            dogwood_event = self._dogwood_event_for(policy_event, self._next_timestamp())
+            dogwood_event = self._dogwood_event_for(policy_event, timestamp)
         except ToolInputDoesNotMatchDeclaration as input_mismatch:
             decision = self._failed_closed_decision(policy_event.action_name, str(input_mismatch))
         else:
@@ -230,14 +362,23 @@ class DogwoodPolicyDecisionPoint:
             decision = self._decision_from_authorizer_result(
                 policy_event.action_name, authorizer_result
             )
+            if authorizer_result is not None:
+                self._recorded_events.append(
+                    RecordedPolicyEvent(policy_event, timestamp, decision.verdict)
+                )
         self._emit_decision_event(policy_event, decision)
         return decision
 
     def record_outcome(self, policy_event: PolicyEvent) -> None:
+        with self._lock:
+            self._record_outcome_holding_lock(policy_event)
+
+    def _record_outcome_holding_lock(self, policy_event: PolicyEvent) -> None:
+        if policy_event.action_name not in self._tool_declarations_by_name:
+            return
+        timestamp = self._next_timestamp()
         try:
-            self._authorizer.is_authorized(
-                self._dogwood_event_for(policy_event, self._next_timestamp())
-            )
+            self._authorizer.is_authorized(self._dogwood_event_for(policy_event, timestamp))
         except Exception:
             logger.warning(
                 "[POLICY] Could not add %s %s to policy history",
@@ -246,13 +387,21 @@ class DogwoodPolicyDecisionPoint:
                 exc_info=True,
             )
             return
+        self._recorded_events.append(RecordedPolicyEvent(policy_event, timestamp))
         self._emit_history_event(policy_event)
 
     def restore(self, recorded_events: Sequence[RecordedPolicyEvent]) -> list[str]:
+        with self._lock:
+            return self._restore_holding_lock(recorded_events)
+
+    def _restore_holding_lock(self, recorded_events: Sequence[RecordedPolicyEvent]) -> list[str]:
         self._authorizer.reset()
         self._last_timestamp = 0
+        self._recorded_events = []
         verdict_mismatches = []
         for recorded_event in recorded_events:
+            if recorded_event.event.action_name not in self._tool_declarations_by_name:
+                continue
             self._last_timestamp = max(self._last_timestamp, recorded_event.timestamp)
             try:
                 authorizer_result = self._authorizer.is_authorized(
@@ -264,6 +413,7 @@ class DogwoodPolicyDecisionPoint:
                     f"could not be restored: {restore_error}"
                 )
                 continue
+            self._recorded_events.append(recorded_event)
             if (
                 recorded_event.event.kind != REQUEST_EVENT_KIND
                 or recorded_event.recorded_verdict is None

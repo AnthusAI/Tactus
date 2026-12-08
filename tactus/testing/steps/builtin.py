@@ -111,6 +111,16 @@ def register_tool_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r'the (?P<action>[-\w.]+) action should be (?P<verdict_word>denied|permitted) by policy rule "(?P<rule>[^"]+)"',
+        step_action_decided_by_policy_rule,
+    )
+
+    registry.register(
+        r"the human (?P<answer>approves|rejects) approval requests",
+        step_human_answers_approval_requests,
+    )
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called at least (?P<n>\d+) time",
         step_tool_called_at_least,
     )
@@ -149,6 +159,37 @@ def step_tool_called(context: Any, tool: str) -> None:
 def step_tool_not_called(context: Any, tool: str) -> None:
     """Check if a tool was not called."""
     assert not context.tool_called(tool), f"Tool '{tool}' was called but shouldn't be"
+
+
+def step_human_answers_approval_requests(context: Any, answer: str) -> None:
+    context.answer_human_approval_requests_with(answer == "approves")
+
+
+def step_action_decided_by_policy_rule(
+    context: Any, action: str, verdict_word: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    policy_decisions = context.policy_decisions_for_action(action)
+    matching_decisions = [
+        policy_decision
+        for policy_decision in policy_decisions
+        if policy_decision["verdict"] == expected_verdict
+        and rule in policy_decision["deciding_rules"]
+    ]
+    if matching_decisions:
+        return
+    observed_decisions = (
+        "; ".join(
+            f"{policy_decision['verdict']} by "
+            f"{', '.join(policy_decision['deciding_rules']) or policy_decision['reason']}"
+            for policy_decision in policy_decisions
+        )
+        or "no policy decisions"
+    )
+    raise AssertionError(
+        f"Expected the '{action}' action to be {verdict_word} by policy rule '{rule}', "
+        f"but saw: {observed_decisions}"
+    )
 
 
 def step_tool_call_decided_by_policy_rule(

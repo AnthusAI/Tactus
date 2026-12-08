@@ -3,16 +3,24 @@
   "title": "A policy governs MCP tool calls",
   "description": "As an operator, I want MCP tools governed like declared tools, so that connecting a server does not open an ungoverned path.\n\nFeature: Policy-enforced MCP tool calls\n\nScenario: Forbidden MCP tool is denied\n  Given a policy that forbids one tool of an MCP server\n  When an agent calls that tool\n  Then the call is denied with the rule's identifier and the server is not called\n\nScenario: MCP tools appear in the generated schema\n  Given a procedure that uses an MCP toolset\n  When the action schema is generated\n  Then it contains an action for each tool the server lists\n\nScenario: The limit is stated\n  Given the usage page\n  When a reader looks for what policy covers for MCP\n  Then it says policy governs calls to a server and not what the server process does",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": "tcts-f12e0b8a-b637-4216-910e-8fa654e13b30",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "874d2f6b-5592-40c6-a34b-64255ac271f3",
+      "author": "unknown",
+      "text": "Tested against a real stdio MCP server (FastMCP from the mcp package): rules by tool name and by server group. Fixed a milestone 1 gap on the way: MCP-bridged tools now take their input schema from the MCP definition, so their arguments are no longer rejected as undeclared.",
+      "created_at": "2026-12-08T03:08:30.126566Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-07T22:30:27.484052Z",
-  "updated_at": "2026-12-07T22:30:27.484367Z",
+  "updated_at": "2026-12-08T03:08:30.139519Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -28,6 +28,9 @@ Feature: Dogwood author policy on agent tool calls
       @id("allow_email")
       permit (principal, action == Tactus::Action::"send_email", resource);
 
+      @id("models")
+      permit (principal, action in Tactus::Action::"Model", resource);
+
       @id("no_email")
       forbid (principal, action == Tactus::Action::"send_email", resource);
       """
@@ -40,6 +43,9 @@ Feature: Dogwood author policy on agent tool calls
       """
       @id("greet")
       permit (principal, action == Tactus::Action::"say_hello", resource);
+
+      @id("models")
+      permit (principal, action in Tactus::Action::"Model", resource);
       """
     And the greeter agent will call done with {"reason": "Finished"}
     When the greeter procedure runs
