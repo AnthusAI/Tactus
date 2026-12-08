@@ -3,7 +3,7 @@
   "title": "Human approvals and inputs are recorded as events a rule can depend on",
   "description": "As an operator, I want a person's approval or rejection recorded in the run's policy history, so that a rule can require it.\n\nFeature: Human interactions in policy history\n\nScenario: Approval is recorded\n  Given a run under a policy\n  When a person approves a request through Human.approve\n  Then the policy history has a response event marked approved\n\nScenario: Rejection is recorded\n  Given a run under a policy\n  When a person rejects the request\n  Then the policy history has a response event marked not approved\n\nScenario: Approval is visible to the agent's later request\n  Given an approval recorded by the procedure\n  When an agent's tool call is decided by a rule that requires a recent approval\n  Then the approval counts",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "human.approve records output.approved, human.review records output.decision; human.input values are never recorded. Added human.upload and human.custom to cover every Human method.",
       "created_at": "2026-12-08T03:08:31.121780Z",
       "comment_type": "default"
+    },
+    {
+      "id": "d90d664f-a7cb-402a-aeca-4f80d9909f6b",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:20:02.890129Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:28.472623Z",
-  "updated_at": "2026-12-08T03:08:31.133203Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:20:02.957975Z",
+  "closed_at": "2026-12-08T12:20:02.957643Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

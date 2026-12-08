@@ -22,10 +22,24 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges. Export bundles are checked with dogwood.replay from the Python package; the dogwood command-line tool itself could not be installed in the build environment, so a CLI replay is still unverified.",
       "created_at": "2026-12-08T11:19:02.979808Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2458d765-8cf5-43c4-81cc-ab9fe9347ede",
+      "author": "unknown",
+      "text": "Export verified against dogwood.replay (dogwood-aws 1.2.0) in tests and by hand; the dogwood command-line tool itself could not be installed in the cloud session (cargo install blocked), so the CLI check is still open.",
+      "created_at": "2026-12-08T12:20:17.476513Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "9532e56b-91f6-45c2-be1f-dc0f31b25bbc",
+      "author": "unknown",
+      "text": "Export verified against dogwood.replay (dogwood-aws 1.2.0) in tests and by hand; the dogwood command-line tool itself could not be installed in the cloud session (cargo install blocked), so the CLI check is still open.",
+      "created_at": "2026-12-08T12:20:21.783715Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:41.283691Z",
-  "updated_at": "2026-12-08T11:19:02.994023Z",
+  "updated_at": "2026-12-08T12:20:21.802575Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

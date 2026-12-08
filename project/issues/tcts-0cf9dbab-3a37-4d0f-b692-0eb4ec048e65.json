@@ -3,7 +3,7 @@
   "title": "Extend the decision point to model, MCP, sub-procedure and human call sites",
   "description": "Add the request and outcome calls at: the model call, through the existing model-attempt authority so the decision is made before provider contact; MCP tool calls (tactus/adapters/mcp.py and mcp_manager.py); the Procedure primitive's sub-procedure call; the Human primitive's interactions. Extend the generated schema with the action groups named in the mapping note (tcts-2e8c2a). Update docs/POLICY.md first with one example per action kind and send it to Ryan before implementing. File paths are from the earlier plan and the review; re-check each before editing.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Model calls: DSPyAgentHandle._model_call_under_policy wraps the provider attempt (streaming and non-streaming) and the mock turn; decided before the provider attempt starts, so before any contact whether or not a model-attempt authority is configured. MCP: runtime_installation reads MCP toolsets (get_tools / tool_def / _mcp_input_schema) and declares tools in groups McpTool and mcp.<server>. Sub-procedures: ProcedurePrimitive.run and spawn request procedure.call. Human: every HumanPrimitive interaction goes through procedure_code_actions.run_procedure_code_action_under_policy.",
       "created_at": "2026-12-08T03:08:29.112913Z",
       "comment_type": "default"
+    },
+    {
+      "id": "ed216ae0-5818-4bc4-9d46-4b995f4fb170",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:48.336750Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:29.500951Z",
-  "updated_at": "2026-12-08T03:08:29.124521Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:48.408074Z",
+  "closed_at": "2026-12-08T12:19:48.407739Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

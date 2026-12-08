@@ -3,7 +3,7 @@
   "title": "Add an append-only policy event log to the storage protocol and the file backend",
   "description": "Add append and load operations for policy events to the storage protocol (tactus/protocols/storage.py) and implement them for the file backend as one line per event, flushed before the action runs. Do not store the log inside the run metadata, which is rewritten whole on each save. A backend without the operations fails with a clear error when a policy is present and is unaffected otherwise. Blocked by the design task tcts-459fb5.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:47.608704Z",
       "comment_type": "default"
+    },
+    {
+      "id": "43f3096e-a5f2-4523-ac38-fc857591e3e9",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:20:06.637157Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:37.590058Z",
-  "updated_at": "2026-12-08T11:18:47.621673Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:20:06.698315Z",
+  "closed_at": "2026-12-08T12:20:06.697998Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

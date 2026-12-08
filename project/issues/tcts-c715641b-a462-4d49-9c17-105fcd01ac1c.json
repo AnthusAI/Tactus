@@ -3,7 +3,7 @@
   "title": "Write the usage page and one runnable example before any implementation",
   "description": "Ryan reviews by reading usage documentation. Before any code in this milestone, write docs/POLICY.md as it will read when the milestone is done, and one example procedure with a Specification block showing a permitted tool call, a denied tool call, and a rule that depends on an earlier tool call. The page states the Tier 1 promise in these words: policy governs what agents do. It states what is not covered yet: what an allowed tool does internally, anything procedure code does directly, and history across suspend and resume. It leads with the baseline permit pattern, because a policy denies everything it does not permit. Send it to Ryan and wait for his approval before the implementation tasks start. Update it as later milestones land.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Ryan approved the page and example on 2026-12-07 (\"I love it. Proceed.\"), including the three proposals (principal/resource/context names, the two new test steps, mocked agents going through policy). Page updated during the build: field type table, Policy { from = ... }, real error format, tactus validate checks syntax only.",
       "created_at": "2026-12-07T23:21:09.613086Z",
       "comment_type": "default"
+    },
+    {
+      "id": "53b039a0-5626-48eb-95c3-89a148446d87",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:20:07.783536Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T18:55:07.850582Z",
-  "updated_at": "2026-12-07T23:21:09.623682Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:20:07.871348Z",
+  "closed_at": "2026-12-08T12:20:07.870894Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

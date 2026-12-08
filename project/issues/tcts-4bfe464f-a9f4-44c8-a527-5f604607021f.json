@@ -3,7 +3,7 @@
   "title": "A step that really runs again is decided again, and a cached step is not",
   "description": "As an operator, I want the policy history to match what actually happened, so that resuming neither double-counts nor skips a decision.\n\nFeature: Policy decisions on resume\n\nScenario: A checkpointed step is not decided twice\n  Given a step whose result is returned from the checkpoint record on resume\n  When the run resumes\n  Then no new policy event is written for it\n\nScenario: A step outside a checkpoint is decided again\n  Given an action that executes again on resume\n  When the run resumes\n  Then a new request is decided and recorded\n\nScenario: A crash between request and outcome is visible\n  Given a run that stopped after a request was recorded and before its outcome\n  When the history is rebuilt\n  Then the attempt is present with no outcome",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:45.483873Z",
       "comment_type": "default"
+    },
+    {
+      "id": "fc4d482b-4ea4-41e4-9025-31b022ada266",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:54.028120Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:38.554625Z",
-  "updated_at": "2026-12-08T11:18:45.497515Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:54.087814Z",
+  "closed_at": "2026-12-08T12:19:54.087484Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

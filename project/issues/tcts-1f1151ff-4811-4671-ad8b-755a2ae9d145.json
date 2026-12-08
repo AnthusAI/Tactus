@@ -3,7 +3,7 @@
   "title": "A recorded run can be replayed against a changed policy",
   "description": "As an operator, I want to replay a past run against a new policy, so that I can see what the change would have allowed or denied before I deploy it.\n\nFeature: Policy replay\n\nScenario: Unchanged policy reproduces the recorded decisions\n  Given a recorded run that was governed by a policy\n  When the operator replays the run against the same policy\n  Then every decision matches the recorded decision\n\nScenario: Changed policy reports the differences\n  Given a recorded run in which a tool call was permitted\n  And a new policy that forbids that tool\n  When the operator replays the run against the new policy\n  Then the report lists that tool call as now denied, with the rule that denies it\n\nScenario: Replay makes no calls\n  Given a recorded run that called models and tools\n  When the operator replays it against a policy\n  Then no model or tool is called",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -26,11 +26,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:51.446065Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2f8e8868-5058-43c0-b24e-3926db2747b7",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:48.889042Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:45:44.504982Z",
-  "updated_at": "2026-12-08T11:18:51.455926Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:48.950158Z",
+  "closed_at": "2026-12-08T12:19:48.949822Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

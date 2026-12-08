@@ -3,7 +3,7 @@
   "title": "A policy governs tools and host functions called directly by procedure code",
   "description": "As an operator, I want a tool call decided the same whether an agent or the procedure's own code makes it, so that there is no ungoverned way to call a tool.\n\nFeature: Policy-enforced direct calls\n\nScenario: Direct tool call is denied\n  Given a policy that forbids a tool\n  When procedure code calls that tool directly\n  Then the call fails with a policy error naming the rule\n\nScenario: Host function call is denied\n  Given a policy that forbids a host function\n  When procedure code calls it through Host.call\n  Then the call fails with a policy error naming the rule\n\nScenario: Direct calls share the run's history\n  Given a rule that caps a tool's calls\n  When the agent and the procedure code both call it\n  Then both are counted",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:56.108842Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c79ed770-bf5f-426e-b45e-7f109e5144db",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:58.883062Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:43.754179Z",
-  "updated_at": "2026-12-08T11:18:56.118737Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:58.968044Z",
+  "closed_at": "2026-12-08T12:19:58.967570Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
