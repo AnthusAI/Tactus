@@ -93,19 +93,24 @@ async def inspect_procedure_policy(
     warning_collector = PolicyWarningCollector()
     policy_logger = logging.getLogger("tactus.policy")
     policy_logger.addHandler(warning_collector)
+    runtime_logger = logging.getLogger("tactus.core.runtime")
+    previous_runtime_logger_level = runtime_logger.level
+    runtime_logger.setLevel(logging.CRITICAL)
     previous_mock_mode = os.environ.get("TACTUS_MOCK_MODE")
     os.environ["TACTUS_MOCK_MODE"] = "1"
     try:
         execution_result = await runtime.execute(procedure_file.read_text(), format="lua")
     finally:
         policy_logger.removeHandler(warning_collector)
+        runtime_logger.setLevel(previous_runtime_logger_level)
         if previous_mock_mode is None:
             os.environ.pop("TACTUS_MOCK_MODE", None)
         else:
             os.environ["TACTUS_MOCK_MODE"] = previous_mock_mode
     inspected_policy.warnings = warning_collector.collected_warnings
     if not execution_result.get("success"):
-        inspected_policy.error = str(execution_result.get("error") or "the procedure did not load")
+        error_text = str(execution_result.get("error") or "the procedure did not load")
+        inspected_policy.error = error_text.removeprefix("Unexpected error: ")
         return inspected_policy
     layered_decision_point = runtime.policy_decision_point
     if layered_decision_point is not None:

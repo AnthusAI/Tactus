@@ -83,10 +83,21 @@ class ToolHandle:
             local result = my_tool:call({arg1 = "value"})
         """
         logger.debug("ToolHandle.call('%s') with args: %s", self.name, args)
+        normalized_arguments = self._normalize_tool_arguments(args)
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+        from tactus.policy.vocabulary import TOOL_ACTION_GROUP
 
+        return run_under_the_current_procedure_policy(
+            action_name=self.name,
+            action_group=TOOL_ACTION_GROUP,
+            input_arguments=(
+                normalized_arguments if isinstance(normalized_arguments, dict) else {}
+            ),
+            perform_action=lambda: self._call_without_policy(normalized_arguments),
+        )
+
+    def _call_without_policy(self, normalized_arguments: Any) -> Any:
         try:
-            # Convert Lua table to Python dict if needed
-            normalized_arguments = self._normalize_tool_arguments(args)
 
             # Execute the implementation
             # Try **kwargs first (MCP tool wrappers), fall back to single-arg

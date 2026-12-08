@@ -19,20 +19,33 @@ MCP_TOOL_ACTION_GROUP = "McpTool"
 MODEL_ACTION_GROUP = "Model"
 PROCEDURE_ACTION_GROUP = "Procedure"
 HUMAN_ACTION_GROUP = "Human"
+FILE_ACTION_GROUP = "File"
+WEB_ACTION_GROUP = "Web"
+HOST_ACTION_GROUP = "Host"
+COMMAND_ACTION_GROUP = "Command"
+PYTHON_FUNCTION_ACTION_GROUP = "PythonFunction"
 RESERVED_ACTION_GROUPS = (
     TOOL_ACTION_GROUP,
     MCP_TOOL_ACTION_GROUP,
     MODEL_ACTION_GROUP,
     PROCEDURE_ACTION_GROUP,
     HUMAN_ACTION_GROUP,
-    "File",
-    "Web",
-    "Host",
+    FILE_ACTION_GROUP,
+    WEB_ACTION_GROUP,
+    HOST_ACTION_GROUP,
+    COMMAND_ACTION_GROUP,
+    PYTHON_FUNCTION_ACTION_GROUP,
 )
-DECLARED_ACTION_GROUPS = RESERVED_ACTION_GROUPS[:5]
+DECLARED_ACTION_GROUPS = RESERVED_ACTION_GROUPS
+OPERATOR_PERMIT_REQUIRED_ACTION_GROUPS = (COMMAND_ACTION_GROUP, PYTHON_FUNCTION_ACTION_GROUP)
 
 MODEL_CALL_ACTION = "model.call"
+MODEL_PREDICT_ACTION = "model.predict"
 PROCEDURE_CALL_ACTION = "procedure.call"
+FILE_READ_ACTION = "file.read"
+FILE_WRITE_ACTION = "file.write"
+WEB_ACTIONS = ("web.search", "web.synthesize", "web.research")
+HOST_CALL_ACTION = "host.call"
 HUMAN_INTERACTION_KINDS = (
     "approve",
     "input",
@@ -301,13 +314,25 @@ class PolicyToolDeclaration:
         }
         return output_record_type.policy_value_for(declared_output_values)
 
+    @property
+    def accepts_any_arguments(self) -> bool:
+        additional_properties = (self.input_json_schema or {}).get("additionalProperties")
+        return additional_properties is True or isinstance(additional_properties, Mapping)
+
     def policy_input_record_for(self, tool_arguments: Mapping[str, Any]) -> Optional[dict]:
         input_record_type = self.input_record_type
+        tool_arguments = tool_arguments or {}
+        if input_record_type is not None and self.accepts_any_arguments:
+            tool_arguments = {
+                argument_name: argument_value
+                for argument_name, argument_value in tool_arguments.items()
+                if argument_name in input_record_type.field_types
+            }
         if input_record_type is None:
-            if tool_arguments:
+            if tool_arguments and not self.accepts_any_arguments:
                 raise ToolInputHasUndeclaredField(sorted(tool_arguments)[0])
             return None
-        return input_record_type.policy_value_for(tool_arguments or {})
+        return input_record_type.policy_value_for(tool_arguments)
 
 
 TACTUS_CONTEXT_TYPE_NAME = "TactusContext"
@@ -334,6 +359,20 @@ def built_in_action_declarations() -> list[PolicyToolDeclaration]:
         PolicyToolDeclaration(
             PROCEDURE_CALL_ACTION, string_fields_schema("name"), (PROCEDURE_ACTION_GROUP,)
         ),
+        PolicyToolDeclaration(
+            MODEL_PREDICT_ACTION, string_fields_schema("name", "type"), (MODEL_ACTION_GROUP,)
+        ),
+        PolicyToolDeclaration(FILE_READ_ACTION, string_fields_schema("path"), (FILE_ACTION_GROUP,)),
+        PolicyToolDeclaration(
+            FILE_WRITE_ACTION, string_fields_schema("path"), (FILE_ACTION_GROUP,)
+        ),
+        PolicyToolDeclaration(HOST_CALL_ACTION, string_fields_schema("name"), (HOST_ACTION_GROUP,)),
+        *[
+            PolicyToolDeclaration(
+                web_action, string_fields_schema("provider", "query"), (WEB_ACTION_GROUP,)
+            )
+            for web_action in WEB_ACTIONS
+        ],
     ]
     human_outputs_by_kind = {
         "approve": {"properties": {"approved": {"type": "boolean"}}},

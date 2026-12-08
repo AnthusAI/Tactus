@@ -322,6 +322,8 @@ permit (principal, action == Tactus::Action::"convert_pdf", resource);
 
 A procedure with no policy at all runs these tools as before.
 
+A `cli.` tool passes whatever arguments it is given to the program, so it declares no input fields, and a rule cannot look at its `context.input`. Any tool that accepts arbitrary arguments is treated the same way: the policy sees only the fields the tool declares, instead of denying the call for the fields it does not.
+
 #### Host functions
 
 An application that embeds Tactus can register Python modules for procedures to `require` (see [SANDBOXING.md](SANDBOXING.md#host-registered-python-modules)). Under a policy, every call into such a module is a `host.call` action named by its dotted path, such as `primus.score.info`, as is every `Host.call("host.ping")` through the broker:

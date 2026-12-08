@@ -638,7 +638,10 @@ class TactusRuntime:
 
             # 10. Execute workflow (may raise ProcedureWaitingForHuman)
             logger.info("Step 10: Executing Lua workflow")
-            workflow_result = self._execute_workflow()
+            from tactus.policy.procedure_code_policy import procedure_code_governed_by
+
+            with procedure_code_governed_by(self.policy_decision_point):
+                workflow_result = self._execute_workflow()
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):
@@ -993,6 +996,28 @@ class TactusRuntime:
         self.operator_policy_source_label = operator_policy_source_label(self.operator_policy_file)
         return operator_policy_text, self.operator_policy_source_label
 
+    def _procedure_code_toolsets_and_action_groups_for_policy(
+        self,
+    ) -> tuple[list[Any], dict[str, tuple[str, ...]]]:
+        from tactus.policy.vocabulary import COMMAND_ACTION_GROUP, PYTHON_FUNCTION_ACTION_GROUP
+
+        lua_tool_specifications = (
+            getattr(self.registry, "lua_tools", None) or {} if self.registry else {}
+        )
+        procedure_code_toolsets = [
+            self.toolset_registry[tool_name]
+            for tool_name in lua_tool_specifications
+            if tool_name in (self.toolset_registry or {})
+        ]
+        additional_action_groups_by_tool_name: dict[str, tuple[str, ...]] = {}
+        for tool_name, tool_specification in lua_tool_specifications.items():
+            tool_source = str((tool_specification or {}).get("source") or "")
+            if tool_source.startswith("cli."):
+                additional_action_groups_by_tool_name[tool_name] = (COMMAND_ACTION_GROUP,)
+            elif tool_source.startswith("plugin."):
+                additional_action_groups_by_tool_name[tool_name] = (PYTHON_FUNCTION_ACTION_GROUP,)
+        return procedure_code_toolsets, additional_action_groups_by_tool_name
+
     def _current_policy_decision_point(self) -> Optional[Any]:
         return self.policy_decision_point
 
@@ -1034,8 +1059,13 @@ class TactusRuntime:
             return
         from tactus.policy.runtime_installation import tools_of_toolsets_listed_by_the_toolsets
 
+        from tactus.policy.runtime_installation import ToolsetsOfProcedureCode
+
+        procedure_code_toolsets, additional_action_groups_by_tool_name = (
+            self._procedure_code_toolsets_and_action_groups_for_policy()
+        )
         listed_tools_by_toolset_identity = await tools_of_toolsets_listed_by_the_toolsets(
-            self.agents.values()
+            [*self.agents.values(), ToolsetsOfProcedureCode(procedure_code_toolsets)]
         )
         try:
             self.policy_decision_point = install_policy_layers_on_agents(
@@ -1053,6 +1083,8 @@ class TactusRuntime:
                 procedure_identifier_for_history=self.procedure_id,
                 run_identifier_for_history=self.run_id,
                 accept_changed_policy=self.accept_changed_policy,
+                procedure_code_toolsets=procedure_code_toolsets,
+                additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(

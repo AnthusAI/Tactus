@@ -14,6 +14,12 @@ import dataclasses
 import logging
 from typing import Any, Callable, Optional, Sequence
 
+from tactus.policy.vocabulary import (
+    COMMAND_ACTION_GROUP,
+    OPERATOR_POLICY_LAYER,
+    POLICY_NAMESPACE,
+    PYTHON_FUNCTION_ACTION_GROUP,
+)
 from tactus.policy.decision_point import (
     PolicyDecision,
     PolicyDecisionPoint,
@@ -157,6 +163,9 @@ class LayeredPolicyDecisionPoint:
             for layer, decision_point in self._decision_points_by_layer
             if decision_point.governs_action(policy_event.action_group, policy_event.action_name)
         ]
+        missing_operator_permit = self._decision_for_missing_operator_permit(policy_event)
+        if missing_operator_permit is not None:
+            layer_decisions.insert(0, missing_operator_permit)
         decision = combined_policy_decision(policy_event.action_name, layer_decisions)
         try:
             self._append_to_policy_history_journal(
@@ -181,6 +190,40 @@ class LayeredPolicyDecisionPoint:
         self._decision_history.append(decision)
         self._emit_decision_event(policy_event, decision)
         return decision
+
+    def _action_groups_of(self, action_name: str) -> set[str]:
+        action_groups: set[str] = set()
+        for _, decision_point in self._decision_points_by_layer:
+            action_groups_of = getattr(decision_point, "action_groups_of", None)
+            if action_groups_of is None:
+                continue
+            try:
+                action_groups.update(action_groups_of(action_name))
+            except KeyError:
+                continue
+        return action_groups
+
+    def _decision_for_missing_operator_permit(
+        self, policy_event: PolicyEvent
+    ) -> Optional[PolicyDecision]:
+        if OPERATOR_POLICY_LAYER in self.layers:
+            return None
+        action_groups = self._action_groups_of(policy_event.action_name)
+        if COMMAND_ACTION_GROUP in action_groups:
+            what_the_action_runs = "a program"
+        elif PYTHON_FUNCTION_ACTION_GROUP in action_groups:
+            what_the_action_runs = "a Python function"
+        else:
+            return None
+        return PolicyDecision(
+            allowed=False,
+            action_name=policy_event.action_name,
+            layer=OPERATOR_POLICY_LAYER,
+            reason=(
+                f'no operator policy permits {POLICY_NAMESPACE}::Action::"'
+                f'{policy_event.action_name}", which runs {what_the_action_runs}'
+            ),
+        )
 
     def _layer_decision(
         self, layer: str, decision_point: PolicyDecisionPoint, policy_event: PolicyEvent

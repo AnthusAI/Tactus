@@ -119,12 +119,19 @@ def mcp_server_providing_tool(
     return max(matching_server_names, key=len)
 
 
+@dataclass
+class ToolsetsOfProcedureCode:
+    toolsets: list
+
+
 def tool_declarations_from_agent_toolsets(
     agents: Iterable[Any],
     mcp_server_names: Iterable[str] = (),
     listed_tools_by_toolset_identity: Optional[Mapping[int, list]] = None,
+    additional_action_groups_by_tool_name: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> list[PolicyToolDeclaration]:
     mcp_server_names = list(mcp_server_names)
+    additional_action_groups_by_tool_name = additional_action_groups_by_tool_name or {}
     tool_declarations_by_name: dict[str, PolicyToolDeclaration] = {}
     for agent in agents:
         normalize_tool_name: Callable[[str], str] = getattr(
@@ -143,7 +150,7 @@ def tool_declarations_from_agent_toolsets(
                     (MCP_TOOL_ACTION_GROUP, mcp_server_action_group(mcp_server_name))
                     if mcp_server_name
                     else (TOOL_ACTION_GROUP,)
-                )
+                ) + tuple(additional_action_groups_by_tool_name.get(action_name, ()))
                 existing_declaration = tool_declarations_by_name.get(action_name)
                 if existing_declaration is None:
                     tool_declarations_by_name[action_name] = PolicyToolDeclaration(
@@ -331,6 +338,8 @@ def install_policy_layers_on_agents(
     procedure_identifier_for_history: Optional[str] = None,
     run_identifier_for_history: Optional[str] = None,
     accept_changed_policy: bool = False,
+    procedure_code_toolsets: Sequence[Any] = (),
+    additional_action_groups_by_tool_name: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> Optional[Any]:
     caller_layer_decision_points = (
         list(caller_policy_decision_point.layer_decision_points)
@@ -348,7 +357,10 @@ def install_policy_layers_on_agents(
     from tactus.policy.layered_decision_point import LayeredPolicyDecisionPoint
 
     tool_declarations = tool_declarations_from_agent_toolsets(
-        agents.values(), mcp_server_names, listed_tools_by_toolset_identity
+        [*agents.values(), ToolsetsOfProcedureCode(list(procedure_code_toolsets))],
+        mcp_server_names,
+        listed_tools_by_toolset_identity,
+        additional_action_groups_by_tool_name,
     )
     warn_about_loosely_typed_tool_inputs(tool_declarations)
     for _, caller_layer_decision_point in caller_layer_decision_points:

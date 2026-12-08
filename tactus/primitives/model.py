@@ -244,7 +244,7 @@ class ModelPrimitive:
         """
         if self.context is None:
             # No context - run directly without checkpointing but still validate
-            return self._execute_predict(input_data)
+            return self._execute_predict_under_policy(input_data)
 
         # With context - checkpoint the operation
         # Capture source location
@@ -262,9 +262,23 @@ class ModelPrimitive:
             source_info = None
 
         return self.context.checkpoint(
-            fn=lambda: self._execute_predict(input_data),
+            fn=lambda: self._execute_predict_under_policy(input_data),
             checkpoint_type="model_predict",
             source_info=source_info,
+        )
+
+    def _execute_predict_under_policy(self, input_data: Any) -> Any:
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+        from tactus.policy.vocabulary import MODEL_ACTION_GROUP, MODEL_PREDICT_ACTION
+
+        return run_under_the_current_procedure_policy(
+            action_name=MODEL_PREDICT_ACTION,
+            action_group=MODEL_ACTION_GROUP,
+            input_arguments={
+                "name": str(self.model_name),
+                "type": str((self.config or {}).get("type") or ""),
+            },
+            perform_action=lambda: self._execute_predict(input_data),
         )
 
     def _execute_predict(self, input_data: Any) -> Any:

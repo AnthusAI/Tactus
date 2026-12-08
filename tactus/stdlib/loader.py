@@ -13,7 +13,7 @@ import logging
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +126,7 @@ class StdlibModuleLoader:
         if module_name in self.loaded_modules:
             return self.loaded_modules[module_name]
 
-        lua_table = self._create_lua_module_from_object(module)
+        lua_table = self._create_lua_module_from_object(module, dotted_path=module_name)
         self.loaded_modules[module_name] = lua_table
         logger.debug(f"Loaded host Python module: {module_name}")
         return lua_table
@@ -168,7 +168,7 @@ class StdlibModuleLoader:
         exports = self._get_module_exports(module)
 
         # Convert to Lua table
-        lua_table = self._create_lua_module(exports)
+        lua_table = self._create_lua_module(exports, module_name=module_name)
 
         # Cache
         self.loaded_modules[module_name] = lua_table
@@ -212,7 +212,9 @@ class StdlibModuleLoader:
 
         return exports
 
-    def _create_lua_module(self, exports: Dict[str, Callable]) -> Any:
+    def _create_lua_module(
+        self, exports: Dict[str, Callable], module_name: Optional[str] = None
+    ) -> Any:
         """
         Create a Lua table from Python exports.
 
@@ -226,12 +228,38 @@ class StdlibModuleLoader:
 
         for name, func in exports.items():
             # Wrap function to handle type conversion
-            wrapped = self._wrap_function(func, name)
+            wrapped = self._wrap_function(
+                func,
+                name,
+                policy_action_for_call=self._library_policy_action_for(module_name, name),
+            )
             lua_table[name] = wrapped
 
         return lua_table
 
-    def _create_lua_module_from_object(self, module: Any, *, _depth: int = 0) -> Any:
+    @staticmethod
+    def _library_policy_action_for(
+        module_name: Optional[str], function_name: str
+    ) -> Optional[Callable[[list], Any]]:
+        if module_name is None:
+            return None
+        from tactus.policy.procedure_code_library_actions import (
+            procedure_code_action_for_library_call,
+        )
+
+        return lambda python_arguments: procedure_code_action_for_library_call(
+            module_name, function_name, python_arguments
+        )
+
+    @staticmethod
+    def _host_policy_action_for(dotted_function_path: str) -> Callable[[list], Any]:
+        from tactus.policy.procedure_code_library_actions import host_call_action
+
+        return lambda python_arguments: host_call_action(dotted_function_path)
+
+    def _create_lua_module_from_object(
+        self, module: Any, *, _depth: int = 0, dotted_path: str = ""
+    ) -> Any:
         """Create a Lua module table from a host-provided Python object.
 
         Host modules may be Python modules, dicts, or ordinary objects with
@@ -246,12 +274,19 @@ class StdlibModuleLoader:
                 continue
             if inspect.ismodule(obj) or inspect.isclass(obj):
                 continue
+            member_dotted_path = f"{dotted_path}.{name}" if dotted_path else name
             if callable(obj):
-                lua_table[name] = self._wrap_function(obj, name)
+                lua_table[name] = self._wrap_function(
+                    obj,
+                    name,
+                    policy_action_for_call=self._host_policy_action_for(member_dotted_path),
+                )
             elif isinstance(obj, (str, int, float, bool, dict, list, tuple)) or obj is None:
                 lua_table[name] = self._python_to_lua(obj)
             elif hasattr(obj, "__dict__"):
-                lua_table[name] = self._create_lua_module_from_object(obj, _depth=_depth + 1)
+                lua_table[name] = self._create_lua_module_from_object(
+                    obj, _depth=_depth + 1, dotted_path=member_dotted_path
+                )
 
         return lua_table
 
@@ -279,7 +314,12 @@ class StdlibModuleLoader:
 
         return list(items.items())
 
-    def _wrap_function(self, func: Callable, name: str) -> Callable:
+    def _wrap_function(
+        self,
+        func: Callable,
+        name: str,
+        policy_action_for_call: Optional[Callable[[list], Any]] = None,
+    ) -> Callable:
         """
         Wrap a Python function for Lua interop.
 
@@ -294,8 +334,7 @@ class StdlibModuleLoader:
                 # Convert Lua tables to Python dicts
                 python_args = [self._lua_to_python(arg) for arg in args]
 
-                # Call function
-                result = func(*python_args)
+                result = self._call_under_policy(func, python_args, policy_action_for_call)
 
                 # Convert result to Lua
                 return self._python_to_lua(result)
@@ -305,6 +344,26 @@ class StdlibModuleLoader:
                 raise
 
         return wrapper
+
+    @staticmethod
+    def _call_under_policy(
+        func: Callable,
+        python_args: list,
+        policy_action_for_call: Optional[Callable[[list], Any]],
+    ) -> Any:
+        procedure_code_action = (
+            policy_action_for_call(python_args) if policy_action_for_call is not None else None
+        )
+        if procedure_code_action is None:
+            return func(*python_args)
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+
+        return run_under_the_current_procedure_policy(
+            action_name=procedure_code_action.action_name,
+            action_group=procedure_code_action.action_group,
+            input_arguments=procedure_code_action.input_arguments,
+            perform_action=lambda: func(*python_args),
+        )
 
     def _lua_to_python(self, value: Any) -> Any:
         """Convert Lua value to Python."""
