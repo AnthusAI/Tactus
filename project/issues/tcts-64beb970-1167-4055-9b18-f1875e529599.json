@@ -3,7 +3,7 @@
   "title": "Validation warns about tools and models no permit can reach",
   "description": "As a procedure author, I want to be told before a run that my policy denies something my procedure needs, so that default deny does not surprise me.\n\nFeature: Unreachable action warning\n\nScenario: A declared tool with no matching permit\n  Given a policy and a procedure that declares a tool no permit can match\n  When the procedure is validated\n  Then a warning names the tool\n\nScenario: The agent's model with no matching permit\n  Given a policy with no permit that matches the agent's model call\n  When the procedure is validated\n  Then a warning names the model call\n\nScenario: A baseline permit clears the warnings\n  Given a policy that begins with a permit for everything and then forbids\n  When the procedure is validated\n  Then there are no unreachable action warnings",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Warnings are logged at run start (the tool list is only complete then), per layer, from the lowered Cedar permit scopes. Test: test_warns_about_actions_no_permit_can_match.",
       "created_at": "2026-12-08T03:08:33.757996Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4462910b-9fe6-4a45-bc42-2f7eb735b459",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:56.102164Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:28.934317Z",
-  "updated_at": "2026-12-08T03:08:33.771283Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:56.162364Z",
+  "closed_at": "2026-12-08T12:19:56.161946Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

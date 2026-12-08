@@ -3,7 +3,7 @@
   "title": "A behavior spec can assert that an action was permitted or denied",
   "description": "As a procedure author, I want to assert policy outcomes in my specs, so that a policy is tested with the procedure it governs.\n\nFeature: Policy assertions in specs\n\nScenario: Assert a denial and its rule\n  Given a spec for a procedure with a policy that forbids a tool\n  And the tool is mocked\n  When the spec runs and the agent calls that tool\n  Then the spec can assert that the call was denied by the named rule\n\nScenario: Assert a permit\n  Given a spec for a procedure with a policy that permits a tool\n  When the spec runs and the agent calls that tool\n  Then the spec can assert that the call was permitted\n\nScenario: Denied tools are not invoked even when mocked\n  Given a mocked tool that a policy forbids\n  When the agent calls it\n  Then the mock records no invocation",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -22,11 +22,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:52.494441Z",
       "comment_type": "default"
+    },
+    {
+      "id": "7f9e7c05-1436-43a7-b0e5-b7b533a23cde",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:54.494856Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:45:44.904075Z",
-  "updated_at": "2026-12-08T11:18:52.505575Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:54.556158Z",
+  "closed_at": "2026-12-08T12:19:54.555824Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

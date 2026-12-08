@@ -3,7 +3,7 @@
   "title": "A rule can cap how often an action succeeds within a time window",
   "description": "As an operator, I want to cap how many times an action can succeed in a window, so that a looping or manipulated agent cannot flood a tool or an external service.\n\nFeature: Rate-capped actions\n\nScenario: Calls beyond the cap are denied\n  Given a Dogwood policy that allows at most three successful calls to a tool per ten minutes\n  When the agent calls the tool four times within the window\n  Then the first three succeed\n  And the fourth is denied with the rule's identifier and description\n\nScenario: Refused attempts do not consume the quota\n  Given the cap has been reached and further attempts were denied\n  When the window has passed\n  Then the next call succeeds\n\nScenario: Failed calls do not count\n  Given a tool call that failed\n  When the cap is evaluated\n  Then that call is not counted\n\nScenario: A cap can sum a value\n  Given a policy that limits the total of an input field across calls in a window\n  When calls whose values exceed the total are attempted\n  Then the call that would exceed the total is denied\n\nScenario: Enforced without a container\n  Given the same policy and a run without the Docker sandbox\n  When the cap is exceeded\n  Then the call is denied",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -24,11 +24,18 @@
       "text": "Covered by example 82 'A fourth email in ten minutes is denied' scenario and the model token history test.",
       "created_at": "2026-12-08T03:08:32.679859Z",
       "comment_type": "default"
+    },
+    {
+      "id": "623348a5-bd89-4414-91ed-4156558048d3",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:58.280555Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T17:35:00.944599Z",
-  "updated_at": "2026-12-08T03:08:32.690847Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:58.344326Z",
+  "closed_at": "2026-12-08T12:19:58.343977Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

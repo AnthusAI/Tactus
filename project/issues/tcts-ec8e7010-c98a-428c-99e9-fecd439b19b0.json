@@ -3,7 +3,7 @@
   "title": "A container run's policy decisions are made outside the container",
   "description": "As an operator running untrusted procedures, I want the policy decided on the host, so that nothing inside the container can bypass it.\n\nFeature: Host-side policy decision\n\nScenario: Decision is made on the host\n  Given a procedure with a policy running in the Docker sandbox\n  When an agent calls a forbidden tool that needs the broker\n  Then the broker refuses the request with the rule's identifier\n\nScenario: The container holds no policy state\n  Given a container run under a policy\n  When the container's process is inspected\n  Then it holds no authorizer and no operator policy text\n\nScenario: Same verdicts as a run without a container\n  Given a procedure that makes a model call, a tool call and an MCP tool call under a policy\n  When it runs once without a container and once with one\n  Then the recorded decisions are the same on both runs\n\nScenario: One history per run\n  Given a container run with a rule that counts calls\n  When calls are made through the broker\n  Then they are counted in one history kept on the host",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:19:01.910766Z",
       "comment_type": "default"
+    },
+    {
+      "id": "3c805969-c861-453b-9180-3ab49eea90af",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:20:10.997163Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:30:46.840206Z",
-  "updated_at": "2026-12-08T11:19:01.925649Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:20:11.083172Z",
+  "closed_at": "2026-12-08T12:20:11.082713Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

@@ -3,7 +3,7 @@
   "title": "A rule can depend on an earlier tool call in the same run",
   "description": "As a procedure author, I want a rule to refer to what has already happened in the run, so that I can express order and limits and not only static permissions.\n\nFeature: Rules over tool history within a run\n\nScenario: A tool is forbidden after another tool has succeeded\n  Given a policy that forbids one tool once another tool has returned successfully\n  When the agent calls the second tool, then the first\n  Then the first call is denied with the rule's identifier\n\nScenario: A failed call does not count as a success\n  Given the same policy\n  And the second tool was called and failed\n  When the agent calls the first tool\n  Then the call is permitted\n\nScenario: A denied request is still part of history\n  Given a rule that counts attempts\n  When a call is denied and attempted again\n  Then both attempts are counted",
   "type": "story",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "The scenario that a denied request is still part of history comes from reading the upstream Dogwood guide. The reviewer's own test of it failed on a syntax error in the test policy, so it is not yet confirmed by experiment. Confirm it first when specifying this story.",
       "created_at": "2026-12-07T22:30:53.667204Z",
       "comment_type": "default"
+    },
+    {
+      "id": "2bd09e68-7133-432c-be19-0e28e5379b05",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:56.618120Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T22:28:26.001437Z",
-  "updated_at": "2026-12-07T23:21:07.451314Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:56.678185Z",
+  "closed_at": "2026-12-08T12:19:56.677836Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

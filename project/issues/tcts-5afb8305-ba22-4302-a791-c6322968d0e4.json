@@ -3,7 +3,7 @@
   "title": "Update in-repo documentation for policy tooling",
   "description": "Lands with this milestone's stories. Document the tactus policy commands, the replay workflow for changing a policy safely, and the spec steps for asserting policy outcomes, in docs/ and SPECIFICATION.md, and add them to llms.txt. Each example policy under examples/policies is referenced from the documentation.",
   "type": "task",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Built in PR 128 (branch claude/project-thread-3m9zev, commit 3d0c9abd); stays in_progress until the PR merges.",
       "created_at": "2026-12-08T11:18:53.423330Z",
       "comment_type": "default"
+    },
+    {
+      "id": "4a70ead8-16a2-4171-8cb5-5f8badfa5471",
+      "author": "unknown",
+      "text": "Done in PR 128, merged into develop on 2026-12-08 (merge commit 70976463).",
+      "created_at": "2026-12-08T12:19:55.066181Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-07T21:45:45.322380Z",
-  "updated_at": "2026-12-08T11:18:53.433196Z",
-  "closed_at": null,
+  "updated_at": "2026-12-08T12:19:55.131471Z",
+  "closed_at": "2026-12-08T12:19:55.131114Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
