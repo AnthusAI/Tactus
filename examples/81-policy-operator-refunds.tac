@@ -56,7 +56,7 @@ Procedure {
         local result = support()
         local summary = result.output
         if summary == nil or summary == "" then
-            summary = ((done.last_call() or {}).args or {}).reason
+            summary = ((done.last_call() or {}).args or {}).reason or "The support agent finished without a reply."
         end
         return { summary = tostring(summary) }
     end
