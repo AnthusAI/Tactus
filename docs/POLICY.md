@@ -324,6 +324,89 @@ The Dogwood package Tactus uses does not yet support arithmetic inside these com
 
 Windows are measured in whole seconds of wall-clock time, and the longest window a rule may use is 24 hours.
 
+## Pausing and resuming
+
+A procedure can pause in the middle of a run: to wait for a person, for child procedures, or until a scheduled time. It resumes later, often in a different process or on a different machine. The policy's history pauses and resumes with it. A rate limit counts the emails sent before the pause, and an approval given before the pause still counts after it.
+
+The full example is [`examples/83-policy-history-across-a-pause.tac`](../examples/83-policy-history-across-a-pause.tac). Its secretary sends two emails, then the procedure asks a person whether to send more and pauses until they answer:
+
+```lua
+Procedure {
+    function(input)
+        secretary({message = "Send the first two emails."})
+        local approved = Human.approve("Send the remaining emails?")
+        if approved then
+            secretary({message = "Send the remaining emails."})
+        end
+        return { approved = approved }
+    end
+}
+```
+
+```
+@id("three_emails_per_day")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+when temporal {
+    3 <= count for (t: Timepoint). where (
+        formerly within 24h (Tactus::Action::"send_email"::response{ input.to: _ } && tp(t))
+    )
+};
+```
+
+After the person approves, possibly hours later and in another process, the secretary tries two more emails. The first is allowed because it is the third. The second is denied by `three_emails_per_day`, because the two sent before the pause are still in the history.
+
+Windows count wall-clock time, including the time the run was paused. An approval written `within 1h` expires an hour after the person gave it, whether or not the run was paused in between.
+
+### How the history is kept
+
+Tactus writes every policy event to the run's storage as it happens: the `request` before the action starts, and its `response` or `error` afterwards. When the run resumes, Tactus reads the events back and rebuilds the policy's history before anything runs.
+
+Resuming replays the procedure from the start, and steps that already finished return their saved results without running again. Those replayed steps add nothing to the history, because their events are already there. Anything that really runs again is decided again and recorded again. For example, an agent turn that was cut off before it finished runs again, and its tool calls are checked again.
+
+If the process stops between a `request` and its outcome, the history keeps the request with no `response`. A rule over `response` events therefore does not count it as having happened.
+
+The history lives with the run's other saved state. A new run of the procedure starts with an empty history, just as it starts with no saved steps.
+
+### When the policy changes while a run is paused
+
+Tactus stores a fingerprint of every policy layer when a run starts. If the author's `Policy` block or the operator's policy file is different when the run resumes, the run refuses to resume:
+
+```
+Policy error in examples/83-policy-history-across-a-pause.tac:
+  The author policy changed while this run was paused. The run started under a
+  different policy and does not resume under a new one. Use
+  --accept-changed-policy to resume under the new policy.
+```
+
+To resume anyway, pass `--accept-changed-policy` to `tactus run`, or `accept_changed_policy=True` to `TactusRuntime`. Tactus then applies the new rules to the recorded history and logs a warning for every recorded decision the new policy would have made differently, for example:
+
+```
+Policy warning: author: send_email was recorded as allow but the policy now says deny
+```
+
+Decisions already made are not undone. The new rules apply from the point of resuming.
+
+### Storage backends
+
+The two built-in storage backends, file storage (the default for `tactus run`) and in-memory storage, keep the policy history. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
+
+```python
+def append_policy_event(self, procedure_id: str, policy_event: dict) -> None: ...
+def load_policy_events(self, procedure_id: str) -> list[dict]: ...
+```
+
+`append_policy_event` must keep events in the order they arrive and must have saved the event before it returns. `load_policy_events` returns them in that order. An event is a plain JSON-compatible dictionary, so a backend can store it as it is. The policy fingerprints are stored the same way, as events of their own.
+
+With a backend that lacks these methods, a procedure that has a policy does not start, and the error names the backend:
+
+```
+Policy error: the storage backend MyAppStorage cannot keep a policy history,
+so a procedure with a policy cannot run on it. Add append_policy_event and
+load_policy_events to the backend.
+```
+
+Procedures without a policy run on any backend exactly as before.
+
 ## Denials
 
 ### Name every rule
@@ -636,6 +719,109 @@ A mocked agent turn counts as one model call, so rules about models are tested w
 - `the human rejects approval requests`
 - `the human approves approval requests`
 
+To test a rule across a pause, make the person answer only after the procedure resumes:
+
+```gherkin
+Scenario: The limit counts emails sent before the pause
+  Given the human answers approval requests only after the procedure resumes
+  And the agent "secretary" calls tool "send_email" with args {"to": "a@example.com", "body": "1"}
+  When the procedure runs
+  Then the procedure should be waiting for a person
+  When the procedure resumes
+  Then the procedure should complete successfully
+```
+
+`the procedure resumes` starts a fresh runtime on the same saved state, the way a second process would. Because replayed agent turns return their saved results, give each turn's mock the message it answers, so the resumed run picks the right one: `the agent "secretary" responds to "Send the remaining emails." with "Sent the rest."`. Tool call steps that follow belong to that turn.
+
+## Checking, explaining and replaying a policy
+
+The `tactus policy` commands work on a procedure file without running its agents and without a model or API key. Each one loads the procedure the way a run would, so the tool list includes `require` calls, toolsets and MCP servers, and stops before any agent turn. Every command takes `--policy <file>` to include an operator policy.
+
+### Check a policy
+
+```bash
+tactus policy validate examples/82-policy-approvals-and-limits.tac
+```
+
+```
+author policy (examples/82-policy-approvals-and-limits.tac): OK, 5 rules
+```
+
+This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate`, which checks syntax only, it knows the procedure's full tool list.
+
+### See the actions a policy can name
+
+```bash
+tactus policy schema examples/82-policy-approvals-and-limits.tac
+```
+
+This prints the Dogwood action schema Tactus builds for the procedure: every action, its groups, and the `input` and `output` fields a rule can use. It is the quickest way to find an MCP tool's exact name or the type of a tool's field.
+
+### Read a policy back in plain English
+
+```bash
+tactus policy explain examples/82-policy-approvals-and-limits.tac
+```
+
+```
+@id("approve_before_email")
+FORBID any principal to perform send_email on any resource
+  (@description: "Email needs a person's approval in the last hour")
+  unless:
+    a human.approve response with output approved = true occurred within the last 1 hour
+
+@id("three_emails_per_ten_minutes")
+FORBID any principal to perform send_email on any resource
+  when:
+    3 <= the number of send_email responses with any to within the last 10 minutes
+```
+
+The text comes from Dogwood's own explainer. It is a fixed translation of the rule, not a model's summary, so it says exactly what the rule says. Use it to check a rule against the requirement it came from.
+
+### Replay a recorded run against a changed policy
+
+Every run keeps its policy history (see [Pausing and resuming](#pausing-and-resuming)). `tactus policy replay` feeds that history through the policy as it is now and reports every decision that would change:
+
+```bash
+tactus policy replay examples/82-policy-approvals-and-limits.tac
+```
+
+```
+Replayed 14 events from run cli-82-policy-approvals-and-limits against the current policy.
+1 decision would change:
+  send_email (agent secretary) at 2026-12-08 14:02:11: was allow, now deny (author: no_email_to_customers)
+```
+
+By default it replays the last `tactus run` of that file. Use `--run <id>` to pick another run, and `--storage <dir>` if the run was stored somewhere other than the default `~/.tactus/storage`. Replay only reads the history. It runs no tools and changes nothing.
+
+Replay answers "what would this change have done to a real run?" before you deploy the change. A decision that would change does not mean the run would have gone the same way afterwards, because the agent would have seen a different result.
+
+### Export a run for Dogwood's own tools
+
+```bash
+tactus policy export examples/82-policy-approvals-and-limits.tac --to exported-run/
+```
+
+This writes a plain Dogwood bundle:
+
+| File | What it holds |
+| --- | --- |
+| `author.dw` | the `Policy` block's text |
+| `operator.dw` | the operator policy, if the run had one |
+| `schema.cedarschema` | the action schema the run used |
+| `trace.log` | every recorded event, in Dogwood's trace format |
+| `expected-author.txt`, `expected-operator.txt` | the verdict Tactus reached for each request, one per line |
+
+The bundle does not need Tactus. The `dogwood` command-line tool replays it to the same verdicts:
+
+```bash
+dogwood replay exported-run/author.dw \
+    --policy-schema exported-run/schema.cedarschema \
+    --trace exported-run/trace.log
+```
+
+Each layer is replayed on its own, as Tactus evaluates it. An action ran only if every layer allowed it. The export is also the test that Tactus stays aligned with Dogwood: if Dogwood's tool reached a different verdict from the same files, the difference would be a Tactus bug.
+
 ## What gets recorded
 
 Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed action (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the action they belong to. Recorded events never include tool arguments or what a person typed.
@@ -658,7 +844,6 @@ Not covered yet:
 
 - **What an allowed tool or MCP server does internally.** The policy decides whether a call happens. Once it runs, the tool's own code is not checked step by step. A tool that sends email under a harmless name is governed only by its name.
 - **Tools that procedure code calls directly.** A tool call written in the procedure's own Lua code, rather than made by an agent, is not checked. Sub-procedure calls and `Human` interactions are checked, but the procedure's own code is trusted not to work around Tactus.
-- **History across suspend and resume.** Temporal rules see the events of the current process. When a run suspends and later resumes, the policy starts with an empty history. This matters most for approvals: in `tactus run`, `Human.approve` waits in the same process and the approval counts, but where a run suspends to wait for a person, the approval is forgotten when it resumes, so an approval-gated action stays denied.
 
 An operator policy governs exactly the same actions as the `Policy` block, checked at the same point in the runtime.
 
@@ -666,9 +851,7 @@ Policy is a guardrail on the choices agents make. It is not a substitute for the
 
 ## What is coming
 
-- **History that survives suspend and resume**, so approvals and rate limits hold across a run that waits for a person.
 - **File, web and host access** as actions in their own groups, and tools called directly by procedure code.
-- **Authoring tools** to print the action schema for a procedure, explain a policy in plain English, and replay a recorded run against a changed policy.
 
 ## Installation note
 
