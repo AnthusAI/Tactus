@@ -61,7 +61,11 @@ Procedure {
     output = { greeting = field.string{required = true} },
     function(input)
         local result = greeter()
-        return { greeting = tostring(result.output) }
+        local greeting = result.output
+        if greeting == nil or greeting == "" then
+            greeting = (done.last_result() or {}).reason
+        end
+        return { greeting = tostring(greeting) }
     end
 }
 ```
@@ -401,10 +405,10 @@ The full example is [`examples/83-policy-history-across-a-pause.tac`](../example
 ```lua
 Procedure {
     function(input)
-        secretary({message = "Send the first two emails."})
+        secretary({message = "Send the first two emails, to a@example.com and b@example.com."})
         local approved = Human.approve("Send the remaining emails?")
         if approved then
-            secretary({message = "Send the remaining emails."})
+            secretary({message = "Send the remaining emails, to c@example.com and d@example.com."})
         end
         return { approved = approved }
     end
@@ -799,7 +803,7 @@ Scenario: The limit counts emails sent before the pause
   Then the procedure should complete successfully
 ```
 
-`the procedure resumes` starts a fresh runtime on the same saved state, the way a second process would. Because replayed agent turns return their saved results, give each turn's mock the message it answers, so the resumed run picks the right one: `the agent "secretary" responds to "Send the remaining emails." with "Sent the rest."`. Tool call steps that follow belong to that turn.
+`the procedure resumes` starts a fresh runtime on the same saved state, the way a second process would. Because replayed agent turns return their saved results, give each turn's mock the message it answers, so the resumed run picks the right one: `the agent "secretary" responds to "Send the remaining emails, to c@example.com and d@example.com." with "Sent the rest."`. Tool call steps that follow belong to that turn.
 
 ## Checking, explaining and replaying a policy
 

@@ -4009,10 +4009,12 @@ class TactusRuntime:
 
             # Add input from config with default values
             if "input" in self.config:
-                input_config = self.config["input"]
+                run_input_values = getattr(self, "context", None) or {}
                 input_values = {}
-                for input_name, input_def in input_config.items():
-                    if isinstance(input_def, dict) and "default" in input_def:
+                for input_name, input_def in self.config["input"].items():
+                    if input_name in run_input_values:
+                        input_values[input_name] = run_input_values[input_name]
+                    elif isinstance(input_def, dict) and "default" in input_def:
                         input_values[input_name] = input_def["default"]
                 template_vars["input"] = input_values
 

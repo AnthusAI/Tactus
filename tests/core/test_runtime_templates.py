@@ -114,3 +114,15 @@ def test_state_iteration_and_stop_helpers_default():
     assert runtime.get_state() == {}
     assert runtime.get_iteration_count() == 0
     assert runtime.is_stopped() is False
+
+
+def test_process_template_uses_the_run_input_over_the_declared_default():
+    runtime = TactusRuntime(procedure_id="proc", hitl_handler=object())
+    runtime.config = {
+        "input": {"name": {"default": "World"}, "amount": {"default": 50}, "note": {}}
+    }
+    runtime.context = {"name": "Ryan", "amount": 5000}
+
+    result = runtime._process_template("Hello {input.name}, refund {input.amount}", {})
+
+    assert result == "Hello Ryan, refund 5000"

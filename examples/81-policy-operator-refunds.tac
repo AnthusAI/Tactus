@@ -54,7 +54,11 @@ Procedure {
     output = { summary = field.string{required = true} },
     function(input)
         local result = support()
-        return { summary = tostring(result.output) }
+        local summary = result.output
+        if summary == nil or summary == "" then
+            summary = (done.last_result() or {}).reason
+        end
+        return { summary = tostring(summary) }
     end
 }
 

@@ -59,7 +59,11 @@ Procedure {
     output = { greeting = field.string{required = true} },
     function(input)
         local result = greeter()
-        return { greeting = tostring(result.output) }
+        local greeting = result.output
+        if greeting == nil or greeting == "" then
+            greeting = (done.last_result() or {}).reason
+        end
+        return { greeting = tostring(greeting) }
     end
 }
 
