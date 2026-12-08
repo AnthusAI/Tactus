@@ -8,8 +8,10 @@ import os
 from pathlib import Path
 from typing import List, Optional, Protocol, Tuple
 
-import boto3
-from botocore.exceptions import ClientError
+from tactus.registry.aws_support import (
+    import_boto3_or_explain_how_to_install,
+    import_client_error_class_or_explain_how_to_install,
+)
 
 
 class ModelStorage(Protocol):
@@ -97,7 +99,9 @@ class S3Storage:
     def __init__(self, bucket: str, prefix: str = "", client=None, region_name: str = "us-east-1"):
         self.bucket = bucket
         self.prefix = prefix.strip("/")
-        self.s3 = client or boto3.client("s3", region_name=region_name)
+        self.s3 = client or import_boto3_or_explain_how_to_install().client(
+            "s3", region_name=region_name
+        )
 
     def _full_key(self, path: str) -> str:
         if path.startswith("s3://"):
@@ -126,7 +130,7 @@ class S3Storage:
         try:
             self.s3.head_object(Bucket=bucket, Key=key)
             return True
-        except ClientError as e:
+        except import_client_error_class_or_explain_how_to_install() as e:
             if e.response.get("ResponseMetadata", {}).get(
                 "HTTPStatusCode"
             ) == 404 or e.response.get("Error", {}).get("Code") in {"404", "NoSuchKey"}:
@@ -153,7 +157,7 @@ def download_to_cache(uri: str, cache_dir: Optional[str] = None, client=None) ->
         return str(local_path)
 
     local_path.parent.mkdir(parents=True, exist_ok=True)
-    s3 = client or boto3.client("s3")
+    s3 = client or import_boto3_or_explain_how_to_install().client("s3")
     s3.download_file(bucket, key, str(local_path))
     return str(local_path)
 

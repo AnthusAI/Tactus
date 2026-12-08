@@ -5,9 +5,10 @@ from __future__ import annotations
 import logging
 from typing import Any, List, Optional
 
-import boto3
-from botocore.exceptions import ClientError
-
+from tactus.registry.aws_support import (
+    import_boto3_or_explain_how_to_install,
+    import_client_error_class_or_explain_how_to_install,
+)
 from tactus.registry.local import ModelVersion
 
 logger = logging.getLogger(__name__)
@@ -17,7 +18,9 @@ class SageMakerRegistry:
     """Minimal SageMaker Model Registry adapter implementing ModelRegistry protocol."""
 
     def __init__(self, region_name: str = "us-east-1", client: Any = None):
-        self.client = client or boto3.client("sagemaker", region_name=region_name)
+        self.client = client or import_boto3_or_explain_how_to_install().client(
+            "sagemaker", region_name=region_name
+        )
 
     def register(
         self,
@@ -47,7 +50,7 @@ class SageMakerRegistry:
                     "SupportedResponseMIMETypes": ["application/json"],
                 },
             )
-        except ClientError as e:
+        except import_client_error_class_or_explain_how_to_install() as e:
             raise ValueError(f"Failed to register model in SageMaker: {e}") from e
 
         return ModelVersion(
@@ -92,7 +95,7 @@ class SageMakerRegistry:
                 )
             versions.sort(key=lambda v: float(v.created_at), reverse=True)
             return versions
-        except ClientError as e:
+        except import_client_error_class_or_explain_how_to_install() as e:
             raise ValueError(f"Failed to list models in SageMaker: {e}") from e
 
     def promote(self, name: str, version: str, tag: str) -> None:
