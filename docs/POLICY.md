@@ -830,6 +830,8 @@ tactus policy explain examples/82-policy-approvals-and-limits.tac
 ```
 
 ```
+Only past events from this request's principal count.
+
 @id("approve_before_email")
 FORBID any principal to perform send_email on any resource
   (@description: "Email needs a person's approval in the last hour")
@@ -842,11 +844,11 @@ FORBID any principal to perform send_email on any resource
     3 <= the number of send_email responses with any to within the last 10 minutes
 ```
 
-The text comes from Dogwood's own explainer. It is a fixed translation of the rule, not a model's summary, so it says exactly what the rule says. Use it to check a rule against the requirement it came from.
+The text comes from Dogwood's own explainer. It is a fixed translation of the rule, not a model's summary, so it says exactly what the rule says. Use it to check a rule against the requirement it came from. The first line is Dogwood's note that a temporal condition counts only events of the same principal, which in Tactus is the procedure. The example above shows two of the procedure's five rules.
 
 ### Replay a recorded run against a changed policy
 
-Every run keeps its policy history (see [Pausing and resuming](#pausing-and-resuming)). `tactus policy replay` feeds that history through the policy as it is now and reports every decision that would change:
+A run stored on disk keeps its policy history next to its saved steps (see [Pausing and resuming](#pausing-and-resuming)). Record one with `tactus run --storage file`. `tactus policy replay` feeds that history through the policy as it is now, using Dogwood's own replay, and reports every decision that would change:
 
 ```bash
 tactus policy replay examples/82-policy-approvals-and-limits.tac
@@ -858,7 +860,7 @@ Replayed 14 events from run cli-82-policy-approvals-and-limits against the curre
   send_email (agent secretary) at 2026-12-08 14:02:11: was allow, now deny (author: no_email_to_customers)
 ```
 
-By default it replays the last `tactus run` of that file. Use `--run <id>` to pick another run, and `--storage <dir>` if the run was stored somewhere other than the default `~/.tactus/storage`. Replay only reads the history. It runs no tools and changes nothing.
+By default it replays the last `tactus run --storage file` of that file. Use `--run <id>` to pick another run, and `--storage <dir>` if the run was stored somewhere other than the default `.tac/storage` in the current directory. Each layer is replayed on its own and named in the report. Replay only reads the history. It runs no tools and changes nothing.
 
 Replay answers "what would this change have done to a real run?" before you deploy the change. A decision that would change does not mean the run would have gone the same way afterwards, because the agent would have seen a different result.
 
@@ -873,8 +875,8 @@ This writes a plain Dogwood bundle:
 | File | What it holds |
 | --- | --- |
 | `author.dw` | the `Policy` block's text |
-| `operator.dw` | the operator policy, if the run had one |
-| `schema.cedarschema` | the action schema the run used |
+| `operator.dw` | the operator policy as Tactus applied it to this procedure, if the run had one: rules set aside because they name only tools the procedure lacks are blank lines, so line numbers still match your file |
+| `schema.cedarschema` | the action schema: the procedure's actions, plus the missing tools the operator policy mentions |
 | `trace.log` | every recorded event, in Dogwood's trace format |
 | `expected-author.txt`, `expected-operator.txt` | the verdict Tactus reached for each request, one per line |
 
@@ -886,7 +888,7 @@ dogwood replay exported-run/author.dw \
     --trace exported-run/trace.log
 ```
 
-Each layer is replayed on its own, as Tactus evaluates it. An action ran only if every layer allowed it. The export is also the test that Tactus stays aligned with Dogwood: if Dogwood's tool reached a different verdict from the same files, the difference would be a Tactus bug.
+Each layer is replayed on its own, as Tactus evaluates it. An action ran only if every layer allowed it. `tactus policy export` replays the bundle with Dogwood before it finishes and says so if any layer's verdicts differ from the ones recorded, which happens when the policy changed after the run. The export is also the test that Tactus stays aligned with Dogwood: if Dogwood's tool reached a different verdict from the same files, the difference would be a Tactus bug.
 
 ## What gets recorded
 

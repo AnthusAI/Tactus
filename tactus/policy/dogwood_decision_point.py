@@ -177,6 +177,17 @@ class DogwoodPolicyDecisionPoint:
         return self._action_schema
 
     @property
+    def policy_source(self) -> str:
+        return self._policy_source
+
+    @property
+    def source_label(self) -> str:
+        return self._source_label
+
+    def dogwood_event_for(self, policy_event: PolicyEvent, timestamp: int) -> dict[str, Any]:
+        return self._dogwood_event_for(policy_event, timestamp)
+
+    @property
     def rule_identifiers(self) -> list[str]:
         return list(self._rule_identifiers)
 

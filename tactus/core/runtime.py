@@ -63,6 +63,10 @@ from tactus.primitives.host import HostPrimitive
 logger = logging.getLogger(__name__)
 
 
+class PolicyInstalledWithoutRunning(Exception):
+    pass
+
+
 class TactusRuntime:
     """
     Main execution engine for Lua-based workflows.
@@ -245,6 +249,8 @@ class TactusRuntime:
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
         self.procedure_name_for_policy: Optional[str] = None
+        self.stop_after_installing_policy = False
+        self.policy_layer_sources: list[Any] = []
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
@@ -623,6 +629,8 @@ class TactusRuntime:
             await self._setup_models()
 
             await self._install_policy_layers()
+            if self.stop_after_installing_policy:
+                raise PolicyInstalledWithoutRunning()
 
             # 9. Inject primitives into Lua
             logger.info("Step 9: Injecting primitives into Lua environment")
@@ -746,6 +754,13 @@ class TactusRuntime:
                 "total_cost": total_cost,
                 "total_tokens": total_tokens,
                 "cost_breakdown": cost_breakdown,
+            }
+
+        except PolicyInstalledWithoutRunning:
+            return {
+                "success": True,
+                "status": "POLICY_INSTALLED_WITHOUT_RUNNING",
+                "procedure_id": self.procedure_id,
             }
 
         except ProcedureWaitingForHuman as e:
@@ -1014,6 +1029,7 @@ class TactusRuntime:
                     source_label=str(self.source_file_path or procedure_name),
                 )
             )
+        self.policy_layer_sources = list(policy_layer_sources)
         if not policy_layer_sources and self.caller_policy_decision_point is None:
             return
         from tactus.policy.runtime_installation import tools_of_toolsets_listed_by_the_toolsets
