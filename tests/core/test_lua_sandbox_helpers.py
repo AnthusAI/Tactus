@@ -45,6 +45,16 @@ class DummyLuaSuccess(DummyLua):
         return None
 
 
+def bare_sandbox_with_lua(lua):
+    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
+    sandbox.lua = lua
+    sandbox.time_budget = None
+    sandbox.memory_limit_megabytes = None
+    sandbox.object_boundary = lua_module.LuaObjectBoundary()
+    sandbox.object_boundary.attach_lua_runtime(lua)
+    return sandbox
+
+
 def test_lua_sandbox_init_without_lupa(monkeypatch):
     monkeypatch.setattr(lua_module, "LUPA_AVAILABLE", False)
     monkeypatch.setattr(lua_module, "LuaRuntime", None)
@@ -53,21 +63,19 @@ def test_lua_sandbox_init_without_lupa(monkeypatch):
         lua_module.LuaSandbox()
 
 
-def test_attribute_filter_blocks_private_and_dangerous():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
+def test_runtime_objects_without_allow_list_are_opaque_to_lua():
+    sandbox = lua_module.LuaSandbox()
+    sandbox.inject_primitive("opaque", object())
 
-    with pytest.raises(AttributeError):
-        sandbox._attribute_filter(object(), "_private", False)
+    with pytest.raises(lua_module.LuaSandboxError):
+        sandbox.execute("return opaque.__class__")
 
-    with pytest.raises(AttributeError):
-        sandbox._attribute_filter(object(), "eval", False)
-
-    assert sandbox._attribute_filter(object(), "safe", False) == "safe"
+    with pytest.raises(lua_module.LuaSandboxError):
+        sandbox.execute("return opaque.safe")
 
 
 def test_set_global_and_dict_conversion():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+    sandbox = bare_sandbox_with_lua(DummyLua())
 
     sandbox.set_global("config", {"a": {"b": 2}})
 
@@ -76,8 +84,7 @@ def test_set_global_and_dict_conversion():
 
 
 def test_create_lua_table_and_to_dict():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+    sandbox = bare_sandbox_with_lua(DummyLua())
 
     empty = sandbox.create_lua_table()
     assert isinstance(empty, DummyLuaTable)
@@ -97,8 +104,7 @@ def test_create_lua_table_and_to_dict():
 
 def test_execute_and_eval_errors(monkeypatch):
     pytest.importorskip("lupa")
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+    sandbox = bare_sandbox_with_lua(DummyLua())
 
     with pytest.raises(lua_module.LuaSandboxError):
         sandbox.execute("print('hi')")
@@ -148,8 +154,7 @@ def test_lua_sandbox_import_handles_missing_lupa(monkeypatch):
 
 
 def test_setup_safe_globals_with_context_installs_safe_libraries(monkeypatch):
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+    sandbox = bare_sandbox_with_lua(DummyLua())
     sandbox.execution_context = object()
     sandbox.strict_determinism = False
 
@@ -172,20 +177,16 @@ def test_setup_safe_globals_with_context_installs_safe_libraries(monkeypatch):
     assert sandbox.lua.globals()["os"]["date"] == "ok"
 
 
-def test_setup_safe_require_without_package_logs_warning(monkeypatch):
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+def test_setup_safe_require_without_package_logs_warning():
+    sandbox = bare_sandbox_with_lua(DummyLua())
     sandbox.lua.globals()["package"] = None
     sandbox.base_path = "/tmp"
-
-    monkeypatch.setattr(sandbox, "_setup_python_stdlib_loader", lambda: None)
 
     sandbox._setup_safe_require()
 
 
 def test_setup_assignment_interception_error(monkeypatch):
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLua()
+    sandbox = bare_sandbox_with_lua(DummyLua())
 
     def fail_execute(_code):
         raise Exception("nope")
@@ -197,68 +198,38 @@ def test_setup_assignment_interception_error(monkeypatch):
 
 
 def test_remove_dangerous_modules_and_safe_debug():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLuaSuccess()
-    sandbox.lua.globals().update({"io": object(), "os": object(), "debug": object()})
+    sandbox = lua_module.LuaSandbox()
 
-    sandbox._remove_dangerous_modules()
-
-    assert sandbox.lua.globals()["io"] is None
-    assert sandbox.lua.globals()["os"] is None
-    assert sandbox.lua.executed
-
-
-def test_remove_dangerous_modules_without_debug():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLuaSuccess()
-    sandbox.lua.globals().update({"io": object(), "os": object()})
-
-    sandbox._remove_dangerous_modules()
-
-    assert sandbox.lua.globals()["io"] is None
-    assert sandbox.lua.globals()["os"] is None
-    assert sandbox.lua.executed == []
+    assert sandbox.execute("return io") is None
+    assert sandbox.execute("return package.loaded.io") is None
+    assert sandbox.execute("return package.loaded.os") is None
+    assert sandbox.execute("return package.loaded.debug") is None
+    assert sandbox.execute("return package.loadlib") is None
+    assert sandbox.execute("return python") is None
+    assert sandbox.execute("return type(debug.getinfo)") == "function"
+    assert sandbox.execute("return debug.sethook") is None
 
 
-def test_setup_safe_require_with_package(monkeypatch):
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLuaSuccess()
-    sandbox.base_path = "/tmp"
-    sandbox.lua.globals()["package"] = {"preload": {"a": 1}, "loaders": []}
+def test_private_debug_library_stays_on_the_host():
+    sandbox = lua_module.LuaSandbox()
 
-    class DummyLoader:
-        def __init__(self, *_args, **_kwargs):
-            pass
-
-        def create_loader_function(self):
-            return lambda _name: None
-
-    monkeypatch.setattr("tactus.stdlib.loader.StdlibModuleLoader", DummyLoader)
-
-    sandbox._setup_safe_require()
-
-    assert "_tactus_python_loader" in sandbox.lua.globals()
-    assert sandbox.lua.globals()["package"]["cpath"] == ""
+    assert sandbox._full_debug_library["sethook"] is not None
+    assert sandbox.execute("return debug.getmetatable") is None
 
 
-def test_setup_safe_require_with_empty_preload(monkeypatch):
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLuaSuccess()
-    sandbox.base_path = "/tmp"
-    sandbox.lua.globals()["package"] = {"preload": {}, "loaders": []}
+def test_setup_safe_require_with_package():
+    sandbox = lua_module.LuaSandbox(base_path="/tmp")
 
-    class DummyLoader:
-        def __init__(self, *_args, **_kwargs):
-            pass
+    assert sandbox.execute("return package.cpath") == ""
+    assert sandbox.execute("return #package.searchers") == 4
+    assert sandbox.execute("return package.searchpath") is None
+    assert sandbox.execute("return _tactus_python_loader") is None
 
-        def create_loader_function(self):
-            return lambda _name: None
 
-    monkeypatch.setattr("tactus.stdlib.loader.StdlibModuleLoader", DummyLoader)
+def test_setup_safe_require_clears_preload():
+    sandbox = lua_module.LuaSandbox(base_path="/tmp")
 
-    sandbox._setup_safe_require()
-
-    assert len(sandbox.lua.executed) == 1
+    assert sandbox.execute("return next(package.preload)") is None
 
 
 def test_lua_table_to_dict_fallback_iteration():
@@ -296,8 +267,7 @@ def test_lua_table_to_dict_fallback_iteration_failure():
 
 
 def test_dict_to_lua_table_nested():
-    sandbox = lua_module.LuaSandbox.__new__(lua_module.LuaSandbox)
-    sandbox.lua = DummyLuaSuccess()
+    sandbox = bare_sandbox_with_lua(DummyLuaSuccess())
 
     table = sandbox._dict_to_lua_table({"a": {"b": 2}})
     assert isinstance(table, DummyLuaTable)

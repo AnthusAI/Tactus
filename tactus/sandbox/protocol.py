@@ -72,6 +72,8 @@ class ExecutionRequest:
 
     # When true, every policy decision is made by the host through the broker
     host_decides_policy: bool = False
+    # Lua sandbox resource limits (memory_limit_mb, time_budget_seconds)
+    lua_sandbox_limits: Optional[dict[str, Any]] = None
 
     def to_json(self) -> str:
         """Serialize to JSON string."""

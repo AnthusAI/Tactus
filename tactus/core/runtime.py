@@ -348,6 +348,7 @@ class TactusRuntime:
             strict_determinism = self.external_config.get("strict_determinism", False)
 
             sandbox_base_path = self._resolve_sandbox_base_path()
+            lua_sandbox_resource_limits = self._lua_sandbox_resource_limits_from_config()
 
             try:
                 self.lua_sandbox = LuaSandbox(
@@ -355,6 +356,7 @@ class TactusRuntime:
                     strict_determinism=strict_determinism,
                     base_path=sandbox_base_path,
                     python_modules=self.python_modules,
+                    **lua_sandbox_resource_limits,
                 )
             except TypeError as exc:
                 if "python_modules" not in str(exc):
@@ -1155,6 +1157,16 @@ class TactusRuntime:
             raise TactusRuntimeError(
                 str(policy_configuration_error)
             ) from policy_configuration_error
+    def _lua_sandbox_resource_limits_from_config(self) -> Dict[str, Any]:
+        lua_sandbox_config = self.external_config.get("lua_sandbox") or {}
+        resource_limits: Dict[str, Any] = {}
+        if lua_sandbox_config.get("memory_limit_mb"):
+            resource_limits["memory_limit_megabytes"] = float(lua_sandbox_config["memory_limit_mb"])
+        if lua_sandbox_config.get("time_budget_seconds"):
+            resource_limits["time_budget_seconds"] = float(
+                lua_sandbox_config["time_budget_seconds"]
+            )
+        return resource_limits
 
     def _resolve_sandbox_base_path(self) -> Optional[str]:
         # Compute base_path for sandbox from source file path if available.

@@ -477,6 +477,7 @@ class ContainerRunner:
         operator_policy_source: Optional[str] = None,
         operator_policy_source_label: Optional[str] = None,
         accept_changed_policy: bool = False,
+        lua_sandbox_limits: Optional[Dict[str, Any]] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -641,6 +642,7 @@ class ContainerRunner:
                 task_name=task_name,
                 mcp_servers=sanitized_mcp_servers or None,
                 host_decides_policy=True,
+                lua_sandbox_limits=lua_sandbox_limits or None,
             )
 
             # Run container

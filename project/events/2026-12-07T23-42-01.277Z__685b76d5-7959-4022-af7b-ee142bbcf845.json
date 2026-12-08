@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "685b76d5-7959-4022-af7b-ee142bbcf845",
+  "issue_id": "tcts-c2ee6ccf-2707-425c-8916-82881c46d68a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-07T23:42:01.277Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Forward Lua sandbox resource limits into Docker sandbox runs",
+    "description": "lua_sandbox.memory_limit_mb and lua_sandbox.time_budget_seconds apply to tactus run without Docker, the IDE and embedding. Inside the Docker sandbox the entrypoint builds the runtime with an empty external_config, so the limits are not applied there and only the container's own limits hold. Carry the limits in ExecutionRequest and pass them to TactusRuntime in tactus/sandbox/entrypoint.py.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f200a260-a065-4ed8-bf91-8c68cfc6a68e",
+    "labels": []
+  }
+}

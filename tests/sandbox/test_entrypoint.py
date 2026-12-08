@@ -365,3 +365,19 @@ async def test_main_async_handles_missing_input(monkeypatch):
     code = await entrypoint.main_async()
     assert code == 1
     assert captured["status"] == ExecutionStatus.ERROR
+
+
+@pytest.mark.asyncio
+async def test_execute_procedure_applies_lua_sandbox_limits(monkeypatch):
+    monkeypatch.delenv("TACTUS_BROKER_SOCKET", raising=False)
+    monkeypatch.delenv("TACTUS_CALLBACK_URL", raising=False)
+
+    result = await entrypoint.execute_procedure(
+        "Procedure { function(input) while true do end end }",
+        params={},
+        format="lua",
+        lua_sandbox_limits={"time_budget_seconds": 0.3},
+    )
+
+    assert result["success"] is False
+    assert "time budget" in str(result.get("error", "")).lower()

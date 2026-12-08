@@ -1039,6 +1039,7 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
                                         llm_backend_config=llm_backend_config,
                                         operator_policy_source=operator_policy_text,
                                         operator_policy_source_label=operator_policy_label,
+                                        lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                                     )
                                 )
 

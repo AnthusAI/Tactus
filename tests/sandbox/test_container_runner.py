@@ -842,3 +842,27 @@ async def test_run_logs_cleanup_failure(monkeypatch, tmp_path: Path, caplog):
     assert result.status.value == "success"
     assert cleanup_called["value"] is True
     assert any("Failed to cleanup temp dir" in record.message for record in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_run_forwards_lua_sandbox_limits_to_the_container(monkeypatch) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network="bridge"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    monkeypatch.setattr(runner, "_build_docker_command", lambda *_args, **_kwargs: ["docker"])
+    captured_requests = []
+
+    async def fake_run_container(_docker_command, request, *_args, **_kwargs):
+        captured_requests.append(request)
+        return ExecutionResult.success(result={"ok": True})
+
+    monkeypatch.setattr(runner, "_run_container", fake_run_container)
+
+    await runner.run(
+        source="Procedure { function() end }",
+        lua_sandbox_limits={"memory_limit_mb": 64, "time_budget_seconds": 5},
+    )
+
+    assert captured_requests[0].lua_sandbox_limits == {
+        "memory_limit_mb": 64,
+        "time_budget_seconds": 5,
+    }

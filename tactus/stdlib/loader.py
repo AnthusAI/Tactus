@@ -390,7 +390,9 @@ class StdlibModuleLoader:
             for i, item in enumerate(value, start=1):
                 lua_table[i] = self._python_to_lua(item)
             return lua_table
-        # Fallback
+        object_boundary = getattr(self.lua_sandbox, "object_boundary", None)
+        if object_boundary is not None:
+            return object_boundary.convert_python_value_for_lua(value)
         return value
 
 

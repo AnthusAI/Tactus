@@ -1036,6 +1036,7 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1123,6 +1124,7 @@ def run(
                     task_name=task,
                     operator_policy_source=operator_policy_text,
                     operator_policy_source_label=operator_policy_label,
+                    lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                 )
             )
 

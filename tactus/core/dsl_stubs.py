@@ -36,6 +36,7 @@ from typing import Any, Callable, Dict, Optional
 
 from jinja2 import Environment, BaseLoader
 
+from .lua_object_boundary import EveryPublicAttributeName
 from .registry import RegistryBuilder
 from tactus.primitives.handles import (
     AgentHandle,
@@ -270,6 +271,8 @@ def create_dsl_stubs(
             This gets replaced during runtime initialization.
             """
 
+            lua_readable_attribute_names = frozenset()
+
             def __init__(self, proc_name, registry):
                 self.name = proc_name
                 self.registry = registry
@@ -377,6 +380,8 @@ def create_dsl_stubs(
                 Stub that delegates to the actual ProcedureCallable when called.
                 This gets replaced during runtime initialization.
                 """
+
+                lua_readable_attribute_names = frozenset()
 
                 def __init__(self, proc_name, registry):
                     self.name = proc_name
@@ -952,6 +957,8 @@ def create_dsl_stubs(
     class HybridModel:
         """Callable that handles both Model definition and lookup."""
 
+        lua_readable_attribute_names = frozenset()
+
         def __init__(self, definer, lookup):
             self.definer = definer
             self.lookup = lookup
@@ -1271,6 +1278,8 @@ def create_dsl_stubs(
 
         VALID_ROLES = {"user", "assistant", "system"}
 
+        lua_readable_attribute_names = frozenset({"role", "content", "metadata", "to_dict"})
+
         def __init__(self, role: str, content: str, **metadata):
             if role not in self.VALID_ROLES:
                 raise ValueError(
@@ -1441,6 +1450,8 @@ def create_dsl_stubs(
     class McpServerNamespace:
         """Namespace for a specific MCP server's tools."""
 
+        lua_readable_attribute_names = EveryPublicAttributeName()
+
         def __init__(self, server_name: str):
             self.server_name = server_name
 
@@ -1486,6 +1497,8 @@ def create_dsl_stubs(
         The tool handle is created as a placeholder that will be
         connected to the actual MCP server at runtime.
         """
+
+        lua_readable_attribute_names = EveryPublicAttributeName()
 
         def __getattr__(self, server_name: str):
             """Return a server namespace for the given MCP server."""
