@@ -292,10 +292,10 @@ class LayeredPolicyDecisionPoint:
         explanation = describe_policy_decision(decision)
         logger.log(
             logging.DEBUG if decision.allowed else logging.INFO,
-            "[POLICY] %s %s by %s (%s)",
+            "[POLICY] %s %s requested by %s (%s)",
             decision.verdict,
             policy_event.action_name,
-            policy_event.agent_name,
+            requester_description_of(policy_event),
             explanation,
         )
         if self._event_sink is None:
@@ -346,3 +346,9 @@ class LayeredPolicyDecisionPoint:
             self._event_sink(policy_log_event)
         except Exception:
             logger.debug("[POLICY] event sink raised", exc_info=True)
+
+
+def requester_description_of(policy_event: PolicyEvent) -> str:
+    if policy_event.agent_name:
+        return f"agent {policy_event.agent_name}"
+    return "procedure code"

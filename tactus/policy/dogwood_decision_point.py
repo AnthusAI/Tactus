@@ -441,9 +441,7 @@ class DogwoodPolicyDecisionPoint:
         return verdict_mismatches
 
     def _emit_decision_event(self, policy_event: PolicyEvent, decision: PolicyDecision) -> None:
-        log_level = logging.DEBUG if decision.allowed else logging.INFO
-        logger.log(
-            log_level,
+        logger.debug(
             "[POLICY] %s %s by %s (%s: %s)",
             decision.verdict,
             policy_event.action_name,
