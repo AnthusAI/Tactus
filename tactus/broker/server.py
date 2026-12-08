@@ -301,6 +301,7 @@ class _BaseBrokerServer:
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
+        policy_handler: Optional[Callable[[dict], dict]] = None,
     ):
         self._listener = None
         self._serve_task: Optional[asyncio.Task[None]] = None
@@ -313,6 +314,7 @@ class _BaseBrokerServer:
         self._mcp_manager = mcp_manager
         self._event_handler = event_handler
         self._control_handler = control_handler
+        self._policy_handler = policy_handler
 
     async def start(self) -> None:
         raise NotImplementedError
@@ -360,6 +362,14 @@ class _BaseBrokerServer:
     async def __aexit__(self, exc_type, exc, tb) -> None:
         await self.aclose()
 
+    def _policy_answer_for(self, params: dict[str, Any]) -> dict[str, Any]:
+        if self._policy_handler is None:
+            return {"ok": False, "error": "this broker does not decide policy"}
+        policy_message = params.get("message") if isinstance(params, dict) else None
+        if not isinstance(policy_message, dict):
+            return {"ok": False, "error": "params.message must be an object"}
+        return self._policy_handler(policy_message)
+
     async def _handle_connection(self, byte_stream: anyio.abc.ByteStream) -> None:
         # For TLS connections, wrap the stream with TLS
         # Note: TcpBrokerServer subclass can override self.ssl_context
@@ -395,6 +405,17 @@ class _BaseBrokerServer:
 
             if request_method == "control.request":
                 await self._handle_control_request(request_id, request_params, byte_stream)
+                return
+
+            if request_method == "policy.request":
+                await _write_event_anyio(
+                    byte_stream,
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": self._policy_answer_for(request_params),
+                    },
+                )
                 return
 
             if request_method == "llm.chat":
@@ -473,6 +494,17 @@ class _BaseBrokerServer:
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, writer)
+                return
+
+            if request_method == "policy.request":
+                await _write_event_asyncio(
+                    writer,
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": self._policy_answer_for(request_params),
+                    },
+                )
                 return
 
             if request_method == "llm.chat":
@@ -1454,6 +1486,7 @@ class BrokerServer(_BaseBrokerServer):
         mcp_manager: Optional[BrokerMCPManager] = None,
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
+        policy_handler: Optional[Callable[[dict], dict]] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -1461,6 +1494,7 @@ class BrokerServer(_BaseBrokerServer):
             mcp_manager=mcp_manager,
             broker_mcp_servers=broker_mcp_servers,
             event_handler=event_handler,
+            policy_handler=policy_handler,
         )
         self.socket_path = Path(socket_path)
         self._server: Optional[asyncio.AbstractServer] = None
@@ -1533,6 +1567,16 @@ class BrokerServer(_BaseBrokerServer):
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, write_event)
+                return
+
+            if request_method == "policy.request":
+                await write_event(
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": self._policy_answer_for(request_params),
+                    }
+                )
                 return
 
             if request_method == "llm.chat":
@@ -1919,6 +1963,7 @@ class TcpBrokerServer(_BaseBrokerServer):
         broker_mcp_servers: Optional[dict[str, dict[str, Any]]] = None,
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
+        policy_handler: Optional[Callable[[dict], dict]] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -1927,6 +1972,7 @@ class TcpBrokerServer(_BaseBrokerServer):
             broker_mcp_servers=broker_mcp_servers,
             event_handler=event_handler,
             control_handler=control_handler,
+            policy_handler=policy_handler,
         )
         self.host = host
         self.port = port

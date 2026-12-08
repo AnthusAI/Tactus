@@ -341,6 +341,53 @@ def install_policy_layers_on_agents(
     procedure_code_toolsets: Sequence[Any] = (),
     additional_action_groups_by_tool_name: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> Optional[Any]:
+    tool_declarations = tool_declarations_from_agent_toolsets(
+        [*agents.values(), ToolsetsOfProcedureCode(list(procedure_code_toolsets))],
+        mcp_server_names,
+        listed_tools_by_toolset_identity,
+        additional_action_groups_by_tool_name,
+    )
+    layered_decision_point = install_policy_layers_for_actions(
+        policy_layer_sources=policy_layer_sources,
+        tool_declarations=tool_declarations,
+        agent_names_by_action_name=agent_names_by_action(
+            agents, mcp_server_names, listed_tools_by_toolset_identity
+        ),
+        procedure_name=procedure_name,
+        run_identifier=run_identifier,
+        call_depth=call_depth,
+        event_sink=event_sink,
+        procedure_identifier_for_events=procedure_identifier_for_events,
+        caller_policy_decision_point=caller_policy_decision_point,
+        storage_backend=storage_backend,
+        procedure_identifier_for_history=procedure_identifier_for_history,
+        run_identifier_for_history=run_identifier_for_history,
+        accept_changed_policy=accept_changed_policy,
+    )
+    if layered_decision_point is None:
+        return None
+    for agent in agents.values():
+        if hasattr(agent, "policy_decision_point"):
+            agent.policy_decision_point = layered_decision_point
+    return layered_decision_point
+
+
+def install_policy_layers_for_actions(
+    *,
+    policy_layer_sources: Sequence[PolicyLayerSource],
+    tool_declarations: list[PolicyToolDeclaration],
+    agent_names_by_action_name: Mapping[str, Sequence[str]],
+    procedure_name: str,
+    run_identifier: str,
+    call_depth: int,
+    event_sink: Optional[Callable[[Any], None]],
+    procedure_identifier_for_events: Optional[str],
+    caller_policy_decision_point: Optional[Any] = None,
+    storage_backend: Optional[Any] = None,
+    procedure_identifier_for_history: Optional[str] = None,
+    run_identifier_for_history: Optional[str] = None,
+    accept_changed_policy: bool = False,
+) -> Optional[Any]:
     caller_layer_decision_points = (
         list(caller_policy_decision_point.layer_decision_points)
         if caller_policy_decision_point is not None
@@ -356,12 +403,6 @@ def install_policy_layers_on_agents(
         return None
     from tactus.policy.layered_decision_point import LayeredPolicyDecisionPoint
 
-    tool_declarations = tool_declarations_from_agent_toolsets(
-        [*agents.values(), ToolsetsOfProcedureCode(list(procedure_code_toolsets))],
-        mcp_server_names,
-        listed_tools_by_toolset_identity,
-        additional_action_groups_by_tool_name,
-    )
     warn_about_loosely_typed_tool_inputs(tool_declarations)
     for _, caller_layer_decision_point in caller_layer_decision_points:
         caller_layer_decision_point.extend_with_actions(tool_declarations)
@@ -404,8 +445,7 @@ def install_policy_layers_on_agents(
         own_layer_decision_points.append((own_layer_decision_point.layer, own_layer_decision_point))
     layer_decision_points = caller_layer_decision_points + own_layer_decision_points
     for policy_warning in unreachable_action_warnings(
-        own_layer_decision_points,
-        agent_names_by_action(agents, mcp_server_names, listed_tools_by_toolset_identity),
+        own_layer_decision_points, agent_names_by_action_name
     ):
         logger.warning("[POLICY] %s", policy_warning)
     from tactus.policy.durable_policy_history import (
@@ -474,7 +514,4 @@ def install_policy_layers_on_agents(
                 source_labels_by_layer=source_labels_by_layer,
                 fingerprints_cover_every_top_level_layer=False,
             )
-    for agent in agents.values():
-        if hasattr(agent, "policy_decision_point"):
-            agent.policy_decision_point = layered_decision_point
     return layered_decision_point

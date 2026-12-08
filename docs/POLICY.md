@@ -898,7 +898,7 @@ Every decision is logged as a policy decision event with the action, the agent a
 
 ## Policy in the Docker sandbox
 
-When a procedure runs in the Docker sandbox, its policy is decided on the host, outside the container. The runtime inside the container asks the host through the broker before every action and reports every outcome back. The host holds the policy, the operator's policy file and the history, so nothing running inside the container can skip a decision, change the rules, read the operator's policy or reset the count of what has happened.
+When a procedure runs in the Docker sandbox, its policy is decided on the host, outside the container. The runtime inside the container describes the procedure's actions to the host when the run starts, asks the host through the broker before every action and reports every outcome back. The host holds the policy layers, the operator's policy file and the history, so nothing running inside the container can change the rules, read the operator's policy or reset the count of what has happened.
 
 Nothing changes in how a policy is written or tested. The same `Policy` block and the same `--policy` file apply, and the decisions and their log events are the same as without Docker:
 
@@ -906,7 +906,13 @@ Nothing changes in how a policy is written or tested. The same `Policy` block an
 tactus run examples/82-policy-approvals-and-limits.tac --sandbox --policy examples/policies/refund-limits.dw
 ```
 
-If the container cannot reach the broker to ask, the action is denied. The operator's policy file is never copied into the container.
+If the container cannot reach the broker when the run starts, the run does not start. If it cannot reach the broker to ask about an action, the action is denied:
+
+```
+Denied by policy (host: the host's policy could not be reached)
+```
+
+The operator's policy file is never copied into the container. In a sandboxed run the history lives on the host for as long as the run lasts.
 
 For untrusted procedures, run in the container sandbox: policy is then enforced at the broker. Without the container, the policy runs in the same process as the procedure, which is the guardrail described in [What procedure-code policy promises](#what-procedure-code-policy-promises).
 

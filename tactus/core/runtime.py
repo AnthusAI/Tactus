@@ -15,7 +15,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, TYPE_CHECKING, Union
+from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING, Union
 
 from tactus.core.registry import ProcedureRegistry, RegistryBuilder, TaskDeclaration
 from tactus.core.dsl_stubs import create_dsl_stubs, lua_table_to_dict
@@ -250,6 +250,7 @@ class TactusRuntime:
         self.accept_changed_policy = accept_changed_policy
         self.procedure_name_for_policy: Optional[str] = None
         self.stop_after_installing_policy = False
+        self.host_policy_message_sender: Optional[Callable[[Any], Any]] = None
         self.policy_layer_sources: list[Any] = []
 
         # Model primitives (one per model)
@@ -996,6 +997,67 @@ class TactusRuntime:
         self.operator_policy_source_label = operator_policy_source_label(self.operator_policy_file)
         return operator_policy_text, self.operator_policy_source_label
 
+    async def _install_policy_decided_on_the_host(
+        self, procedure_name: str, author_policy_text: Optional[str]
+    ) -> None:
+        from tactus.policy.decision_point import PolicyConfigurationError
+        from tactus.policy.remote_decision_point import (
+            RemotePolicyDecisionPoint,
+            install_policy_on_the_host,
+        )
+        from tactus.policy.runtime_installation import (
+            ToolsetsOfProcedureCode,
+            agent_names_by_action,
+            tool_declarations_from_agent_toolsets,
+            tools_of_toolsets_listed_by_the_toolsets,
+        )
+
+        procedure_code_toolsets, additional_action_groups_by_tool_name = (
+            self._procedure_code_toolsets_and_action_groups_for_policy()
+        )
+        declaration_sources = [
+            *self.agents.values(),
+            ToolsetsOfProcedureCode(procedure_code_toolsets),
+        ]
+        listed_tools_by_toolset_identity = await tools_of_toolsets_listed_by_the_toolsets(
+            declaration_sources
+        )
+        mcp_server_names = list((self.mcp_servers or {}).keys())
+        caller_policy_decision_point = (
+            self.caller_policy_decision_point
+            if isinstance(self.caller_policy_decision_point, RemotePolicyDecisionPoint)
+            else None
+        )
+        try:
+            self.policy_decision_point = install_policy_on_the_host(
+                self.host_policy_message_sender,
+                author_policy_source=author_policy_text,
+                author_policy_source_label=str(self.source_file_path or procedure_name),
+                tool_declarations=tool_declarations_from_agent_toolsets(
+                    declaration_sources,
+                    mcp_server_names,
+                    listed_tools_by_toolset_identity,
+                    additional_action_groups_by_tool_name,
+                ),
+                agent_names_by_action_name=agent_names_by_action(
+                    self.agents, mcp_server_names, listed_tools_by_toolset_identity
+                ),
+                procedure_name=procedure_name,
+                run_identifier=self.run_id or self.procedure_id or procedure_name,
+                call_depth=self.recursion_depth,
+                procedure_identifier=self.procedure_id,
+                caller_policy_decision_point=caller_policy_decision_point,
+            )
+        except PolicyConfigurationError as policy_configuration_error:
+            raise TactusRuntimeError(
+                str(policy_configuration_error)
+            ) from policy_configuration_error
+        if self.policy_decision_point is None:
+            return
+        for agent in self.agents.values():
+            if hasattr(agent, "policy_decision_point"):
+                agent.policy_decision_point = self.policy_decision_point
+
     def _procedure_code_toolsets_and_action_groups_for_policy(
         self,
     ) -> tuple[list[Any], dict[str, tuple[str, ...]]]:
@@ -1055,6 +1117,9 @@ class TactusRuntime:
                 )
             )
         self.policy_layer_sources = list(policy_layer_sources)
+        if self.host_policy_message_sender is not None:
+            await self._install_policy_decided_on_the_host(procedure_name, author_policy_text)
+            return
         if not policy_layer_sources and self.caller_policy_decision_point is None:
             return
         from tactus.policy.runtime_installation import tools_of_toolsets_listed_by_the_toolsets
@@ -4407,6 +4472,7 @@ class TactusRuntime:
             accept_changed_policy=self.accept_changed_policy,
         )
         runtime.procedure_name_for_policy = Path(procedure_name).stem
+        runtime.host_policy_message_sender = self.host_policy_message_sender
 
         logger.info(
             f"Created runtime for sub-procedure '{procedure_name}' "
