@@ -941,7 +941,7 @@ class TactusRuntime:
                 "The run does not start without its policy."
             ) from policy_file_error
 
-    def _operator_policy_text_and_label(self) -> Optional[tuple[str, str]]:
+    def operator_policy_text_and_label(self) -> Optional[tuple[str, str]]:
         if self.operator_policy_source is not None:
             return (
                 self.operator_policy_source,
@@ -979,7 +979,7 @@ class TactusRuntime:
             else (self.procedure_id or "procedure")
         )
         policy_layer_sources = []
-        operator_policy_text_and_label = self._operator_policy_text_and_label()
+        operator_policy_text_and_label = self.operator_policy_text_and_label()
         if operator_policy_text_and_label is not None:
             operator_policy_text, operator_policy_label = operator_policy_text_and_label
             policy_layer_sources.append(

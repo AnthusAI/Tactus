@@ -11,6 +11,7 @@ the operator's.
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -27,11 +28,21 @@ def read_operator_policy_file(operator_policy_path: Path) -> str:
     return Path(operator_policy_path).read_text(encoding="utf-8")
 
 
-def operator_policy_path_named_in_configuration_file(configuration_path: Path) -> Optional[Path]:
-    from tactus.core.config_manager import ConfigManager
+def configuration_file_contents(configuration_path: Path) -> dict[str, Any]:
+    import yaml
 
-    configuration = ConfigManager()._load_yaml_file(configuration_path) or {}
-    named_operator_policy = configuration.get(OPERATOR_POLICY_CONFIGURATION_KEY)
+    try:
+        configuration = yaml.safe_load(Path(configuration_path).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        logger.warning("[POLICY] Could not read configuration %s", configuration_path)
+        return {}
+    return configuration if isinstance(configuration, dict) else {}
+
+
+def operator_policy_path_named_in_configuration_file(configuration_path: Path) -> Optional[Path]:
+    named_operator_policy = configuration_file_contents(configuration_path).get(
+        OPERATOR_POLICY_CONFIGURATION_KEY
+    )
     if not named_operator_policy:
         return None
     operator_policy_path = Path(str(named_operator_policy)).expanduser()
@@ -40,13 +51,28 @@ def operator_policy_path_named_in_configuration_file(configuration_path: Path) -
     return operator_policy_path
 
 
-def operator_policy_configuration_paths_most_specific_first() -> list[Path]:
-    from tactus.core.config_manager import ConfigManager
+def user_configuration_paths_most_specific_first() -> list[Path]:
+    xdg_configuration_home = os.environ.get("XDG_CONFIG_HOME")
+    xdg_configuration_path = (
+        Path(xdg_configuration_home) / "tactus" / "config.yml"
+        if xdg_configuration_home
+        else Path.home() / ".config" / "tactus" / "config.yml"
+    )
+    return [Path.home() / ".tactus" / "config.yml", xdg_configuration_path]
 
-    configuration_manager = ConfigManager()
-    user_configuration_paths = list(reversed(configuration_manager._get_user_config_paths()))
-    system_configuration_paths = list(configuration_manager._get_system_config_paths())
-    return user_configuration_paths + system_configuration_paths
+
+def system_configuration_paths_most_specific_first() -> list[Path]:
+    if os.name == "nt":
+        program_data = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData"))
+        return [program_data / "tactus" / "config.yml"]
+    return [Path("/usr/local/etc/tactus/config.yml"), Path("/etc/tactus/config.yml")]
+
+
+def operator_policy_configuration_paths_most_specific_first() -> list[Path]:
+    return (
+        user_configuration_paths_most_specific_first()
+        + system_configuration_paths_most_specific_first()
+    )
 
 
 def operator_policy_file_from_configuration() -> Optional[Path]:
@@ -59,24 +85,35 @@ def operator_policy_file_from_configuration() -> Optional[Path]:
     return None
 
 
-def procedure_configuration_paths(procedure_path: Path) -> list[Path]:
-    from tactus.core.config_manager import ConfigManager
+def sidecar_configuration_paths(procedure_path: Path) -> list[Path]:
+    procedure_path = Path(procedure_path)
+    candidate_paths = [procedure_path.parent / f"{procedure_path.name}.yml"]
+    if procedure_path.suffix == ".tac":
+        candidate_paths.append(procedure_path.with_suffix(".yml"))
+    return candidate_paths
 
-    configuration_manager = ConfigManager()
-    candidate_paths: list[Path] = [Path.cwd() / ".tactus" / "config.yml"]
-    procedure_directory = Path(procedure_path).parent.resolve()
-    candidate_paths.extend(configuration_manager._find_directory_configs(procedure_directory))
-    candidate_paths.append(procedure_directory / ".tactus" / "config.yml")
-    sidecar_path = configuration_manager._find_sidecar_config(Path(procedure_path))
-    if sidecar_path is not None:
-        candidate_paths.append(sidecar_path)
+
+def directory_configuration_paths(procedure_path: Path) -> list[Path]:
+    candidate_paths = [Path.cwd() / ".tactus" / "config.yml"]
+    directory = Path(procedure_path).parent.resolve()
+    while True:
+        candidate_paths.append(directory / ".tactus" / "config.yml")
+        if directory == directory.parent:
+            break
+        directory = directory.parent
+    return candidate_paths
+
+
+def procedure_configuration_paths(procedure_path: Path) -> list[Path]:
     trusted_paths = {
         trusted_path.resolve()
         for trusted_path in operator_policy_configuration_paths_most_specific_first()
     }
     unique_paths: list[Path] = []
-    for candidate_path in candidate_paths:
-        if not candidate_path.exists():
+    for candidate_path in directory_configuration_paths(
+        procedure_path
+    ) + sidecar_configuration_paths(procedure_path):
+        if not candidate_path.is_file():
             continue
         resolved_path = candidate_path.resolve()
         if resolved_path in trusted_paths or resolved_path in unique_paths:
@@ -86,19 +123,13 @@ def procedure_configuration_paths(procedure_path: Path) -> list[Path]:
 
 
 def ignored_operator_policy_warnings(procedure_path: Path) -> list[str]:
-    from tactus.core.config_manager import ConfigManager
-
-    configuration_manager = ConfigManager()
-    warnings = []
-    for configuration_path in procedure_configuration_paths(procedure_path):
-        configuration: Any = configuration_manager._load_yaml_file(configuration_path) or {}
-        if isinstance(configuration, dict) and OPERATOR_POLICY_CONFIGURATION_KEY in configuration:
-            warnings.append(
-                f"Ignoring {OPERATOR_POLICY_CONFIGURATION_KEY} in {configuration_path}: an operator "
-                "policy is read only from the command line, the Python API, or user or system "
-                "configuration."
-            )
-    return warnings
+    return [
+        f"Ignoring {OPERATOR_POLICY_CONFIGURATION_KEY} in {configuration_path}: an operator "
+        "policy is read only from the command line, the Python API, or user or system "
+        "configuration."
+        for configuration_path in procedure_configuration_paths(procedure_path)
+        if OPERATOR_POLICY_CONFIGURATION_KEY in configuration_file_contents(configuration_path)
+    ]
 
 
 def warn_about_ignored_operator_policy_configuration(procedure_path: Path) -> list[str]:

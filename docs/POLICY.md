@@ -320,7 +320,7 @@ There is one operator policy per run. Tactus looks for it in these places, and t
 
 A relative path in a configuration file is relative to that configuration file. A relative path on the command line is relative to the current directory.
 
-Applications that embed Tactus get exactly the operator policy they pass; the runtime does not read configuration files on its own. To apply the same policy `tactus run` would, call `tactus.policy.operator_policy_file_from_configuration()` and pass the result as `operator_policy_file`.
+Applications that embed Tactus get exactly the operator policy they pass; the runtime does not read configuration files on its own. To apply the same policy `tactus run` would, call `operator_policy_file_from_configuration()` from `tactus.policy.operator_policy_sources` and pass the result as `operator_policy_file`.
 
 ```python
 from tactus.core.runtime import TactusRuntime

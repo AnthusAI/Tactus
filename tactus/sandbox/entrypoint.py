@@ -91,6 +91,8 @@ async def execute_procedure(
     run_id: Optional[str] = None,
     task_name: Optional[str] = None,
     mcp_servers: Optional[dict[str, Any]] = None,
+    operator_policy_source: Optional[str] = None,
+    operator_policy_source_label: Optional[str] = None,
 ) -> Any:
     """
     Execute a procedure using TactusRuntime.
@@ -174,6 +176,8 @@ async def execute_procedure(
         log_handler=log_handler,  # Enable event streaming to IDE
         hitl_handler=hitl_handler,  # Enable HITL control channel
         run_id=run_id,  # Pass run_id for checkpoint isolation
+        operator_policy_source=operator_policy_source,
+        operator_policy_source_label=operator_policy_source_label,
     )
 
     # Execute procedure
@@ -226,6 +230,8 @@ async def main_async() -> int:
                 run_id=request.run_id,
                 task_name=request.task_name,
                 mcp_servers=request.mcp_servers,
+                operator_policy_source=request.operator_policy_source,
+                operator_policy_source_label=request.operator_policy_source_label,
             )
         except Exception as exc:
             # Provide structured results for common control-flow exceptions.

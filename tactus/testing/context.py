@@ -29,8 +29,10 @@ class TactusTestContext:
         mcp_servers: Optional[Dict] = None,
         tool_paths: Optional[List[str]] = None,
         mocked: bool = False,
+        operator_policy_file: Optional[str] = None,
     ):
         self.procedure_file = procedure_file
+        self.operator_policy_file = operator_policy_file
         self.params = params or {}
         self.mock_tools = mock_tools  # tool_name -> mock_response
         self.mcp_servers = mcp_servers or {}
@@ -203,6 +205,7 @@ class TactusTestContext:
             source_file_path=str(self.procedure_file.resolve()),  # For require() path resolution
             mcp_servers=self.mcp_servers,
             tool_paths=self.tool_paths,
+            operator_policy_file=self.operator_policy_file,
         )
 
         # Create MockManager for handling Mocks {} blocks when in mocked mode
@@ -353,6 +356,16 @@ class TactusTestContext:
         if tool_prim and hasattr(tool_prim, "_tool_calls"):
             return sum(1 for call in tool_prim._tool_calls if call.name == tool_name)
         return 0
+
+    def use_operator_policy_file(self, operator_policy_file_reference: str) -> None:
+        operator_policy_path = Path(operator_policy_file_reference).expanduser()
+        if not operator_policy_path.is_absolute():
+            operator_policy_path = Path(self.procedure_file).resolve().parent / operator_policy_path
+        self.operator_policy_file = str(operator_policy_path)
+        if self.runtime is not None:
+            self.runtime.operator_policy_file = operator_policy_path
+            self.runtime.operator_policy_source = None
+            self.runtime.operator_policy_source_label = None
 
     def policy_decisions_for_tool(self, tool_name: str) -> List[Dict]:
         tool_prim = self._primitives.get("tool")

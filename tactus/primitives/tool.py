@@ -71,6 +71,7 @@ class ToolPrimitive:
         deciding_rules: list[str],
         reason: str = "",
         agent_name: Optional[str] = None,
+        layer_decisions: Optional[list[dict[str, Any]]] = None,
     ) -> None:
         self._policy_decisions.append(
             {
@@ -80,6 +81,7 @@ class ToolPrimitive:
                 "deciding_rules": list(deciding_rules),
                 "reason": reason,
                 "agent": agent_name or self.agent_name,
+                "layer_decisions": list(layer_decisions or []),
             }
         )
 

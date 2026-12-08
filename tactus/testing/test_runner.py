@@ -49,6 +49,7 @@ class TactusTestRunner:
         mcp_servers: Optional[Dict] = None,
         tool_paths: Optional[List[str]] = None,
         mocked: bool = False,
+        operator_policy_file: Optional[str] = None,
     ):
         if not BEHAVE_AVAILABLE:
             raise ImportError("behave library not installed. Install with: pip install behave")
@@ -59,6 +60,7 @@ class TactusTestRunner:
         self.mcp_servers = mcp_servers or {}
         self.tool_paths = tool_paths or []
         self.mocked = mocked  # Whether to use mocked dependencies
+        self.operator_policy_file = operator_policy_file
         self.work_dir: Optional[Path] = None
         self.parsed_feature: Optional[ParsedFeature] = None
         self.step_registry = StepRegistry()
@@ -96,6 +98,7 @@ class TactusTestRunner:
             mcp_servers=self.mcp_servers,
             tool_paths=self.tool_paths,
             mocked=self.mocked,
+            operator_policy_file=self.operator_policy_file,
         )
 
         # Track the generated step file for cleanup

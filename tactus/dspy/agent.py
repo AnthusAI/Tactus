@@ -1172,6 +1172,15 @@ class DSPyAgentHandle:
             list(policy_decision.deciding_rule_identifiers),
             reason=policy_decision.reason,
             agent_name=self.name,
+            layer_decisions=[
+                {
+                    "layer": layer_decision.layer,
+                    "verdict": layer_decision.verdict,
+                    "deciding_rules": list(layer_decision.deciding_rule_identifiers),
+                    "reason": layer_decision.reason,
+                }
+                for layer_decision in getattr(policy_decision, "layer_decisions", ())
+            ],
         )
 
     def _record_tool_call_outcome_in_policy_history(

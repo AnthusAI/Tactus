@@ -66,6 +66,10 @@ class ExecutionRequest:
     # Optional task name to execute
     task_name: Optional[str] = None
 
+    # Operator Dogwood policy text, read on the host, and its name for errors
+    operator_policy_source: Optional[str] = None
+    operator_policy_source_label: Optional[str] = None
+
     def to_json(self) -> str:
         """Serialize to JSON string."""
         return json.dumps(asdict(self), indent=None, separators=(",", ":"))

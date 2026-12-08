@@ -53,6 +53,14 @@ Nullable `anyOf: [T, null]` is read as `T`. Tactus's `field.array` declares item
 
 **Loose declarations.** A field the policy can only see as JSON text is logged as a warning when the run starts, naming the tool and field.
 
+## Policy layers
+
+Two layers exist: `operator` and `author`. Each present layer has its own Dogwood authorizer, built from its own policy text against the same action schema, and every request and outcome goes to every layer, so their histories match. An action is allowed only when every present layer allows it. The layers are never concatenated into one policy set: with a merged set, an author's blanket `permit` satisfies an operator allow-list that does not mention the action, so a refund of 5000 passed an operator cap of 100 (checked in dogwood-aws 1.2.0, and in `tests/policy/test_layered_policy_decision_point.py`).
+
+A denial names each refusing layer in reporting order, operator first: `Denied by policy (operator: refund_cap; author: one_refund_per_order)`. `policy.decision` events carry the combined verdict and a `layer_decisions` list with each layer's verdict, deciding rules and reason.
+
+The operator layer is fitted to each procedure. Its policy text is split into statements; a statement whose scope constrains `action` to names none of which is a procedure tool or a reserved group is blanked (spaces, line breaks kept, so diagnostics keep their line numbers) and reported as set aside. Every other action name in the operator text that is not a procedure tool is declared as an extra member of `Tactus::Action::"Tool"` with no input, so references to it type-check and its events never occur. The author layer is not fitted: an unknown tool there is an error.
+
 ## Rule identity
 
 Dogwood reports deciding rules by position. Tactus maps positions to each rule's `@id` in source order, using Dogwood's own `explain` output, and names a rule without `@id` by its position counting from 1 (`rule 3`). When no rule decided a denial, the reason is `no rule permits Tactus::Action::"<tool>"`.

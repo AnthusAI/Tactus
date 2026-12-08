@@ -23,6 +23,8 @@ Tactus uses a **cascading configuration system** where settings from multiple so
 - **Lists**: Extended (combined) - items from all levels are included
 - **Dictionaries**: Deep merged - nested keys are combined
 
+**Exception: `operator_policy`.** The operator's Dogwood policy file is read only from user and system configuration (and from `tactus run --policy`). It is ignored, with a warning, in sidecar, directory and project configuration, because those files can ship with a procedure. See [POLICY.md](POLICY.md#operator-policy).
+
 ## Configuration Files
 
 ### User Configuration (`~/.tactus/config.yml`)
@@ -35,6 +37,9 @@ Use a user-wide config if you want to install Tactus once and run it from any di
 ```yaml
 # API Keys (sensitive - keep private)
 openai_api_key: "sk-..."
+
+# Operator Dogwood policy applied to every procedure you run (relative to this file)
+operator_policy: policies/operator.dw
 ```
 
 ### Project Configuration (`.tactus/config.yml`)

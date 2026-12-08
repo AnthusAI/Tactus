@@ -101,6 +101,16 @@ def register_tool_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r'the (?P<tool>[-\w]+) tool call should be (?P<verdict_word>denied|permitted) by (?P<layer>operator|author) policy rule "(?P<rule>[^"]+)"',
+        step_tool_call_decided_by_layer_policy_rule,
+    )
+
+    registry.register(
+        r'the operator policy "(?P<operator_policy_file>[^"]+)"',
+        step_use_operator_policy_file,
+    )
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called at least (?P<n>\d+) time",
         step_tool_called_at_least,
     )
@@ -163,6 +173,40 @@ def step_tool_call_decided_by_policy_rule(
         f"Expected a '{tool}' tool call to be {verdict_word} by policy rule '{rule}', "
         f"but recorded {recorded_decisions_summary}"
     )
+
+
+def step_tool_call_decided_by_layer_policy_rule(
+    context: Any, tool: str, verdict_word: str, layer: str, rule: str
+) -> None:
+    expected_verdict = "deny" if verdict_word == "denied" else "allow"
+    recorded_layer_decisions = [
+        layer_decision
+        for policy_decision in context.policy_decisions_for_tool(tool)
+        for layer_decision in policy_decision.get("layer_decisions") or []
+        if layer_decision["layer"] == layer.lower()
+    ]
+    matching_layer_decisions = [
+        layer_decision
+        for layer_decision in recorded_layer_decisions
+        if layer_decision["verdict"] == expected_verdict
+        and rule in layer_decision["deciding_rules"]
+    ]
+    recorded_layer_decisions_summary = (
+        ", ".join(
+            f"{layer_decision['verdict']} by "
+            f"{', '.join(layer_decision['deciding_rules']) or layer_decision['reason']}"
+            for layer_decision in recorded_layer_decisions
+        )
+        or f"no {layer.lower()} policy decisions"
+    )
+    assert matching_layer_decisions, (
+        f"Expected a '{tool}' tool call to be {verdict_word} by {layer.lower()} policy rule "
+        f"'{rule}', but the {layer.lower()} layer recorded {recorded_layer_decisions_summary}"
+    )
+
+
+def step_use_operator_policy_file(context: Any, operator_policy_file: str) -> None:
+    context.use_operator_policy_file(operator_policy_file)
 
 
 def step_tool_called_at_least(context: Any, tool: str, n: str) -> None:

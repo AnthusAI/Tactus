@@ -474,6 +474,8 @@ class ContainerRunner:
         run_id: Optional[str] = None,
         control_handler: Optional[Callable[[dict], Any]] = None,
         llm_backend_config: Optional[Dict[str, Any]] = None,
+        operator_policy_source: Optional[str] = None,
+        operator_policy_source_label: Optional[str] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -489,6 +491,8 @@ class ContainerRunner:
             run_id: Optional run ID for checkpoint isolation across executions
             control_handler: Optional callback for handling container HITL requests
             llm_backend_config: Optional config for broker's LLM backend (provider-agnostic)
+            operator_policy_source: Operator Dogwood policy text, enforced inside the container
+            operator_policy_source_label: Name of the operator policy, for errors
 
         Returns:
             ExecutionResult with status, result/error, and metadata.
@@ -624,6 +628,8 @@ class ContainerRunner:
                 format=format,
                 task_name=task_name,
                 mcp_servers=sanitized_mcp_servers or None,
+                operator_policy_source=operator_policy_source,
+                operator_policy_source_label=operator_policy_source_label,
             )
 
             # Run container
