@@ -6,7 +6,7 @@ A normal procedure runs once, returns, and exits. A **reactive procedure** stays
 
 ## Try it in two minutes
 
-You need Python 3.11 or newer. The example file is in the Tactus repository, not in the installed package, so clone it next to your install:
+You need Python 3.10 to 3.13. The example file is in the Tactus repository, not in the installed package, so clone it next to your install:
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
