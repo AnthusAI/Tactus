@@ -24,7 +24,7 @@ from tactus.model_params import default_temperature_for_model, validate_gpt5_con
 from tactus.core.message_history_manager import MessageHistoryManager
 from tactus.core.lua_sandbox import LuaSandbox, LuaSandboxError, validate_python_module_name
 from tactus.core.output_validator import OutputValidator, OutputValidationError
-from tactus.core.execution_context import BaseExecutionContext
+from tactus.core.execution_context import BaseExecutionContext, ExecutionContextFactory
 from tactus.core.exceptions import (
     ProcedureWaitingForChildren,
     ProcedureWaitingForHuman,
@@ -102,6 +102,7 @@ class TactusRuntime:
         temperature: Optional[float] = None,
         reset_state_on_execute: bool = False,
         child_wait_resolver=None,
+        execution_context_factory: Optional[ExecutionContextFactory] = None,
         model_attempt_authority=None,
         operator_policy_file: Optional[Union[str, Path]] = None,
         operator_policy_source: Optional[str] = None,
@@ -117,6 +118,10 @@ class TactusRuntime:
             storage_backend: Storage backend for checkpoints and state
             hitl_handler: Handler for human-in-the-loop interactions
             child_wait_resolver: Host callback resolving durable external-child snapshots
+            execution_context_factory: Optional callable building the execution context
+                from procedure_id, storage_backend, hitl_handler, child_wait_resolver,
+                strict_determinism and log_handler keyword arguments; defaults to
+                BaseExecutionContext. Sub-procedure runtimes inherit it.
             chat_recorder: Optional chat recorder for conversation logging
             mcp_server: DEPRECATED - use mcp_servers instead
             mcp_servers: Optional dict of MCP server configs {name: {command, args, env}}
@@ -160,6 +165,7 @@ class TactusRuntime:
         self.procedure_id = procedure_id
         self.storage_backend = storage_backend
         self.child_wait_resolver = child_wait_resolver
+        self.execution_context_factory = execution_context_factory
         self.model_attempt_authority = model_attempt_authority
 
         # Initialize HITL handler - use new ControlLoopHandler by default
@@ -1185,7 +1191,8 @@ class TactusRuntime:
         return sandbox_base_path
 
     def _create_execution_context(self, strict_determinism: bool) -> BaseExecutionContext:
-        return BaseExecutionContext(
+        context_factory = self.execution_context_factory or BaseExecutionContext
+        return context_factory(
             procedure_id=self.procedure_id,
             storage_backend=self.storage_backend,
             hitl_handler=self.hitl_handler,
@@ -4472,6 +4479,7 @@ class TactusRuntime:
             storage_backend=self.storage_backend,
             hitl_handler=self.hitl_handler,
             child_wait_resolver=self.child_wait_resolver,
+            execution_context_factory=self.execution_context_factory,
             model_attempt_authority=self.model_attempt_authority,
             chat_recorder=self.chat_recorder,
             mcp_server=self.mcp_server,

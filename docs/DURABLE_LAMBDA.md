@@ -12,9 +12,10 @@ The design on this page is the contract. The runtime adapter that makes it work 
 | --- | --- |
 | The procedure side: [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac) and its specifications | Done. Runs locally with `tactus test --mock`. |
 | This page | Done. |
-| The Lambda handler and the mapping of checkpoints, `Human.*`, `Procedure.defer`, `Procedure.await_children` and sub-procedures onto the durable execution SDK | Not built yet (Track A, tasks A2 to A5). |
+| The adapter in `tactus.adapters.aws_durable`: checkpointed steps and `Procedure.run` sub-procedures (saved steps and child contexts), the 1 MB step-result check, and replay tests that run locally without AWS credentials | Done (task A2). |
+| The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Not built yet (Track A, tasks A3 to A5). Until then the adapter stops with a clear error when a procedure reaches one of them. |
 | Policy history stored and restored across pauses on Lambda | Not built yet. The policy behavior itself already works on other hosts, see [Pausing and resuming](POLICY.md#pausing-and-resuming). |
-| The `tactus[aws-durable]` extra | Not built yet. |
+| The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
 | The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Not built yet. The commands below are the intended interface and will be corrected against the real stack when it exists. |
 
 ## What stays the same

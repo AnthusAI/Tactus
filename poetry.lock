@@ -396,6 +396,39 @@ files = [
 ]
 
 [[package]]
+name = "aws-durable-execution-sdk-python"
+version = "3.1.0"
+description = "AWS Durable Execution SDK for Python"
+optional = true
+python-versions = ">=3.11"
+groups = ["main"]
+markers = "python_version >= \"3.11\" and (extra == \"aws-durable\" or extra == \"dev\")"
+files = [
+    {file = "aws_durable_execution_sdk_python-3.1.0-py3-none-any.whl", hash = "sha256:e8329612f0e5a518ff54a10f6e418cd9d75bb518bb99377845b19ae15a21c8a9"},
+    {file = "aws_durable_execution_sdk_python-3.1.0.tar.gz", hash = "sha256:4e5f1050e6859b0fcc32b7e6d0492ca3d45dbe17c051e93dcea318f1f60bb93a"},
+]
+
+[package.dependencies]
+boto3 = ">=1.44.5"
+
+[[package]]
+name = "aws-durable-execution-sdk-python-testing"
+version = "1.5.0"
+description = "AWS Durable Execution Testing SDK for Python"
+optional = true
+python-versions = ">=3.11"
+groups = ["main"]
+markers = "python_version >= \"3.11\" and extra == \"dev\""
+files = [
+    {file = "aws_durable_execution_sdk_python_testing-1.5.0-py3-none-any.whl", hash = "sha256:5205fdf23d6b23623e7a387ad4c89e95fefae715ae862f7d9384437617ca4380"},
+    {file = "aws_durable_execution_sdk_python_testing-1.5.0.tar.gz", hash = "sha256:2ffa3370941a971375179fa941b369b8d78bf39047d86842d907f871e4977d06"},
+]
+
+[package.dependencies]
+aws-durable-execution-sdk-python = ">=3.0.2"
+boto3 = ">=1.42.1"
+
+[[package]]
 name = "babel"
 version = "2.18.0"
 description = "Internationalization utilities"
@@ -602,45 +635,45 @@ files = [
 
 [[package]]
 name = "boto3"
-version = "1.42.68"
-description = "The AWS SDK for Python"
+version = "1.44.21"
+description = "The AWS SDK for Python (Boto3)"
 optional = true
-python-versions = ">=3.9"
+python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\""
+markers = "extra == \"aws\" or extra == \"dev\" or python_version >= \"3.11\" and extra == \"aws-durable\""
 files = [
-    {file = "boto3-1.42.68-py3-none-any.whl", hash = "sha256:dbff353eb7dc93cbddd7926ed24793e0174c04adbe88860dfa639568442e4962"},
-    {file = "boto3-1.42.68.tar.gz", hash = "sha256:3f349f967ab38c23425626d130962bcb363e75f042734fe856ea8c5a00eef03c"},
+    {file = "boto3-1.44.21-py3-none-any.whl", hash = "sha256:a205e807ca85035f6984b2b10da71085e8bb0f7641e849f496bcddff9a3232a2"},
+    {file = "boto3-1.44.21.tar.gz", hash = "sha256:4fd91567b81c77f45ef55843998a1f8a9afe1cd76b5696564911ad8ef7917803"},
 ]
 
 [package.dependencies]
-botocore = ">=1.42.68,<1.43.0"
+botocore = ">=1.44.21,<1.45.0"
 jmespath = ">=0.7.1,<2.0.0"
-s3transfer = ">=0.16.0,<0.17.0"
+s3transfer = ">=0.19.0,<0.20.0"
 
 [package.extras]
 crt = ["botocore[crt] (>=1.21.0,<2.0a0)"]
 
 [[package]]
 name = "botocore"
-version = "1.42.68"
+version = "1.44.21"
 description = "Low-level, data-driven core of boto 3."
 optional = true
-python-versions = ">=3.9"
+python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\""
+markers = "extra == \"aws\" or extra == \"dev\" or python_version >= \"3.11\" and extra == \"aws-durable\""
 files = [
-    {file = "botocore-1.42.68-py3-none-any.whl", hash = "sha256:9df7da26374601f890e2f115bfa573d65bf15b25fe136bb3aac809f6145f52ab"},
-    {file = "botocore-1.42.68.tar.gz", hash = "sha256:3951c69e12ac871dda245f48dac5c7dd88ea1bfdd74a8879ec356cf2874b806a"},
+    {file = "botocore-1.44.21-py3-none-any.whl", hash = "sha256:34ec56405f4fc3a55c26062c3cdf15dcd93b54e9fdceccbe44637560a66ae984"},
+    {file = "botocore-1.44.21.tar.gz", hash = "sha256:fef991323c5a2eb9beb64fbb90e955464596ff697aa5271edaa93e243139c354"},
 ]
 
 [package.dependencies]
 jmespath = ">=0.7.1,<2.0.0"
 python-dateutil = ">=2.1,<3.0.0"
-urllib3 = {version = ">=1.25.4,<2.2.0 || >2.2.0,<3", markers = "python_version >= \"3.10\""}
+urllib3 = ">=1.25.4,<2.2.0 || >2.2.0,<3"
 
 [package.extras]
-crt = ["awscrt (==0.31.2)"]
+crt = ["awscrt (==0.38.0)"]
 
 [[package]]
 name = "cachetools"
@@ -3003,7 +3036,7 @@ description = "JSON Matching Expressions"
 optional = true
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\""
+markers = "extra == \"aws\" or extra == \"dev\" or python_version >= \"3.11\" and extra == \"aws-durable\""
 files = [
     {file = "jmespath-1.1.0-py3-none-any.whl", hash = "sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64"},
     {file = "jmespath-1.1.0.tar.gz", hash = "sha256:472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d"},
@@ -6080,7 +6113,7 @@ description = "Extensions to the standard Python datetime module"
 optional = true
 python-versions = "!=3.0.*,!=3.1.*,!=3.2.*,>=2.7"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\" or extra == \"ml\" or extra == \"hf\" or extra == \"rca\""
+markers = "extra == \"aws\" or extra == \"dev\" or extra == \"ml\" or extra == \"hf\" or extra == \"rca\" or python_version >= \"3.11\" and extra == \"aws-durable\""
 files = [
     {file = "python-dateutil-2.9.0.post0.tar.gz", hash = "sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3"},
     {file = "python_dateutil-2.9.0.post0-py2.py3-none-any.whl", hash = "sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427"},
@@ -6885,15 +6918,15 @@ files = [
 
 [[package]]
 name = "s3transfer"
-version = "0.16.0"
+version = "0.19.3"
 description = "An Amazon S3 Transfer Manager"
 optional = true
-python-versions = ">=3.9"
+python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"aws\" or extra == \"dev\""
+markers = "extra == \"aws\" or extra == \"dev\" or python_version >= \"3.11\" and extra == \"aws-durable\""
 files = [
-    {file = "s3transfer-0.16.0-py3-none-any.whl", hash = "sha256:18e25d66fed509e3868dc1572b3f427ff947dd2c56f844a5bf09481ad3f3b2fe"},
-    {file = "s3transfer-0.16.0.tar.gz", hash = "sha256:8e990f13268025792229cd52fa10cb7163744bf56e719e0b9cb925ab79abf920"},
+    {file = "s3transfer-0.19.3-py3-none-any.whl", hash = "sha256:24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553"},
+    {file = "s3transfer-0.19.3.tar.gz", hash = "sha256:8326acc3d056d7f7b8a37110c7d2aea41f67e83f6ae79cd3b5fbcca34c726406"},
 ]
 
 [package.dependencies]
@@ -8736,8 +8769,9 @@ type = ["pytest-mypy"]
 
 [extras]
 aws = ["boto3"]
+aws-durable = ["aws-durable-execution-sdk-python"]
 cli = ["behave", "click", "dotyaml", "gherkin-official", "typer"]
-dev = ["aiohttp", "antlr4-tools", "behave", "black", "black", "boto3", "click", "click-option-group", "coverage", "dotyaml", "flask", "flask-cors", "gherkin-official", "h5py", "kanbus", "logfire", "markdown", "mlflow", "moto", "nanoid", "openpyxl", "opentelemetry-api", "opentelemetry-sdk", "pyarrow", "pydantic-evals", "pypdf", "pytest", "pytest-asyncio", "pytest-xdist", "python-semantic-release", "ruff", "typer"]
+dev = ["aiohttp", "antlr4-tools", "aws-durable-execution-sdk-python-testing", "behave", "black", "black", "boto3", "click", "click-option-group", "coverage", "dotyaml", "flask", "flask-cors", "gherkin-official", "h5py", "kanbus", "logfire", "markdown", "mlflow", "moto", "nanoid", "openpyxl", "opentelemetry-api", "opentelemetry-sdk", "pyarrow", "pydantic-evals", "pypdf", "pytest", "pytest-asyncio", "pytest-xdist", "python-semantic-release", "ruff", "typer"]
 discord = ["discord.py"]
 docs = ["markdown"]
 email = ["aiosmtplib"]
@@ -8753,4 +8787,4 @@ slack = ["slack-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.14"
-content-hash = "aaac0c4ef58d63563f7d88f26110ebd1b68324a4274161fa6caa654e83aae0c7"
+content-hash = "397ae297c4794bc0e79b7fcd3e316ee2e38d3bd777bbe338e57225aa2609b21c"
