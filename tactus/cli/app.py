@@ -570,6 +570,15 @@ def operator_policy_file_for_test_command(policy: Any) -> Optional[str]:
     return str(Path(policy).expanduser().absolute())
 
 
+def _send_tactus_logs_to_standard_error() -> None:
+    standard_error_console = Console(stderr=True)
+    for log_handler in logging.getLogger("tactus").handlers:
+        if isinstance(log_handler, RichHandler):
+            log_handler.console = standard_error_console
+        elif isinstance(log_handler, _TerminalLogHandler):
+            log_handler._console = standard_error_console
+
+
 def _run_reactive_procedure_command(
     workflow_file: Path,
     storage: str,
@@ -580,6 +589,7 @@ def _run_reactive_procedure_command(
 ) -> int:
     from tactus.reactive.command_line_runner import run_reactive_from_command_line
 
+    _send_tactus_logs_to_standard_error()
     if not isinstance(run_name, str):
         run_name = None
     if not isinstance(events_source, str):
