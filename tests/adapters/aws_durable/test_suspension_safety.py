@@ -14,8 +14,8 @@ from tests.adapters.aws_durable.support import (
     InvocationRecorder,
     build_handler,
     mock_agent_turns,
-    registry_with_waiting_approval,
-    run_to_completion,
+    ApprovalAnswerer,
+    run_answering_approvals,
     step_names,
 )
 
@@ -55,14 +55,15 @@ Procedure {
 
 def run_pcall_procedure(source, monkeypatch=None, disable_lua_guard=False):
     recorder = InvocationRecorder()
+    answerer = ApprovalAnswerer(lambda notice: True)
     if disable_lua_guard:
         monkeypatch.setattr(execution_context_module, "install_suspension_guard", lambda *_: None)
     handler = build_handler(
         source,
-        operation_registry=registry_with_waiting_approval(),
+        operation_registry=answerer.registry(),
         runtime_configurator=mock_agent_turns({}, recorder),
     )
-    return run_to_completion(handler), recorder
+    return run_answering_approvals(handler, answerer), recorder
 
 
 def test_lua_pcall_cannot_swallow_a_durable_suspension():
@@ -107,13 +108,14 @@ def test_a_caught_suspension_is_reraised_after_the_runtime_returns(monkeypatch):
     }
     """
     monkeypatch.setattr(execution_context_module, "install_suspension_guard", lambda *_: None)
+    answerer = ApprovalAnswerer(lambda notice: True)
     handler = build_handler(
         procedure_without_durable_calls_after_pcall,
-        operation_registry=registry_with_waiting_approval(),
+        operation_registry=answerer.registry(),
         runtime_configurator=mock_agent_turns({}),
     )
 
-    result = run_to_completion(handler)
+    result = run_answering_approvals(handler, answerer)
 
     assert result.status.value == "SUCCEEDED", result.error
     assert step_names(result) == ["00000_hitl_approval"]

@@ -1,35 +1,16 @@
 import json
-from datetime import datetime, timezone
+import queue
+import time
 from typing import Any, Dict, List, Optional
 
-from aws_durable_execution_sdk_python.config import Duration
 from aws_durable_execution_sdk_python_testing.runner import DurableFunctionTestRunner
 
 from tactus.adapters.aws_durable import (
-    CheckpointRequest,
+    ApprovalDispatcher,
     build_default_operation_registry,
     create_durable_handler,
 )
-from tactus.adapters.aws_durable.operations import run_as_durable_step
-from tactus.protocols.models import HITLResponse
 from tactus.core.mocking import MockManager
-
-
-def registry_with_waiting_approval():
-    registry = build_default_operation_registry()
-
-    def approve_after_durable_wait(execution_context: Any, request: CheckpointRequest) -> Any:
-        execution_context.durable_context.wait(Duration.from_seconds(1), name=request.step_name)
-        return HITLResponse(value=True, responded_at=datetime.now(timezone.utc), timed_out=False)
-
-    registry.register_prefix("hitl_", approve_after_durable_wait)
-    return registry
-
-
-def registry_with_waiting_approval_and_inline_scheduled_continuation():
-    registry = registry_with_waiting_approval()
-    registry.register_exact("scheduled_continuation", run_as_durable_step)
-    return registry
 
 
 class InvocationRecorder:
@@ -68,3 +49,56 @@ def build_handler(source_or_path, **options):
 
 def step_names(result) -> List[str]:
     return [operation.name for operation in result.operations]
+
+
+SUSPENSION_SETTLE_SECONDS = 0.75
+
+
+class ApprovalAnswerer:
+    """Collects approval notices and answers each one the way an approval endpoint would."""
+
+    def __init__(self, answer_for_notice=None):
+        self.answer_for_notice = answer_for_notice
+        self.notices: List[Any] = []
+        self.pending_notices: "queue.Queue" = queue.Queue()
+        self.dispatcher = ApprovalDispatcher([self._record_notice])
+
+    def _record_notice(self, notice):
+        self.notices.append(notice)
+        self.pending_notices.put(notice)
+
+    def registry(self):
+        return build_default_operation_registry(approval_dispatcher=self.dispatcher)
+
+
+def run_answering_approvals(
+    handler,
+    answerer: ApprovalAnswerer,
+    input_payload: Optional[Dict[str, Any]] = None,
+    registered_functions: Optional[Dict[str, Any]] = None,
+    execution_timeout: int = 60,
+):
+    with DurableFunctionTestRunner(handler=handler) as runner:
+        for function_name, function_handler in (registered_functions or {}).items():
+            runner.register_durable_function(function_name, function_handler)
+        execution_arn = runner.run_async(
+            input=json.dumps(input_payload or {}), execution_timeout=execution_timeout
+        )
+        while answerer.answer_for_notice is not None:
+            try:
+                notice = answerer.pending_notices.get(timeout=3)
+            except queue.Empty:
+                break
+            answer = answerer.answer_for_notice(notice)
+            time.sleep(SUSPENSION_SETTLE_SECONDS)
+            if answer is None:
+                continue
+            runner.send_callback_success(notice.callback_id, json.dumps(answer).encode("utf-8"))
+        return runner.wait_for_result(execution_arn, timeout=execution_timeout)
+
+
+def python_modules_configurator(python_modules: Dict[str, Dict[str, Any]]):
+    def configure(runtime, scope):
+        runtime.python_modules.update(python_modules)
+
+    return configure

@@ -11,6 +11,10 @@ except ImportError as import_error:
         'Install it with: pip install "tactus[aws-durable]"'
     ) from import_error
 
+from tactus.adapters.aws_durable.approval_channel import (
+    ApprovalDispatcher,
+    ApprovalNotice,
+)
 from tactus.adapters.aws_durable.errors import (
     AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES,
     DurableAdapterError,
@@ -31,6 +35,8 @@ from tactus.adapters.aws_durable.operations import (
 )
 
 __all__ = [
+    "ApprovalDispatcher",
+    "ApprovalNotice",
     "AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES",
     "CheckpointRequest",
     "DurableAdapterError",

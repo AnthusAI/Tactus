@@ -15,9 +15,8 @@ from tests.adapters.aws_durable.support import (
     InvocationRecorder,
     build_handler,
     mock_agent_turns,
-    registry_with_waiting_approval,
-    registry_with_waiting_approval_and_inline_scheduled_continuation,
-    run_to_completion,
+    ApprovalAnswerer,
+    run_answering_approvals,
     step_names,
 )
 
@@ -85,15 +84,16 @@ def agent_turn_executions(monkeypatch):
 
 def test_multi_step_procedure_runs_each_step_once_across_a_pause_and_replay(agent_turn_executions):
     recorder = InvocationRecorder()
+    answerer = ApprovalAnswerer(lambda notice: True)
     handler = build_handler(
         TWO_AGENT_TURNS_AND_CHECKPOINT,
-        operation_registry=registry_with_waiting_approval(),
+        operation_registry=answerer.registry(),
         runtime_configurator=mock_agent_turns(
             {"researcher": ["notes on tea"], "writer": ["a summary of tea"]}, recorder
         ),
     )
 
-    result = run_to_completion(handler, {"topic": "tea"})
+    result = run_answering_approvals(handler, answerer, {"topic": "tea"})
 
     assert result.status.value == "SUCCEEDED", result.error
     assert json.loads(result.result) == {"summary": "a summary of tea / notes on tea", "stamp": 42}
@@ -120,14 +120,15 @@ def test_sub_procedure_runs_in_a_child_context_and_is_not_rerun_on_replay(tmp_pa
 
     monkeypatch.setattr(ProcedurePrimitive, "_load_procedure_source", counting_loader)
     recorder = InvocationRecorder()
+    answerer = ApprovalAnswerer(lambda notice: True)
     handler = build_handler(
         PARENT_WITH_SUB_PROCEDURE_BEFORE_PAUSE,
         source_file_path=str(tmp_path / "parent.tac"),
-        operation_registry=registry_with_waiting_approval(),
+        operation_registry=answerer.registry(),
         runtime_configurator=mock_agent_turns({}, recorder),
     )
 
-    result = run_to_completion(handler, {"helper_path": str(helper_path)})
+    result = run_answering_approvals(handler, answerer, {"helper_path": str(helper_path)})
 
     assert result.status.value == "SUCCEEDED", result.error
     assert json.loads(result.result) == {"total": 60, "approved": True}
@@ -142,18 +143,21 @@ def test_sub_procedure_runs_in_a_child_context_and_is_not_rerun_on_replay(tmp_pa
     ]
 
 
-def test_example_85_runs_to_completion_with_test_only_mappings_for_the_waits(agent_turn_executions):
+def test_example_85_runs_to_completion_with_the_production_mappings(agent_turn_executions):
     recorder = InvocationRecorder()
+    answerer = ApprovalAnswerer(lambda notice: {"approved": True})
     handler = build_handler(
         EXAMPLE_85,
-        operation_registry=registry_with_waiting_approval_and_inline_scheduled_continuation(),
+        operation_registry=answerer.registry(),
         runtime_configurator=mock_agent_turns(
             {"drafter": ["Version 2.0 is out. It is faster."]}, recorder
         ),
     )
 
-    result = run_to_completion(
-        handler, {"topic": "the 2.0 release", "cooling_off_until": "2000-01-01T00:00:00Z"}
+    result = run_answering_approvals(
+        handler,
+        answerer,
+        {"topic": "the 2.0 release", "cooling_off_until": "2000-01-01T00:00:00Z"},
     )
 
     assert result.status.value == "SUCCEEDED", result.error
@@ -163,26 +167,40 @@ def test_example_85_runs_to_completion_with_test_only_mappings_for_the_waits(age
     }
     assert recorder.runtime_configurations >= 2
     assert agent_turn_executions == ["drafter"]
-    assert step_names(result) == [
-        "00000_agent_drafter_turn",
-        "00001_hitl_approval",
-        "00002_scheduled_continuation",
-    ]
+    assert len(answerer.notices) == 1
+    assert answerer.notices[0].timeout_seconds == 86400
+    assert step_names(result)[:2] == ["00000_agent_drafter_turn", "00001_hitl_approval"]
+    assert "00002_scheduled_continuation_request" in step_names(result)
 
 
-def test_example_85_executes_the_agent_turn_once_then_stops_at_the_unmapped_approval(
+def test_example_85_with_a_future_cooling_off_waits_durably_and_then_finishes(
     agent_turn_executions,
 ):
+    answerer = ApprovalAnswerer(lambda notice: {"approved": True})
     handler = build_handler(
         EXAMPLE_85,
-        runtime_configurator=mock_agent_turns({"drafter": ["Version 2.0 is out. It is faster."]}),
+        operation_registry=answerer.registry(),
+        runtime_configurator=mock_agent_turns({"drafter": ["Version 2.0 is out."]}),
     )
 
-    result = run_to_completion(handler, {"topic": "the 2.0 release"})
+    result = run_answering_approvals(handler, answerer, {"topic": "the 2.0 release"})
 
-    assert result.status.value == "FAILED"
-    assert "00001_hitl_approval" in result.error.message
-    assert "no durable operation registered" in result.error.message
+    assert result.status.value == "SUCCEEDED", result.error
+    assert json.loads(result.result) == {"approved": True, "announcement": "Version 2.0 is out."}
     assert agent_turn_executions == ["drafter"]
-    assert step_names(result) == ["00000_agent_drafter_turn"]
-    assert result.operations[0].status is OperationStatus.SUCCEEDED
+    assert "00002_scheduled_continuation" in step_names(result)
+
+
+def test_example_85_rejection_never_reaches_the_timed_wait(agent_turn_executions):
+    answerer = ApprovalAnswerer(lambda notice: {"approved": False})
+    handler = build_handler(
+        EXAMPLE_85,
+        operation_registry=answerer.registry(),
+        runtime_configurator=mock_agent_turns({"drafter": ["Version 2.0 is out."]}),
+    )
+
+    result = run_answering_approvals(handler, answerer, {"topic": "the 2.0 release"})
+
+    assert result.status.value == "SUCCEEDED", result.error
+    assert json.loads(result.result) == {"approved": False, "announcement": ""}
+    assert not any("scheduled_continuation" in name for name in step_names(result))

@@ -6,14 +6,14 @@ This page is written for procedure authors and operators. It describes how the f
 
 ## Status
 
-The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work, and until it lands you cannot yet run a procedure this way.
+The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work. The adapter already runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, but there is no deployable stack yet.
 
 | Part | State |
 | --- | --- |
 | The procedure side: [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac) and its specifications | Done. Runs locally with `tactus test --mock`. |
 | This page | Done. |
 | The adapter in `tactus.adapters.aws_durable`: checkpointed steps and `Procedure.run` sub-procedures (saved steps and child contexts), the 1 MB step-result check, and replay tests that run locally without AWS credentials | Done (task A2). |
-| The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Not built yet (Track A, tasks A3 to A5). Until then the adapter stops with a clear error when a procedure reaches one of them. |
+| The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Done (task A3), with local replay tests for callback success and timeout, response schema checks, timed waits, continuation conflicts, and all/any child waits. An approval notice carrying the `callback_id` goes to a pluggable `ApprovalDispatcher` (it logs by default and takes your own handlers). The deployed approval endpoint is not built yet. |
 | Policy history stored and restored across pauses on Lambda | Not built yet. The policy behavior itself already works on other hosts, see [Pausing and resuming](POLICY.md#pausing-and-resuming). |
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
 | The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Not built yet. The commands below are the intended interface and will be corrected against the real stack when it exists. |
@@ -90,6 +90,8 @@ When the procedure reaches `Human.approve`, the function suspends and the handle
 
 Completing the callback resumes the function with the person's answer. If nobody answers before the `timeout`, the function resumes with the `default` you gave, which for `Human.approve` is `false` unless you say otherwise. A callback completes once. Completing it again does not run anything again.
 
+The callback result is JSON. It is the answer itself (`true`, `"blue"`, an object), or an object whose `value` key holds the answer. For an approval, `{"approved": true}` also works. If the interaction declared a `response_schema`, an answer that does not match it fails the execution with a message naming the schema problem. In code, `build_default_operation_registry(approval_dispatcher=...)` takes an `ApprovalDispatcher`; add handlers to it to deliver the `ApprovalNotice` (callback id, action key, message, options, response schema, expiry) to your own channel.
+
 ### Timed waits
 
 `Procedure.defer` takes a stable `key`, a timezone-aware ISO-8601 `resume_at`, and a `reason`. The first call records them. If the function is replayed with a different `key` or `resume_at`, it fails closed with a scheduled continuation conflict error, rather than quietly waiting for a different time. Pick keys that do not change from run to run, and derive `resume_at` from your input or from a checkpointed step so that it is the same on replay.
@@ -98,7 +100,7 @@ Completing the callback resumes the function with the person's answer. If nobody
 
 An in-process sub-procedure called with `Procedure.run` before a pause is not run again after the resume. Its saved result is used.
 
-`Procedure.await_children` is for children that run as their own durable executions. The function suspends until the children you asked for are finished, then continues with their results.
+`Procedure.await_children` is for children that run as their own durable executions. The function suspends until the children you asked for are finished, then continues with their results. Each child reference needs an `id`, which names the durable function to invoke unless the reference has a `function_name`; an optional `payload` is the child's input. Children are invoked concurrently. A failed child counts as finished, with `status = "failed"`. In `"any"` mode, children that are not finished when one finishes are returned as `terminal = false`, `status = "pending"`.
 
 ### Policy across pauses
 

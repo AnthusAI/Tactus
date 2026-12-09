@@ -140,12 +140,18 @@ class DurableOperationRegistry:
         return self.default_strategy
 
 
-def build_default_operation_registry() -> DurableOperationRegistry:
-    """Steps for ordinary checkpoints, child contexts for sub-procedures, and explicit refusal
-    for the suspending checkpoint types that need their own durable operations."""
+def build_default_operation_registry(
+    approval_dispatcher: Optional[Any] = None,
+) -> DurableOperationRegistry:
+    """Steps for ordinary checkpoints, child contexts for sub-procedures, callbacks for
+    human interactions, waits for scheduled continuations and invokes for child waits."""
+    from tactus.adapters.aws_durable.child_waits import external_children_strategy
+    from tactus.adapters.aws_durable.human_callbacks import HumanCallbackStrategy
+    from tactus.adapters.aws_durable.scheduled_waits import scheduled_continuation_strategy
+
     registry = DurableOperationRegistry()
     registry.register_exact(PROCEDURE_CALL_CHECKPOINT_TYPE, run_as_durable_child_context)
-    registry.register_prefix("hitl_", refuse_unsupported_operation)
-    registry.register_exact("external_children_wait", refuse_unsupported_operation)
-    registry.register_exact("scheduled_continuation", refuse_unsupported_operation)
+    registry.register_prefix("hitl_", HumanCallbackStrategy(approval_dispatcher))
+    registry.register_exact("external_children_wait", external_children_strategy)
+    registry.register_exact("scheduled_continuation", scheduled_continuation_strategy)
     return registry
