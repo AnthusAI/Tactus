@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1 and B2 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. Everything else on this page (matchers, timers, silence rules, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1, B2 and B4 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. B4: `On.timer` (interval and anchored wall-clock schedules, persisted `last_fired`) and `On.silence`, both on an injectable procedure clock. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. Everything else on this page (matchers, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -246,7 +246,29 @@ On.timer "morning_digest" {
 | `timezone` | IANA zone name | The zone `at` is read in. Defaults to UTC. Daylight-saving changes are followed. |
 | `handle` | function(timer) | Runs each time the timer fires. |
 
-The `timer` argument has `name`, `scheduled_for` (the time it was due), and `last_fired` (when it last fired, or the procedure's start time on the first firing). Timers run on the procedure's clock, so a test can advance time without waiting.
+Rules of the schedule:
+
+- `every` alone is an interval timer: the first firing is one interval after the procedure starts.
+- `at` with `every` as a whole number of days (`"1d"`, `"2d"`) is anchored to the wall clock in `timezone`. The slot is the local date plus `at`, so it stays at 08:00 local time through daylight-saving changes. A local time that does not exist on a spring-forward day fires at the first valid instant after the gap, and an ambiguous time on a fall-back day fires once. `at` without `every` means `"1d"`.
+- A slot that was missed (a long handler, or the procedure being stopped) fires once, late, and the following slot is the next one after that moment. Missed firings are never replayed in a burst.
+- `tactus validate` rejects an unparseable duration, an `at` that is not 24-hour `HH:MM`, a `timezone` that is not an IANA name, an `at` with a period shorter than a day, a `timezone` without `at`, unknown fields, and duplicate timer names.
+
+The `timer` argument has these fields. Times are ISO-8601 text, so they can be concatenated into ids and passed straight to `Inbox.archived({since = ...})`.
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The rule's name. |
+| `scheduled_for` | The slot that was due, in the timer's own zone, such as `2026-05-05T08:00:00-07:00`. |
+| `fired_at` | When the handler started, in UTC. |
+| `last_fired` | `fired_at` of the previous firing, or the procedure's start time on the first firing. |
+
+`last_fired` is saved when the handler finishes. With disk storage (`tactus run --reactive --name`, or a `FileStorage` run) it lives in `timer_cursors.json` beside the run's inbox, so a restart neither fires a timer that already fired nor loses the digest cursor. A restart after a handler was interrupted fires that slot again, the same at-least-once rule as events. With memory storage the cursor lasts as long as the process.
+
+Timer handlers run in the same serial loop as event handlers: a due timer runs between events, never concurrently with one, and a handler that pauses (for example on `Human.approve`) holds the loop exactly as an event handler does. A timer that throws is logged and counted in `failed_handler_count`, and it fires again at its next slot.
+
+Timers run on the procedure's clock, so a test advances time without waiting. In Python, `RunningReactiveProcedure(..., procedure_clock=clock, reactive_inbox=SimulatedTimeInbox(...))` drives a procedure through a simulated day in microseconds; see `tactus/reactive/simulated_time_inbox.py`.
+
+Before every timer or silence handler runs, the loop calls one hook, `authorize_timer_fire(record)`, with `kind` (`"timer"` or `"silence"`), `rule_name` and the payload fields. It returns whether the handler may run. The default allows everything; B5 connects it to the policy as the `timer.fire` action. A denied firing skips the handler, is counted in `denied_timer_fire_count`, and the schedule still advances.
 
 ## Silence rules
 
@@ -254,7 +276,7 @@ The `timer` argument has `name`, `scheduled_for` (the time it was due), and `las
 On.silence "mail_feed_went_quiet" {
     source = "heartbeat",
     after = "15m",
-    when = equals("kind", "ping"),
+    when = function(event) return event.kind == "ping" end,
     handle = function(silence)
         ...
     end
@@ -263,12 +285,14 @@ On.silence "mail_feed_went_quiet" {
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `source` | string | The source to watch. |
+| `source` | string | The source to watch. It must be in `Inbox.sources`. |
 | `after` | duration string | How long without a matching event counts as silence. |
-| `when` | matcher or function | Optional. Only events matching this reset the countdown. Same rules as `On.event`. |
+| `when` | function (or matcher, once matchers land) | Optional. Only events matching this reset the countdown. Same rules as `On.event`; a failing `when` counts as not matching. |
 | `handle` | function(silence) | Runs once when the window passes with no matching event. |
 
-Each matching event restarts the countdown, so events arriving more often than `after` mean the handler never fires. After firing, the rule stays quiet until a matching event arrives and the countdown starts again. The `silence` argument has `name`, `scheduled_for` and `quiet_for`.
+The countdown starts when the procedure starts, and each matching event restarts it from the moment the loop receives that event. Events arriving more often than `after` mean the handler never fires. After firing, the rule stays quiet until a matching event arrives and the countdown starts again. Silence state is not persisted: after a restart the countdown begins again from the new start.
+
+The `silence` argument has `name`, `source`, `scheduled_for` (when the window ended, UTC), `fired_at`, `quiet_for` (compact text such as `"15m"`), `quiet_for_seconds`, and `last_seen` (the last matching arrival, absent if there was none).
 
 ## Outbox
 
