@@ -8,6 +8,7 @@ engine never lets an action through.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 import threading
@@ -24,6 +25,10 @@ from tactus.policy.decision_point import (
 )
 from tactus.policy.lowered_policy_rules import LoweredPolicyRule, lowered_policy_rules
 from tactus.policy.policy_source_checks import describe_dogwood_diagnostic
+from tactus.policy.temporal_window_analysis import (
+    TemporalWindowAnalysis,
+    analyze_temporal_windows,
+)
 from tactus.policy.vocabulary import (
     AUTHOR_POLICY_LAYER,
     POLICY_NAMESPACE,
@@ -167,6 +172,38 @@ class DogwoodPolicyDecisionPoint:
             dogwood.lower(policy_source, action_schema)["cedar_policies"]
         )
         self._authorizer = dogwood.DogwoodAuthorizer(policy_source, action_schema)
+        self._temporal_window_analysis = analyze_temporal_windows(policy_source)
+
+    @property
+    def temporal_window_analysis(self) -> TemporalWindowAnalysis:
+        return self._temporal_window_analysis
+
+    @property
+    def last_timestamp(self) -> int:
+        with self._lock:
+            return self._last_timestamp
+
+    def prune_history_older_than(self, oldest_timestamp_to_keep: int) -> int:
+        """Drop recorded events older than the timestamp and rebuild the authorizer from the rest.
+
+        The caller is responsible for choosing a timestamp no later than now minus the longest
+        temporal window, which keeps every future verdict identical to the full history's.
+        """
+        with self._lock:
+            events_to_keep = [
+                dataclasses.replace(
+                    recorded_event, recorded_verdict=None, recorded_verdicts_by_layer={}
+                )
+                for recorded_event in self._recorded_events
+                if recorded_event.timestamp >= oldest_timestamp_to_keep
+            ]
+            pruned_count = len(self._recorded_events) - len(events_to_keep)
+            if pruned_count == 0:
+                return 0
+            latest_timestamp_before_pruning = self._last_timestamp
+            self._restore_holding_lock(events_to_keep)
+            self._last_timestamp = max(self._last_timestamp, latest_timestamp_before_pruning)
+            return pruned_count
 
     @property
     def layer(self) -> str:
