@@ -19,6 +19,34 @@
         "bedrock-agentcore:ListEvents"
       ],
       "Resource": "arn:aws:bedrock-agentcore:${REGION}:${ACCOUNT_ID}:memory/tactus_agentcore_*"
+    },
+    {
+      "Sid": "CreateResumeSchedules",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:CreateSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:${REGION}:${ACCOUNT_ID}:schedule/default/tactus-resume-*"
+    },
+    {
+      "Sid": "PassSchedulerRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::${ACCOUNT_ID}:role/tactus-agentcore-scheduler",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "scheduler.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "InvokeTactusRuntimes",
+      "Effect": "Allow",
+      "Action": "bedrock-agentcore:InvokeAgentRuntime",
+      "Resource": [
+        "arn:aws:bedrock-agentcore:${REGION}:${ACCOUNT_ID}:runtime/tactus_agentcore_*",
+        "arn:aws:bedrock-agentcore:${REGION}:${ACCOUNT_ID}:runtime/tactus_agentcore_*/*"
+      ]
     }
   ]
 }
