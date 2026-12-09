@@ -1,7 +1,7 @@
 {
   "id": "tcts-6ff48a88-c580-4143-ab3a-fdd9230c3100",
   "title": "A2: Durable ExecutionContext spike over DurableContext",
-  "description": "Implement a second ExecutionContext on the AWS durable execution SDK and replay a real example under the SDK's local test tooling. Confirm the Python method names. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Build the second ExecutionContext implementation over aws-durable-execution-sdk-python's DurableContext and prove deterministic checkpoint replay locally under DurableFunctionTestRunner.\n\nImplements specs in: tcts-2f7935, tcts-8c89b7\n\nDeliverables:\n1. Clean injection seam in TactusRuntime (tactus/core/runtime.py):\n   - Allow callers/adapters to supply an ExecutionContext (or factory) instead of always instantiating BaseExecutionContext internally.\n   - Core tactus modules must NEVER import aws_durable_execution_sdk_python at module import time.\n2. Optional durable Lambda adapter module (e.g. tactus/adapters/aws_durable.py or tactus/aws_durable/):\n   - Confirm exact Python SDK surface against aws-durable-execution-sdk-python (DurableContext, StepContext, @durable_execution, @durable_step) and aws-durable-execution-sdk-python-testing (DurableFunctionTestRunner).\n   - Map ExecutionContext.checkpoint(fn, checkpoint_type, source_info) to DurableContext.step(...) with deterministic step naming/ordering and a clear pre-flight diagnostic if a serialized step result approaches/exceeds the 1 MB AWS step payload limit.\n   - Map in-process sub-procedure execution (Procedure.run) onto DurableContext.run_in_child_context(...).\n3. Automated replay test suite running under DurableFunctionTestRunner:\n   - Proves examples/85-durable-long-running.tac (and multi-step mocked agent/tool procedures) execute once on initial run and return cached step results without re-invoking step bodies on replay.\n\nCritical Inversion Guardrails:\n- Sync vs. Async boundary: aws-durable-execution-sdk-python handlers are strictly synchronous (no async/await), whereas TactusRuntime.execute is async def. Bridge synchronously without nesting event loops in a way that swallows or corrupts SDK control-flow/suspension exceptions.\n- Lua pcall safety: Verify explicitly in a test that user Lua code calling pcall(...) cannot accidentally catch and swallow a DurableContext suspension/control-flow exception.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -9,17 +9,22 @@
   "creator": null,
   "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-09T02:11:08.035360Z",
-  "updated_at": "2026-12-09T02:11:08.035652Z",
+  "updated_at": "2026-12-09T05:14:23.944723Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

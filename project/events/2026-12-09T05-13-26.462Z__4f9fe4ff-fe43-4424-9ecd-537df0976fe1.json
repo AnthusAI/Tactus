@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "4f9fe4ff-fe43-4424-9ecd-537df0976fe1",
+  "issue_id": "tcts-e8e2592b-b702-4e7e-b1e3-bcb4308dcf70",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:13:26.462Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Intent: As a procedure author, I want a running reactive procedure to match incoming events against On.event rules in order, run handlers that queue replies through a policy-checked Outbox, honor Stop, and archive unmatched events."
+      }
+    }
+  }
+}

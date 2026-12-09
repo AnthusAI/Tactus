@@ -1,0 +1,38 @@
+{
+  "id": "tcts-b513a736-4df4-4556-9fb7-e405f75761a9",
+  "title": "Dogwood policy governs events, timers, and paced outbox sends with window-pruned history",
+  "description": "Intent: As an operator running an always-on reactive procedure for months, I want event.receive, timer.fire, and dispatch-time outbox.send governed by Dogwood policy with temporal history pruned safely to the policy's longest within window.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "34de6b78-679e-41c1-aa25-d4fda4ce68cc",
+      "author": "home",
+      "text": "Feature: Dogwood policy actions, paced outbox enforcement, and temporal window pruning\n\n  Scenario: Outbox paces messages, deduplicates by id, and checks outbox.send at dispatch time\n    Given a reactive procedure with an Outbox channel paced at 1 message per minute and a Dogwood limit of 3 outbox.send responses within 24h\n    When handlers enqueue 4 messages (plus a duplicate of message 1's id)\n    Then the duplicate id is dropped, the first 3 unique messages dispatch spaced 1 minute apart and pass policy\n    And the 4th message is denied by policy at dispatch time, is not sent, is archived with the denying rule id, and raises an inbox event with source \"outbox\"\n\n  Scenario: event.receive and timer.fire are recorded in policy history for provenance rules\n    Given a reactive procedure with a Dogwood rule forbidding outbound actions right after an untrusted event.receive\n    When an event from an untrusted source arrives and triggers a handler\n    Then event.receive is recorded in Dogwood history with source and kind before the handler acts, and the provenance rule denies the forbidden action\n\n  Scenario: Window-based pruning keeps policy history bounded with identical verdicts to full history\n    Given author and operator Dogwood policies whose longest temporal within window is 24h\n    When thousands of policy events occur over simulated weeks\n    Then Tactus prunes events older than the longest window plus safety margin and rebuilds the authorizer\n    And every verdict matches an unpruned authorizer across all supported Dogwood temporal constructs\n\n  Scenario: Unbounded temporal rules warn at load time in reactive mode and disable pruning\n    Given a reactive procedure whose Dogwood policy uses an unbounded temporal rule with no within window\n    When the reactive procedure loads its policy\n    Then Tactus emits a clear warning that history cannot be pruned and retains the full history safely\n",
+      "created_at": "2026-12-09T05:13:26.853691Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T05:13:26.812485Z",
+  "updated_at": "2026-12-09T05:13:26.853866Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "antigravity",
+    "model": "Gemini 4 Carbon (Medium)",
+    "name": "Antigravity"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

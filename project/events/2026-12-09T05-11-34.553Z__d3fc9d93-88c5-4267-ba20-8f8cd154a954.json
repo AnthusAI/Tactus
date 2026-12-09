@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "d3fc9d93-88c5-4267-ba20-8f8cd154a954",
+  "issue_id": "tcts-2f7935ce-69e1-4ffe-9c27-97105f9112ae",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:11:34.553Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "",
+        "to": "Intent: As a procedure author, I want a plain long-running Tactus procedure with checkpointed agent/tool steps, Human.* interactions, and Procedure.defer waits to run unchanged as a durable Lambda function, so completed steps replay from saved state and pauses incur no compute charge."
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "tcts-7248fb50-44c4-4916-8926-ffe43579f001",
   "title": "A4: Dogwood policy history on Lambda",
-  "description": "Store and restore policy history through the same history interface so limits hold across a pause on AWS. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Preserve Dogwood policy history and layer fingerprints across durable Lambda pauses and replays so temporal rules (such as 3 emails per 24h) hold on AWS without requiring an external database in Track A.\n\nImplements specs in: tcts-8c89b7\n\nDeliverables:\n1. Durable policy history persistence over DurableContext (integrating with tactus/policy/durable_policy_history.py and tactus/policy/dogwood_decision_point.py):\n   - Persist policy layer fingerprints and RecordedPolicyEvent entries (request, response, error, verdicts_by_layer, and original integer timestamp) across durable steps/suspensions without requiring DynamoDB or external storage for Track A.\n   - Restore recorded events into DogwoodPolicyDecisionPoint on replay before evaluating any post-pause action, enforcing PolicyChangedWhilePausedError when author or operator policy changed while paused (unless accept_changed_policy is enabled).\n2. Automated replay test running examples/83-policy-history-across-a-pause.tac (or equivalent temporal limit spec) end-to-end under DurableFunctionTestRunner:\n   - Proves 2 pre-pause sends + pause at Human.approve + resume hours later permits the 3rd send and denies the 4th send under rule \"three_emails_per_day\".\n\nCritical Inversion Guardrails:\n- Replay skips step bodies: On Lambda replay, completed context.step(...) calls return cached outputs WITHOUT re-executing inner agent/tool/model calls, so their policy hooks do not re-fire during replay. Policy deltas recorded during a step must therefore be persisted alongside/inside durable checkpoint history and re-applied to DogwoodPolicyDecisionPoint in order.\n- Timestamp determinism: Replayed policy events MUST use their original recorded integer timestamps, NEVER replay wall-clock time.time(), or sliding temporal windows (formerly within 24h) will shift and produce wrong verdicts.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -9,17 +9,22 @@
   "creator": null,
   "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-6ff48a88-c580-4143-ab3a-fdd9230c3100",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-09T02:11:08.922459Z",
-  "updated_at": "2026-12-09T02:11:08.922750Z",
+  "updated_at": "2026-12-09T05:14:24.044597Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

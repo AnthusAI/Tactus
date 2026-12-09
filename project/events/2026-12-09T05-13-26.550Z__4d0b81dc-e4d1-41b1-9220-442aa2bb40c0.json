@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "4d0b81dc-e4d1-41b1-9220-442aa2bb40c0",
+  "issue_id": "tcts-ef7b899c-0976-46a0-be0f-db10fdef8a90",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T05:13:26.550Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Local front doors deliver deduplicated events and preserve core suspend and resume at flat memory",
+    "description": "Intent: As a developer running reactive procedures locally from Python, a terminal socket, or a JSONL pipe, I want deduplicated event delivery, clean shutdown, core mid-handler suspend/resume, and flat memory across tens of thousands of events.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "antigravity",
+      "model": "Gemini 4 Carbon (Medium)",
+      "name": "Antigravity"
+    }
+  }
+}

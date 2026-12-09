@@ -1,7 +1,7 @@
 {
   "id": "tcts-6e7b0cf4-e4b9-4364-a262-32d4350fabbb",
   "title": "B1: Event loop spike: reactive mode, live inbox, ordered handling, flat memory",
-  "description": "mode reactive, running.send, per-handler checkpoint log discarded when the handler ends, test with 10000 events at flat memory. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Prove the core reactive event loop, serial ordered handling, core checkpoint integration during in-flight handlers, and flat memory across 10,000 events.\n\nImplements specs in: tcts-e8e259, tcts-ef7b89\n\nDeliverables:\n1. Reactive mode entry in DSL & validator:\n   - Support `Procedure { mode = \"reactive\" }` in tactus/core/dsl_stubs.py, tactus/core/registry.py, tactus/validation/semantic_visitor.py, and tactus/core/runtime.py.\n   - Make the inline `function(input) end` body OPTIONAL when `mode = \"reactive\"` (allow an optional startup setup body if supplied, or omit it cleanly).\n2. Serial reactive event loop & `running.send`:\n   - In-process running handle (`running.send(event)`, `running.stop()`), serial FIFO handling one event at a time, `return Stop` terminating remaining rules for that event.\n3. Core checkpointing during a handler + discard on handler completion:\n   - Keep BaseExecutionContext checkpointing active WHILE a handler is executing (so mid-handler Human.approve / defer / await_children pause-and-resume works using Tactus's built-in core durability).\n   - Call `checkpoint_clear_all()` (resetting the handler execution log) ONLY when a handler finishes cleanly.\n4. 10,000-event flat-memory verification test:\n   - Feed 10,000 events through a reactive procedure and assert bounded RSS / heap object growth (`tracemalloc`).\n\nCritical Inversion Guardrails:\n- Audit ALL per-run accumulators in TactusRuntime, not just BaseExecutionContext.metadata.execution_log! Specifically check and bound/clear per-handler:\n  * ToolPrimitive call logs (`tools_used` / per-tool call history on ToolHandle)\n  * Agent MessageHistoryManager conversation buffers (unless explicitly opted into persistent session state)\n  * ChatRecorder / TraceManager / LogHandler in-memory event lists",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -9,17 +9,22 @@
   "creator": null,
   "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-09T02:11:10.162575Z",
-  "updated_at": "2026-12-09T02:11:10.162867Z",
+  "updated_at": "2026-12-09T05:14:24.199125Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

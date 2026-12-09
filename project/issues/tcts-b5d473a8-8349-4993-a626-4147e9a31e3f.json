@@ -1,7 +1,7 @@
 {
   "id": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
   "title": "Track B: event-driven reactive procedures with inbox and outbox",
-  "description": "A procedure that starts, keeps running, and receives events through a transport-neutral inbox, with On.event, On.timer and On.silence rules, inspectable matchers, a paced policy-checked outbox, and Dogwood history pruning. Local front doors: tactus.start and running.send, a local socket with tactus send, and piped JSON lines. Builds on Track A for AWS. Plan, sections 1 to 8: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: As a Tactus author and operator, I want a reactive procedure (Procedure { mode = \"reactive\" }) that starts, stays running, receives events through a transport-neutral inbox, evaluates inspectable On.event, On.timer, and On.silence rules, and dispatches outbound messages through a paced, policy-checked Outbox while keeping memory and Dogwood policy history bounded over months.\n\nSource plan, sections 1 to 8: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK\n\nCore Design Decisions & Invariants:\n1. Serial event handling by default:\n   - Events are processed one at a time in arrival order. `return Stop` inside a handler halts further rule evaluation for that event. Per-rule concurrency is out of scope for v1.\n   - Events no rule handles are archived (when_nothing_matches = \"archive\"), never silently dropped, and readable via Inbox.archived({ since = ... }).\n2. Preserving Tactus core suspend/resume & flat memory:\n   - Handlers are ordinary Tactus code (agents, tools, Human.*, Procedure.*, State, Policy).\n   - BaseExecutionContext checkpointing remains active DURING each handler execution (so mid-handler Human.approve / defer / await_children pause-and-resume works locally) and the handler's checkpoint log is cleared ONLY when that handler completes, keeping RAM and disk flat across 10,000+ events.\n   - MemoryStorage pairs with MemoryInbox/MemoryOutbox; FileStorage pairs with file-backed local Inbox/Outbox + compacted .policy-events.jsonl so named local runs survive restarts.\n3. Standardized Front Doors & CLI:\n   - Python: `running = tactus.start(\"support.tac\")`, `running.send(event)`, `running.on_outbound(cb)`, `running.stop()`\n   - Named local socket: `tactus run support.tac --reactive --name support-desk` and `tactus send support-desk '<json>'`\n   - Piped JSONL: `tactus run support.tac --reactive --events -`\n   - Rule inspection & dry-run: `tactus inbox show support.tac` and `tactus inbox test support.tac --event event.json` (with `--dry-run event.json` supported as an alias).\n4. Transport neutrality:\n   - Core Tactus contains zero AWS code. On AWS (B7, building on Track A), SQS + EventBridge feed one forwarder Lambda that writes to an external durable inbox store and completes the reactive durable Lambda's fresh idle callback.",
   "type": "epic",
   "status": "open",
   "priority": 1,
@@ -12,14 +12,14 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-09T02:11:07.185375Z",
-  "updated_at": "2026-12-09T02:11:07.185642Z",
+  "updated_at": "2026-12-09T05:13:26.362223Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

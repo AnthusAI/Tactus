@@ -1,0 +1,38 @@
+{
+  "id": "tcts-f7f81c5b-b61a-4387-bd50-eace5908adcc",
+  "title": "Inspectable event rules explain conditions, dry-run sample events, and enforce condition purity",
+  "description": "Intent: As a procedure author and host integrator, I want On.event conditions built from readable matcher helpers to be printable, explainable, serializable for pre-filtering, and testable without running handlers, while plain-function conditions are strictly pure and budgeted.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "f5a23dbf-52c5-4453-84d5-d17582ae7130",
+      "author": "home",
+      "text": "Feature: Inspectable rule matchers and pure condition evaluation\n\n  Scenario: tactus inbox show prints matcher trees and flags custom escape-hatch functions\n    Given a reactive .tac file with an On.event rule using all_of, contains_any_ignoring_case, and never(ends_with_ignoring_case)\n    And a second On.event rule using when = function(event) return true end\n    When I run tactus inbox show on the .tac file\n    Then the first rule's conditions print as a human-readable condition tree\n    And the second rule is explicitly marked as an uninspectable custom function\n\n  Scenario: Dry-run and Specifications test rule matching without executing handlers\n    Given a reactive .tac file with On.event rules and side-effecting handlers\n    When a sample event JSON is evaluated via tactus inbox test / --dry-run or a Specifications rule-match step\n    Then Tactus reports which rules matched and which leaf conditions were true without running any handler\n\n  Scenario: Raw Lua boolean comparisons inside matcher combinators fail closed at load time\n    Given an On.event declaration that passes `event.kind == \"refund\"` into when or all_of\n    When Tactus loads or validates the .tac file\n    Then loading fails closed with a clear error explaining that Lua == evaluates eagerly and recommending equals / equals_ignoring_case or when = function(event)\n\n  Scenario: Plain-function conditions cannot call side-effecting primitives or hang the event loop\n    Given an On.event rule whose when = function(event) attempts to call a local Tool, Agent, Human.approve, File.read, Outbox.send, or an infinite loop\n    When an event is evaluated against that rule\n    Then the side effect or runaway budget is blocked, the rule is logged as failed and treated as non-matching, and subsequent rules continue normally\n",
+      "created_at": "2026-12-09T05:13:26.685983Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T05:13:26.641448Z",
+  "updated_at": "2026-12-09T05:13:26.686154Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "antigravity",
+    "model": "Gemini 4 Carbon (Medium)",
+    "name": "Antigravity"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
