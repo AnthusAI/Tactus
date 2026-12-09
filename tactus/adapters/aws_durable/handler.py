@@ -13,6 +13,7 @@ from tactus.adapters.aws_durable.errors import (
 )
 from tactus.adapters.aws_durable.execution_context import DurableContextScope
 from tactus.adapters.aws_durable.operations import DurableOperationRegistry
+from tactus.adapters.aws_durable.policy_history import policy_history_runtime_configurator
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
 
@@ -32,6 +33,7 @@ def run_procedure_durably(
     payload_limit_bytes: int = AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES,
     runtime_configurator: Optional[RuntimeConfigurator] = None,
     runtime_options: Optional[Dict[str, Any]] = None,
+    keep_policy_history: bool = True,
 ) -> Any:
     """Run Lua procedure source under a DurableContext and return the procedure result.
 
@@ -47,6 +49,8 @@ def run_procedure_durably(
         source_file_path=source_file_path,
         **(runtime_options or {}),
     )
+    if keep_policy_history:
+        runtime_configurator = policy_history_runtime_configurator(runtime_configurator)
     if runtime_configurator is not None:
         runtime_configurator(runtime, scope)
 
