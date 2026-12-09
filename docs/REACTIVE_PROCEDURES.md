@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: implemented (B1 to B6).** This page describes the reactive-procedure surface of epic `tcts-b5d473`. In: `Procedure { mode = "reactive" }`, `Inbox`, `On.event` with inspectable matchers or a plain-function `when`, `On.timer`, `On.silence`, `Outbox` with pacing and dispatch-time Dogwood checks (`event.receive`, `timer.fire`, `outbox.send`), history pruning, `tactus.start`, `tactus run --reactive` (`--name`, `--events -`), `tactus send`, and `tactus inbox show` / `tactus inbox test`. A runnable embedding example (B6) is in `examples/embedding/`.
+> **Status: implemented (B1 to B7).** This page describes the reactive-procedure surface of epic `tcts-b5d473`. In: `Procedure { mode = "reactive" }`, `Inbox`, `On.event` with inspectable matchers or a plain-function `when`, `On.timer`, `On.silence`, `Outbox` with pacing and dispatch-time Dogwood checks (`event.receive`, `timer.fire`, `outbox.send`), history pruning, `tactus.start`, `tactus run --reactive` (`--name`, `--events -`), `tactus send`, and `tactus inbox show` / `tactus inbox test`. A runnable embedding example (B6) is in `examples/embedding/`. Running the same file as an AWS Lambda durable function (B7) is described under [On AWS Lambda](#on-aws-lambda).
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -392,6 +392,19 @@ cat events.jsonl | tactus run support.tac --reactive --events -
 ### Embedding in a host service
 
 [`examples/embedding/refund_desk_webhook_service.py`](../examples/embedding/refund_desk_webhook_service.py) is a small webhook server that starts the refund desk with `tactus.start`, pre-filters posted events with the serialized matchers (`matcher_from_dict`), forwards them with `running.send`, prints dispatched messages through `running.on_outbound`, and calls `running.stop()` on SIGINT or SIGTERM. Its [README](../examples/embedding/README.md) has the commands.
+
+### On AWS Lambda
+
+The same file runs as an AWS Lambda durable function with no change. Events arrive through a forwarder Lambda that writes them to a DynamoDB inbox and wakes the suspended function, and the function costs nothing while it waits. A few things differ from a local run:
+
+- Events, the archive, timer cursors and the outbox queue live in the external store, not in `~/.tactus`.
+- `Inbox` deduplication is done by the store. Its memory is bounded by a time-to-live (30 days by default) instead of a count of 10000 values.
+- Handlers are replayed from saved steps, so the rules in [Durability](DURABILITY.md) apply to handler code: put anything non-deterministic inside a checkpointed step.
+- A handler that pauses for a person pauses the whole function, as locally, and events that arrive meanwhile wait in the store.
+- The `Outbox` pacing clock and the `On.silence` countdowns follow clock readings saved in the execution, so they behave the same on replay.
+- AWS limits one execution to 30,000 operations, 100 MB and 1,000 pauses. A very busy procedure will reach them, and rolling over into a successor execution is future work.
+
+[DURABLE_LAMBDA.md](DURABLE_LAMBDA.md#reactive-procedures-on-lambda) has the architecture, the store layout, the environment variables and the design trade-offs.
 
 ## Inspecting and dry-running rules
 
