@@ -1,0 +1,209 @@
+# Running a Procedure as an AWS Lambda Durable Function
+
+A Tactus procedure that waits for a person, waits for a date, or simply runs for a long time can run as an [AWS Lambda durable function](https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html). You do not change the procedure to do this. Finished steps are saved, so when the function is paused and later resumed, they are not run again. While the function waits, no compute is billed.
+
+This page is written for procedure authors and operators. It describes how the feature works from the outside: what you write, what you deploy, and what you can rely on.
+
+## Status
+
+The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work, and until it lands you cannot yet run a procedure this way.
+
+| Part | State |
+| --- | --- |
+| The procedure side: [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac) and its specifications | Done. Runs locally with `tactus test --mock`. |
+| This page | Done. |
+| The Lambda handler and the mapping of checkpoints, `Human.*`, `Procedure.defer`, `Procedure.await_children` and sub-procedures onto the durable execution SDK | Not built yet (Track A, tasks A2 to A5). |
+| Policy history stored and restored across pauses on Lambda | Not built yet. The policy behavior itself already works on other hosts, see [Pausing and resuming](POLICY.md#pausing-and-resuming). |
+| The `tactus[aws-durable]` extra | Not built yet. |
+| The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Not built yet. The commands below are the intended interface and will be corrected against the real stack when it exists. |
+
+## What stays the same
+
+The `.tac` file has no AWS in it. There is no Lambda primitive, no callback primitive, no AWS import, and no configuration of the function inside the procedure. The same file runs from the command line, in a worker, and as a durable function. Take a look at [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac):
+
+```lua
+Procedure {
+    input = {
+        topic = field.string{required = true},
+        cooling_off_until = field.string{default = "2030-01-01T00:00:00Z"}
+    },
+    output = {
+        approved = field.boolean{required = true},
+        announcement = field.string{required = true}
+    },
+    function(input)
+        local draft_turn = drafter({message = "Draft a two sentence announcement about: " .. input.topic})
+        local draft = tostring(draft_turn.output)
+
+        local approved = Human.approve({
+            message = "Publish this announcement? " .. draft,
+            timeout = 86400,
+            default = false
+        })
+
+        if not approved then
+            return { approved = false, announcement = "" }
+        end
+
+        Procedure.defer({
+            key = "cooling-off",
+            resume_at = input.cooling_off_until,
+            reason = "wait out the cooling-off period before publishing"
+        })
+
+        return { approved = true, announcement = draft }
+    end
+}
+```
+
+It has three steps that matter: an agent turn, a person's approval with a one-day timeout, and a timed wait. Run its specifications, with no model and no AWS account, to see the behavior it promises:
+
+```bash
+tactus test examples/85-durable-long-running.tac --mock
+```
+
+The specifications cover the pause for approval, the resume, and the rejection path. The mock runner has no step for the timed wait, so the example gives `cooling_off_until` a date in the past in the approval scenario, which makes the wait finish at once.
+
+## How the host behaves
+
+On Lambda, the handler runs your procedure inside a durable execution. Each thing that can pause or that must not happen twice maps onto one durable operation.
+
+| In the procedure | On Lambda |
+| --- | --- |
+| An agent turn, a model call, a tool call (any checkpointed step) | A saved step. When the function resumes, the saved result is returned and the turn is not run again, so the model is not called again and tools do not fire again. |
+| `Human.approve`, `input`, `review`, `select`, `multiple`, `escalate`, and custom interactions | A durable callback. The function creates a callback, sends its `callback_id` to the approval channel, and suspends. It resumes when something completes the callback. The `timeout` option becomes the callback timeout. |
+| `Procedure.defer({ key, resume_at, reason })` | A durable wait until `resume_at`. The function suspends for the remaining time and continues afterwards. If `resume_at` has already passed it continues immediately. |
+| `Procedure.await_children({ children, mode })` | A durable wait on child executions, until all of them (`"all"`) or any one of them (`"any"`) are finished. The result is the normalized child snapshots described in [Durability](DURABILITY.md#waiting-for-host-managed-external-children). |
+| `Procedure.run` of an in-process sub-procedure | A child context. The sub-procedure is replayed with its parent, and its body is not run again once it has finished. |
+| Dogwood policy history | Saved with the run and restored on resume. See below. |
+
+### Checkpoints and replay
+
+A durable function does not keep a process alive while it waits. When it resumes, the handler starts your procedure from the top, and every durable operation that already finished returns its saved result without doing the work again. Code between operations runs again, which is why the rules in [Durability](DURABILITY.md) apply: put anything non-deterministic (time, random numbers, outside calls) inside a checkpointed step, and let steps return the same result when replayed.
+
+In the example, after the person approves, the drafting turn is not run again. The draft the person approved is the draft that is published.
+
+### Human interactions
+
+When the procedure reaches `Human.approve`, the function suspends and the handler sends a message to the approval channel. The message carries the `callback_id`, the message text, and the context. Delivering it is the job of the deployment, not of the procedure (the example stack uses an HTTP endpoint, see below).
+
+Completing the callback resumes the function with the person's answer. If nobody answers before the `timeout`, the function resumes with the `default` you gave, which for `Human.approve` is `false` unless you say otherwise. A callback completes once. Completing it again does not run anything again.
+
+### Timed waits
+
+`Procedure.defer` takes a stable `key`, a timezone-aware ISO-8601 `resume_at`, and a `reason`. The first call records them. If the function is replayed with a different `key` or `resume_at`, it fails closed with a scheduled continuation conflict error, rather than quietly waiting for a different time. Pick keys that do not change from run to run, and derive `resume_at` from your input or from a checkpointed step so that it is the same on replay.
+
+### Sub-procedures and children
+
+An in-process sub-procedure called with `Procedure.run` before a pause is not run again after the resume. Its saved result is used.
+
+`Procedure.await_children` is for children that run as their own durable executions. The function suspends until the children you asked for are finished, then continues with their results.
+
+### Policy across pauses
+
+The policy history is saved with the run and restored when it resumes. A daily limit on emails still counts the emails sent before an approval that took hours, and the earlier events keep the times they were recorded, not the time of the resume. The behavior is the same as on any other host, described in [Pausing and resuming](POLICY.md#pausing-and-resuming).
+
+If the author or operator policy has changed while the run was paused, the resume fails with a policy-changed error, unless the operator resumes it on purpose with `accept_changed_policy` set. The policy history needs no database; it is part of the saved run.
+
+## Limits you must plan for
+
+AWS limits durable executions, and none of these can be raised:
+
+| Limit | Value |
+| --- | --- |
+| Durable operations in one execution | 30,000 |
+| Total persisted data in one execution | 100 MB |
+| Saved result of one step | 1 MB |
+| Pause and resume requests in one execution | 1,000 |
+
+Tactus does not roll a run over into a new execution when it reaches these limits. That is out of scope for the first version. A run that goes past one fails, and the function reports which limit it reached. Design long loops so that they stay under the limits. For example, process a long list in batches and make each batch its own execution.
+
+### Keeping a saved step under 1 MB
+
+The saved result of a step is stored whole, so the result of an agent turn or a tool call must be small. A long conversation transcript is the usual cause of trouble, because it grows with every turn.
+
+- Return what the next step needs, not everything the step saw. Return a summary, an identifier, or the path of a stored file, not the whole text.
+- Do not pass a whole conversation or a large document through procedure state between steps. Keep it outside the run (in a bucket, say) and keep the reference.
+- Cap tool results. A tool that reads a file or a web page should return an excerpt.
+- Count the operations. Every agent turn, tool call, and wait is a durable operation, so an agent that loops many times in one step uses up the 30,000 quickly.
+
+The adapter checks the size of each result before it saves it. If a result is too big, the run fails with a message that names the step and the size, rather than failing deep inside the SDK.
+
+## Deploy, run, approve, and tear down
+
+The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`. The stack does not exist yet, so treat the names of its outputs and the endpoint as the intended interface. You need an AWS account with credentials configured, Node.js, and the AWS CDK CLI.
+
+### Deploy
+
+```bash
+git clone https://github.com/AnthusAI/Tactus-examples
+cd Tactus-examples/deploy/aws-cdk
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cdk bootstrap
+cdk deploy
+```
+
+The stack packages your `.tac` file with `tactus[aws-durable]`, creates the durable Lambda function, and creates an approval endpoint. It prints the function name and the approval endpoint's URL as stack outputs. The function needs credentials for your model provider, which the stack reads from the environment or from Secrets Manager.
+
+### Start an execution
+
+```bash
+aws lambda invoke \
+  --function-name "<FunctionName>:\$LATEST" \
+  --invocation-type Event \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"topic": "the 2.0 release"}' \
+  response.json
+```
+
+Durable functions are invoked by a qualified name or version. The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
+
+```bash
+aws lambda list-durable-executions-by-function --function-name "<FunctionName>:\$LATEST"
+```
+
+### Approve
+
+The approval request, with its `callback_id`, is delivered to the approval channel. In the example stack that is a line in the function's log and the endpoint's pending list. Approve it through the endpoint:
+
+```bash
+curl -X POST "<ApprovalEndpointUrl>/callbacks/<callback_id>" \
+  -H "content-type: application/json" \
+  -d '{"approved": true}'
+```
+
+Or complete the callback yourself with the AWS CLI:
+
+```bash
+aws lambda send-durable-execution-callback-success \
+  --callback-id "<callback_id>" \
+  --result '{"approved": true}' \
+  --cli-binary-format raw-in-base64-out
+```
+
+The function resumes, waits out the cooling-off time without compute, and finishes. To reject, send `{"approved": false}`. Doing nothing for 24 hours has the same effect, because of the example's `timeout` and `default`.
+
+### Tear down
+
+```bash
+cdk destroy
+```
+
+This removes the function, the endpoint, and their logs. It does not remove anything your procedure created outside the stack.
+
+## Installing
+
+Tactus does not depend on AWS. The durable execution SDK is an optional extra:
+
+```bash
+pip install "tactus[aws-durable]"
+```
+
+Without the extra, no module in Tactus imports anything from AWS. Local replay tests for the adapter run in CI against the SDK's testing package, without an AWS account or credentials.
+
+## See also
+
+- [Durability](DURABILITY.md): checkpoint and replay, `Procedure.defer`, `Procedure.await_children`
+- [Policy](POLICY.md#pausing-and-resuming): policy history across a pause
+- [BDD testing](BDD_TESTING.md): writing and running specifications in mock mode
