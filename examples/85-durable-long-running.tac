@@ -14,13 +14,13 @@ To run its specifications without a model:
 tactus test examples/85-durable-long-running.tac --mock
 ]]--
 
-local done = require("tactus.tools.done")
-
 drafter = Agent {
     provider = "openai",
     model = "gpt-6-luna",
-    system_prompt = "You write short, factual release announcements. Call done when the draft is ready.",
-    tools = { done },
+    system_prompt = "You write short, factual release announcements. Reply with only the announcement text.",
+    output = {
+        announcement = field.string{required = true}
+    },
 }
 
 Procedure {
@@ -37,7 +37,13 @@ Procedure {
     },
     function(input)
         local draft_turn = drafter({message = "Draft a two sentence announcement about: " .. input.topic})
-        local draft = tostring(draft_turn.output)
+        local draft_output = draft_turn.output
+        local draft
+        if type(draft_output) == "table" then
+            draft = tostring(draft_output.announcement)
+        else
+            draft = tostring(draft_output)
+        end
 
         local approved = Human.approve({
             message = "Publish this announcement? " .. draft,
