@@ -1,0 +1,25 @@
+{
+  "id": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "title": "Track A: durable Lambda support for any Tactus procedure",
+  "description": "Run any Tactus procedure as an AWS Lambda durable function through a second ExecutionContext built on the durable execution SDK. Maps checkpoints to steps, Human.* to callbacks, Procedure.defer to waits, await_children to invokes. AWS code lives in an optional extra, never in core. Plan, section 'Track A': https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:11:06.789888Z",
+  "updated_at": "2026-12-09T02:11:06.790171Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

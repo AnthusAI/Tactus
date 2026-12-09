@@ -1,0 +1,33 @@
+{
+  "id": "tcts-2f7935ce-69e1-4ffe-9c27-97105f9112ae",
+  "title": "A plain long-running procedure runs as a durable Lambda function",
+  "description": "",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a9ddead0-aea1-4a17-9032-450b37fcb9b9",
+      "author": "unknown",
+      "text": "Feature: Durable Lambda support for any procedure\n  Scenario: A procedure waits for approval and finishes\n    Given a Tactus procedure with an agent step, a Human.approve and a timed wait is deployed as a durable Lambda function\n    When it is started and a person approves the request through the callback\n    Then the procedure completes with its result and no compute is billed while it waits",
+      "created_at": "2026-12-09T02:11:20.474752Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T02:11:20.117254Z",
+  "updated_at": "2026-12-09T02:11:20.484740Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

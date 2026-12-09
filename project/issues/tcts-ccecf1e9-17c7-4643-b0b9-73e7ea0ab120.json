@@ -1,0 +1,25 @@
+{
+  "id": "tcts-ccecf1e9-17c7-4643-b0b9-73e7ea0ab120",
+  "title": "A3: Map suspend points to callbacks, waits and invokes",
+  "description": "Human.* as callbacks, Procedure.defer as durable waits, await_children as invokes, with the callback id sent to the approval channel. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:11:08.485318Z",
+  "updated_at": "2026-12-09T02:11:08.485736Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "8edf857a-d44d-4a0f-b81d-7b7dce8dda5c",
+  "issue_id": "tcts-2f7935ce-69e1-4ffe-9c27-97105f9112ae",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:20.117Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A plain long-running procedure runs as a durable Lambda function",
+    "description": "",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}

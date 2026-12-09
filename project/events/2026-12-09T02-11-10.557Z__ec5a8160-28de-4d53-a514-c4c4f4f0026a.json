@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ec5a8160-28de-4d53-a514-c4c4f4f0026a",
+  "issue_id": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:10.557Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "B2: Inbox and outbox interfaces, local front doors, dedupe, archive",
+    "description": "Transport-neutral inbox and outbox with in-memory adapters, tactus.start, local socket with tactus send, --events - for JSON lines, stop. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}

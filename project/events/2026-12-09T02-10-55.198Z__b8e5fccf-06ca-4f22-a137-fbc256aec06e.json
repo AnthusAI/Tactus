@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b8e5fccf-06ca-4f22-a137-fbc256aec06e",
+  "issue_id": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:10:55.198Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Event-driven and long-running Tactus procedures on AWS Lambda durable functions",
+    "description": "Make Tactus procedures run as AWS Lambda durable functions (Track A, any procedure), then add event-driven mode: one procedure that keeps running, receives events through an inbox, and sends messages through a policy-checked outbox (Track B). Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "initiative",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

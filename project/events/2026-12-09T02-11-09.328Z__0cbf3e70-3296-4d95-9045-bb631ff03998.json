@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "0cbf3e70-3296-4d95-9045-bb631ff03998",
+  "issue_id": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:09.328Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A5: Packaging and CDK demo for a plain long-running procedure",
+    "description": "Optional tactus extra, a CDK demo stack with a callback endpoint for approvals, deploy and teardown docs. Lives in Tactus-examples under deploy/aws-cdk; confirm site ingestion ignores deploy/. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}

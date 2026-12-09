@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e6e13c96-5fd0-4e4b-9aa7-ba38bc4a276d",
+  "issue_id": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:09.729Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "B0: Usage page and example 84 for reactive procedures",
+    "description": "Write the usage page and the refund and digest example before code, including the local front doors. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}
