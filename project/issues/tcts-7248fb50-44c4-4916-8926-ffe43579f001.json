@@ -3,7 +3,7 @@
   "title": "A4: Dogwood policy history on Lambda",
   "description": "Intent: Preserve Dogwood policy history and layer fingerprints across durable Lambda pauses and replays so temporal rules (such as 3 emails per 24h) hold on AWS without requiring an external database in Track A.\n\nImplements specs in: tcts-8c89b7\n\nDeliverables:\n1. Durable policy history persistence over DurableContext (integrating with tactus/policy/durable_policy_history.py and tactus/policy/dogwood_decision_point.py):\n   - Persist policy layer fingerprints and RecordedPolicyEvent entries (request, response, error, verdicts_by_layer, and original integer timestamp) across durable steps/suspensions without requiring DynamoDB or external storage for Track A.\n   - Restore recorded events into DogwoodPolicyDecisionPoint on replay before evaluating any post-pause action, enforcing PolicyChangedWhilePausedError when author or operator policy changed while paused (unless accept_changed_policy is enabled).\n2. Automated replay test running examples/83-policy-history-across-a-pause.tac (or equivalent temporal limit spec) end-to-end under DurableFunctionTestRunner:\n   - Proves 2 pre-pause sends + pause at Human.approve + resume hours later permits the 3rd send and denies the 4th send under rule \"three_emails_per_day\".\n\nCritical Inversion Guardrails:\n- Replay skips step bodies: On Lambda replay, completed context.step(...) calls return cached outputs WITHOUT re-executing inner agent/tool/model calls, so their policy hooks do not re-fire during replay. Policy deltas recorded during a step must therefore be persisted alongside/inside durable checkpoint history and re-applied to DogwoodPolicyDecisionPoint in order.\n- Timestamp determinism: Replayed policy events MUST use their original recorded integer timestamps, NEVER replay wall-clock time.time(), or sliding temporal windows (formerly within 24h) will shift and produce wrong verdicts.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -15,16 +15,31 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "be3c455d-84df-434a-b06f-b90d443d7a78",
+      "author": "unknown",
+      "text": "A4 design decisions. 1) New module tactus/adapters/aws_durable/policy_history.py; handler gains keep_policy_history=True (wraps runtime_configurator; user configurator runs after). 2) Replay skips step bodies, so each top-level checkpoint is wrapped: events the journal recorded during its body are returned with the step result as an envelope {__tactus_policy_delta__, value}; on replay (body not run) the records are re-appended in order and DogwoodDecisionPoint.restore() is re-fed from the journal using the recorded integer timestamps. Journal is an in-memory MemoryStorage subclass; no DynamoDB. 3) Fingerprints: when the journal appends a fingerprints record, a durable step policy_fingerprints_<n> saves it; on replay a mismatch runs the real PolicyHistoryJournal.check_and_record_fingerprints against the saved baseline, so PolicyChangedWhilePausedError fires unless runtime.accept_changed_policy. SDK replay is strictly sequential so extra revision steps cannot be probed: the baseline stays the original policy and accept_changed_policy must be set on every later resume (stricter, documented). 4) Limitation: policy events recorded outside any checkpointed step (top-level procedure code) re-fire on replay with wall-clock time and are not persisted. 5) Tests: tests/adapters/aws_durable/test_policy_history.py runs example 83 under DurableFunctionTestRunner with a controlled policy clock (patched time in dogwood_decision_point and durable_policy_history modules).",
+      "created_at": "2026-12-09T12:05:35.458411Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "ff220a23-6014-415c-b4e8-6311df237dc7",
+      "author": "unknown",
+      "text": "A4 design decisions. 1) New module tactus/adapters/aws_durable/policy_history.py; handler gains keep_policy_history=True (wraps runtime_configurator; user configurator runs after). 2) Replay skips step bodies, so each top-level checkpoint is wrapped: events the journal recorded during its body are returned with the step result as an envelope; on replay the records are re-appended in order and the decision point is restored from the journal using recorded integer timestamps. In-memory MemoryStorage subclass, no DynamoDB. 3) Fingerprints saved in durable step policy_fingerprints_N; on replay a mismatch runs the real journal fingerprint check so PolicyChangedWhilePausedError fires unless accept_changed_policy. SDK replay is strictly sequential, so the baseline stays the original policy and accept_changed_policy must be set on every later resume. 4) Limitation: policy events outside any checkpointed step re-fire on replay with wall-clock time and are not persisted.",
+      "created_at": "2026-12-09T12:05:40.336215Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T02:11:08.922459Z",
-  "updated_at": "2026-12-09T05:14:24.044597Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:05:40.773523Z",
+  "closed_at": "2026-12-09T12:05:40.773211Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
