@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestone B1 is in: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. Everything else on this page (matchers, `dedupe_by`, `Outbox`, timers, silence rules, the socket and JSONL front doors, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1 and B2 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. Everything else on this page (matchers, timers, silence rules, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -133,7 +133,7 @@ Inbox {
 | `when_nothing_matches` | `"archive"` or `"drop"` | `"archive"` | `"archive"` keeps unmatched events, readable through `Inbox.archived`. `"drop"` forgets them. |
 | `conflict` | `"all"` or `"first"` | `"all"` | `"all"` runs every matching rule in declaration order until a handler returns `Stop`. `"first"` runs only the first matching rule, as if every handler returned `Stop`. |
 
-A reactive procedure has exactly one `Inbox`.
+A reactive procedure has exactly one `Inbox`. Deduplication remembers the most recent 10000 values of the `dedupe_by` field; an event without that field is never treated as a duplicate.
 
 ### Events
 
@@ -145,6 +145,7 @@ An event is a table. These fields are reserved; everything else is yours:
 | `id` | The identity used by `dedupe_by`. |
 | `kind` | An optional sub-type, recorded in policy history. |
 | `received_at` | Set by Tactus when the event arrives (an ISO 8601 timestamp). |
+| `archived_at` | Set by Tactus on an archived event when it is archived (an ISO 8601 timestamp). |
 
 ### Reading the archive
 
@@ -299,6 +300,10 @@ Outbox.send {
 
 Any extra fields (such as `subject`) travel with the message to the consumer.
 
+Sending to a channel that `Outbox` did not declare, or leaving out a required field, raises an error in the handler, which counts as a failed handler. The first message on a channel leaves at once; each later one waits until `pace` has passed since the previous dispatch on that channel. Messages are never reordered within a channel, a denied message does not start the pacing interval, and channels are paced independently. The last dispatch time, the queue and the ids already seen are kept with the run, so pacing and idempotence continue after a restart of a file-backed run.
+
+Dispatched messages go to the run's local sinks: any callbacks registered with `running.on_outbound`, the terminal (`tactus run --reactive` prints one JSON line per message to standard output), and an optional file (`--outbound-file PATH` appends one JSON line per message). With no sink registered, messages are written to the log.
+
 At dispatch time the message is checked against policy as the action `outbox.send`. If it is denied, it is not sent, it is archived with the id of the denying rule, and a new event with `source = "outbox"` enters the inbox so a rule can react. Outbox messages are delivered to whatever consumes them: a callback (`on_outbound`), the terminal, or a queue. The runtime never sends mail itself.
 
 Direct tool calls still work as before. A handler may call `send_email{...}` as a tool, and that call is governed by its own `send_email` policy action, immediately, with no pacing or queue. Use `Outbox.send` when you want pacing, deduplication and dispatch-time policy.
@@ -336,6 +341,7 @@ running.stop()
 | `running.stop()` | Stops the procedure; waits for the handler in flight, then returns the final execution result. |
 | `running.resume()` | Continues a procedure that paused inside a handler. |
 | `running.archived_events()` | The events no rule matched (the most recent 1000). |
+| `tactus.start(path, run_name=NAME, storage_backend=FileStorage())` | A named run whose inbox, outbox, pacing clock and `State` are kept in file storage and survive a restart. Without a file storage backend, everything lives in memory. |
 
 ### Named local socket
 
@@ -344,7 +350,9 @@ tactus run support.tac --reactive --name support-desk
 tactus send support-desk '{"source": "email", "id": "m-1041", "subject": "Refund please", "from": "ada@example.org"}'
 ```
 
-`--name` makes the running procedure listen on a local socket under that name. `tactus send <name> <json>` delivers one event to it and exits. Press Ctrl-C in the first terminal to stop it.
+`--name` makes the running procedure listen on a Unix domain socket named `NAME.sock` in `~/.tactus/run/` (set `TACTUS_RUN_DIR` to use another directory). The directory is made private to you (mode 0700) and the socket is mode 0600. A socket left behind by a crashed run is detected (nothing answers on it) and replaced; a socket with a live listener is refused, and a regular file at that path is never deleted. The socket is removed when the run stops. `tactus send <name> <json>` delivers one event to it and prints `{"accepted": true}`, or `{"accepted": false, ...}` for a duplicate; it exits with status 1 if the event is invalid, rejected, or nothing is listening. Press Ctrl-C in the first terminal to stop it.
+
+A named run uses file storage (`~/.tactus/storage/`, or `--storage-path`), so its `State`, its not-yet-handled events, the archive, the deduplication memory and its outbox are still there when you start the same name again. An event that was in flight when the process died is handled again on restart, which is why `Outbox.send` ids matter. Disk use stays bounded: the archive keeps the most recent 1000 events, the deduplication memory the most recent 10000 values, and the journals compact themselves. Reactive runs execute in-process; the Docker sandbox is not used.
 
 ### Piped JSONL
 
@@ -352,7 +360,7 @@ tactus send support-desk '{"source": "email", "id": "m-1041", "subject": "Refund
 cat events.jsonl | tactus run support.tac --reactive --events -
 ```
 
-`--events -` reads one JSON event per line from standard input. When input ends, the procedure finishes the events it has and stops.
+`--events -` reads one JSON event per line from standard input. Blank lines are skipped and a line that is not a JSON object is reported on standard error and skipped. When input ends, the procedure finishes every event it has accepted and stops; Ctrl-C stops after the handler in flight. A summary of accepted, duplicate and rejected lines goes to standard error. Messages that are not yet due under their channel's pace when input ends are left queued (they are sent on the next start of a named, file-backed run).
 
 ## Inspecting and dry-running rules
 
@@ -425,7 +433,7 @@ A procedure that runs for months would accumulate unlimited policy history. In r
 
 - **Python:** `running.stop()`. **Named socket or terminal:** Ctrl-C. **Pipe:** end of input.
 - The handler in flight always finishes. Events not yet started are not lost from the front door's point of view but are not handled by this run.
-- Messages still in the outbox when the procedure stops stay queued and are not dispatched.
+- Messages still in the outbox when the procedure stops stay queued and are not dispatched. In a file-backed run they are dispatched, still paced, after the next start.
 
 ## Testing
 
@@ -433,4 +441,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and the other commands above do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and B2 (inbox, outbox, front doors) has landed too; matchers, timers, silence rules, `tactus inbox` and the Dogwood policy actions do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.

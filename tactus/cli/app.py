@@ -569,6 +569,62 @@ def operator_policy_file_for_test_command(policy: Any) -> Optional[str]:
     return str(Path(policy).expanduser().absolute())
 
 
+def _run_reactive_procedure_command(
+    workflow_file: Path,
+    storage: str,
+    storage_path: Optional[Path],
+    run_name: Optional[str],
+    events_source: Optional[str],
+    outbound_file: Optional[Path],
+) -> int:
+    from tactus.reactive.command_line_runner import run_reactive_from_command_line
+
+    if not isinstance(run_name, str):
+        run_name = None
+    if not isinstance(events_source, str):
+        events_source = None
+    if not isinstance(outbound_file, Path):
+        outbound_file = None
+    use_file_storage = storage == "file" or run_name is not None
+    if use_file_storage:
+        storage_backend = (
+            FileStorage(storage_dir=str(storage_path)) if storage_path else FileStorage()
+        )
+    else:
+        storage_backend = MemoryStorage()
+    return run_reactive_from_command_line(
+        procedure_file=workflow_file,
+        storage_backend=storage_backend,
+        run_name=run_name,
+        events_source=events_source,
+        outbound_file=outbound_file,
+    )
+
+
+@app.command()
+def send(
+    run_name: str = typer.Argument(..., help="Name given to 'tactus run --reactive --name'"),
+    event_json: str = typer.Argument(..., help="The event as a JSON object"),
+):
+    """Deliver one event to a named reactive run listening on a local socket."""
+    import json as json_module
+
+    from tactus.reactive.unix_socket_front_door import (
+        NamedRunNotFoundError,
+        send_event_to_named_run,
+    )
+
+    try:
+        reply = send_event_to_named_run(run_name, event_json)
+    except (NamedRunNotFoundError, ValueError, OSError) as send_error:
+        console.print(f"[red]Error:[/red] {send_error}")
+        raise typer.Exit(1)
+    if "error" in reply:
+        console.print(f"[red]Error:[/red] {reply['error']}")
+        raise typer.Exit(1)
+    console.print(json_module.dumps(reply))
+
+
 @app.command()
 def run(
     workflow_file: Path = typer.Argument(..., help="Path to workflow file (.tac)"),
@@ -655,6 +711,29 @@ def run(
             "while it was paused."
         ),
     ),
+    reactive: bool = typer.Option(
+        False,
+        "--reactive",
+        help="Run a reactive procedure that stays up and handles events (needs --name or --events -).",
+    ),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help=(
+            "With --reactive: listen on a local socket under this name for 'tactus send'. "
+            "A named run keeps its state, inbox and outbox in file storage across restarts."
+        ),
+    ),
+    events: Optional[str] = typer.Option(
+        None,
+        "--events",
+        help="With --reactive: '-' reads one JSON event per line from standard input.",
+    ),
+    outbound_file: Optional[Path] = typer.Option(
+        None,
+        "--outbound-file",
+        help="With --reactive: also append every dispatched outbound message to this file.",
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -715,6 +794,13 @@ def run(
     from tactus.cli.dotenv_loader import load_dotenv_next_to_procedure
 
     load_dotenv_next_to_procedure(workflow_file)
+
+    if _coerce_bool(reactive):
+        raise typer.Exit(
+            _run_reactive_procedure_command(
+                workflow_file, storage, storage_path, name, events, outbound_file
+            )
+        )
 
     if not isinstance(auto_deps, bool):
         auto_deps = False
