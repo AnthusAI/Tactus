@@ -46,7 +46,7 @@ def test_child_session_ids_are_long_enough_and_stable():
 def test_child_starter_sends_the_parent_link_to_the_child_runtime():
     client = RecordingClient()
     AgentCoreRuntimeChildStarter("arn:parent", client=client).start(
-        "procedure", "parent-session", {"id": "alpha", "payload": {"count": 3}}
+        "procedure", "parent-session", {"id": "alpha", "payload": {"count": 3}}, 2
     )
     _, request = client.calls[0]
     assert request["agentRuntimeArn"] == "arn:parent"
@@ -57,6 +57,7 @@ def test_child_starter_sends_the_parent_link_to_the_child_runtime():
         "runtime_arn": "arn:parent",
         "session_id": "parent-session",
         "child_id": "alpha",
+        "depth": 2,
     }
 
 

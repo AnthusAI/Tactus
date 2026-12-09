@@ -28,6 +28,7 @@ from tactus.adapters.agentcore.child_waits import (
 )
 from tactus.adapters.agentcore.host_records import (
     CHILD_RESULT_RECORD_TYPE,
+    INVOCATION_INPUT_RECORD_TYPE,
     HUMAN_RESPONSE_RECORD_TYPE,
     PARENT_LINK_RECORD_TYPE,
     HostRecordLog,
@@ -153,7 +154,8 @@ class ProcedureInvocationHandler:
         if runtime_session_id not in self._host_records_by_session:
             self._host_records_by_session[runtime_session_id] = host_record_log_for(storage_backend)
         host_records = self._host_records_by_session[runtime_session_id]
-        self._remember_parent(procedure_identifier, host_records, payload)
+        parent_links = self._remember_parent(procedure_identifier, host_records, payload)
+        procedure_input = self._invocation_input(procedure_identifier, host_records, payload)
         record_resume_events(procedure_identifier, host_records, payload.get(RESUME_KEY, []))
 
         runtime_options = dict(self._runtime_options)
@@ -162,7 +164,11 @@ class ProcedureInvocationHandler:
         )
         if self._child_starter is not None:
             runtime_options["child_wait_resolver"] = AgentCoreChildResolver(
-                procedure_identifier, runtime_session_id, host_records, self._child_starter
+                procedure_identifier,
+                runtime_session_id,
+                host_records,
+                self._child_starter,
+                depth=parent_links[0].get("depth", 1) if parent_links else 0,
             )
         runtime = TactusRuntime(
             procedure_id=procedure_identifier,
@@ -170,7 +176,6 @@ class ProcedureInvocationHandler:
             source_file_path=str(self._procedure_path.resolve()),
             **runtime_options,
         )
-        procedure_input = payload.get(INVOCATION_INPUT_KEY, {})
         execution_result = await runtime.execute(
             source=self._source, context=dict(procedure_input), format="lua"
         )
@@ -183,10 +188,25 @@ class ProcedureInvocationHandler:
 
     def _remember_parent(
         self, procedure_identifier: str, host_records: HostRecordLog, payload: Dict[str, Any]
-    ) -> None:
+    ) -> List[Dict[str, Any]]:
         parent = payload.get(PARENT_KEY)
-        if parent and not host_records.load_records(procedure_identifier, PARENT_LINK_RECORD_TYPE):
+        links = host_records.load_records(procedure_identifier, PARENT_LINK_RECORD_TYPE)
+        if parent and not links:
             host_records.append_record(procedure_identifier, PARENT_LINK_RECORD_TYPE, parent)
+            links = [parent]
+        return links
+
+    def _invocation_input(
+        self, procedure_identifier: str, host_records: HostRecordLog, payload: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        if INVOCATION_INPUT_KEY in payload:
+            procedure_input = payload[INVOCATION_INPUT_KEY]
+            host_records.append_record(
+                procedure_identifier, INVOCATION_INPUT_RECORD_TYPE, {"input": procedure_input}
+            )
+            return procedure_input
+        stored = host_records.load_records(procedure_identifier, INVOCATION_INPUT_RECORD_TYPE)
+        return stored[-1]["input"] if stored else {}
 
     def _notify_parent_if_any(
         self, procedure_identifier: str, host_records: HostRecordLog, outcome: Dict[str, Any]

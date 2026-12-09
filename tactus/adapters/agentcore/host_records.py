@@ -12,6 +12,7 @@ HUMAN_RESPONSE_RECORD_TYPE = "human_response"
 CHILD_STARTED_RECORD_TYPE = "child_started"
 CHILD_RESULT_RECORD_TYPE = "child_result"
 PARENT_LINK_RECORD_TYPE = "parent_link"
+INVOCATION_INPUT_RECORD_TYPE = "invocation_input"
 
 
 class HostRecordLog(Protocol):

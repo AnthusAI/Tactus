@@ -20,11 +20,21 @@ CHILD_SUCCEEDED_STATUS = "succeeded"
 CHILD_FAILED_STATUS = "failed"
 CHILD_PENDING_STATUS = "pending"
 MINIMUM_RUNTIME_SESSION_ID_LENGTH = 33
+DEFAULT_MAXIMUM_CHILD_DEPTH = 3
+DEFAULT_MAXIMUM_CHILDREN_PER_WAIT = 20
+
+
+class ChildLimitExceededError(RuntimeError):
+    pass
 
 
 class ChildStarter(Protocol):
     def start(
-        self, parent_procedure_id: str, parent_session_id: str, child_reference: Dict[str, Any]
+        self,
+        parent_procedure_id: str,
+        parent_session_id: str,
+        child_reference: Dict[str, Any],
+        child_depth: int,
     ) -> None:
         return None
 
@@ -44,7 +54,11 @@ class AgentCoreRuntimeChildStarter:
         self._client = client
 
     def start(
-        self, parent_procedure_id: str, parent_session_id: str, child_reference: Dict[str, Any]
+        self,
+        parent_procedure_id: str,
+        parent_session_id: str,
+        child_reference: Dict[str, Any],
+        child_depth: int,
     ) -> None:
         payload = {
             "input": child_reference.get("payload", {}),
@@ -52,6 +66,7 @@ class AgentCoreRuntimeChildStarter:
                 "runtime_arn": self._parent_runtime_arn,
                 "session_id": parent_session_id,
                 "child_id": child_reference["id"],
+                "depth": child_depth,
             },
         }
         self._client.invoke_agent_runtime(
@@ -94,11 +109,18 @@ class AgentCoreChildResolver:
         runtime_session_id: str,
         host_records: HostRecordLog,
         child_starter: ChildStarter,
+        *,
+        depth: int = 0,
+        maximum_depth: int = DEFAULT_MAXIMUM_CHILD_DEPTH,
+        maximum_children_per_wait: int = DEFAULT_MAXIMUM_CHILDREN_PER_WAIT,
     ):
         self._procedure_id = procedure_id
         self._runtime_session_id = runtime_session_id
         self._host_records = host_records
         self._child_starter = child_starter
+        self._depth = depth
+        self._maximum_depth = maximum_depth
+        self._maximum_children_per_wait = maximum_children_per_wait
 
     def __call__(self, request: Dict[str, Any]) -> Dict[str, Any]:
         results_by_id = {
@@ -113,6 +135,11 @@ class AgentCoreChildResolver:
                 self._procedure_id, CHILD_STARTED_RECORD_TYPE
             )
         }
+        if len(request["children"]) > self._maximum_children_per_wait:
+            raise ChildLimitExceededError(
+                f"a wait of {len(request['children'])} children exceeds the limit of "
+                f"{self._maximum_children_per_wait}"
+            )
         snapshots: List[Dict[str, Any]] = []
         for child_reference in request["children"]:
             child_id = child_reference["id"]
@@ -120,11 +147,15 @@ class AgentCoreChildResolver:
                 snapshots.append(self._terminal_snapshot(results_by_id[child_id]))
                 continue
             if child_id not in started_ids:
+                if self._depth >= self._maximum_depth:
+                    raise ChildLimitExceededError(
+                        f"children may be nested at most {self._maximum_depth} deep"
+                    )
                 self._host_records.append_record(
                     self._procedure_id, CHILD_STARTED_RECORD_TYPE, {"id": child_id}
                 )
                 self._child_starter.start(
-                    self._procedure_id, self._runtime_session_id, child_reference
+                    self._procedure_id, self._runtime_session_id, child_reference, self._depth + 1
                 )
             snapshots.append({"id": child_id, "terminal": False, "status": CHILD_PENDING_STATUS})
         return {"children": snapshots, "complete": all(item["terminal"] for item in snapshots)}

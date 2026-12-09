@@ -88,8 +88,8 @@ class RecordingChildStarter:
     def __init__(self):
         self.started = []
 
-    def start(self, parent_procedure_id, parent_session_id, child_reference):
-        self.started.append(child_reference["id"])
+    def start(self, parent_procedure_id, parent_session_id, child_reference, child_depth):
+        self.started.append((child_reference["id"], child_depth))
 
 
 class RecordingParentNotifier:
@@ -207,14 +207,14 @@ def test_children_start_once_and_results_resume_the_parent(tmp_path):
     )
     waiting = handler({}, "session-parent")
     assert waiting["status"] == "WAITING_FOR_CHILDREN"
-    assert child_starter.started == ["alpha", "beta"]
+    assert child_starter.started == [("alpha", 1), ("beta", 1)]
 
     partly = handler(
         {"resume": [{"kind": "child_result", "id": "alpha", "status": "succeeded", "result": 6}]},
         "session-parent",
     )
     assert partly["status"] == "WAITING_FOR_CHILDREN"
-    assert child_starter.started == ["alpha", "beta"]
+    assert child_starter.started == [("alpha", 1), ("beta", 1)]
 
     finished = handler(
         {"resume": [{"kind": "child_result", "id": "beta", "status": "failed", "error": "boom"}]},
@@ -250,3 +250,51 @@ def test_runtime_app_serves_invocations_and_ping(tmp_path):
     )
     assert response.status_code == 200
     assert response.json() == {"status": "COMPLETED", "result": {"total": 10}}
+
+
+def test_resume_without_input_reuses_the_input_of_the_first_invocation(tmp_path):
+    scheduler = RecordingScheduler()
+    resume_at = datetime.now(timezone.utc) + timedelta(seconds=1)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "deferring", DEFER_PROCEDURE), resume_scheduler=scheduler
+    )
+    waiting = handler(
+        {"input": {"resume_at": resume_at.isoformat().replace("+00:00", "Z")}}, "session-reuse"
+    )
+    assert waiting["status"] == "WAITING_FOR_TIME"
+    import time
+
+    time.sleep(1.2)
+    assert handler({"resume": []}, "session-reuse") == {
+        "status": "COMPLETED",
+        "result": {"done": True},
+    }
+
+
+def test_children_nested_too_deep_fail_the_run(tmp_path):
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "parenting", CHILDREN_PROCEDURE),
+        child_starter=RecordingChildStarter(),
+    )
+    parent = {"runtime_arn": "arn", "session_id": "grandparent", "child_id": "x", "depth": 3}
+    outcome = handler({"parent": parent}, "session-deep")
+    assert outcome["status"] == "FAILED"
+    assert "nested at most 3 deep" in outcome["error"]
+
+
+def test_a_wait_for_too_many_children_fails_the_run(tmp_path):
+    many_children = "".join(f'{{id = "child{index}"}},' for index in range(21))
+    source = f"""
+Procedure {{
+    function(input)
+        Procedure.await_children({{ children = {{ {many_children} }} }})
+        return {{}}
+    end
+}}
+"""
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "wide", source), child_starter=RecordingChildStarter()
+    )
+    outcome = handler({}, "session-wide")
+    assert outcome["status"] == "FAILED"
+    assert "exceeds the limit of 20" in outcome["error"]
