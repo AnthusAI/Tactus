@@ -6,7 +6,7 @@ This page is written for procedure authors and operators. It describes how the f
 
 ## Status
 
-The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work. The adapter runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, and the example stack deploys it.
+The adapter described on this page is built. It runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, and the example stack deploys it.
 
 | Part | State |
 | --- | --- |
@@ -63,6 +63,8 @@ It has three steps that matter: an agent turn, a person's approval with a one-da
 ```bash
 tactus test examples/85-durable-long-running.tac --mock
 ```
+
+The example file lives in the Tactus repository, not in the installed package, so run this from a clone (`git clone https://github.com/AnthusAI/Tactus && cd Tactus`). To run the procedure itself on your machine, `tactus run examples/85-durable-long-running.tac --param topic="the 2.0 release" --no-sandbox` asks for the approval at the terminal and then reports the timed wait. This needs a working OpenAI key for the drafting turn. Run it again with `--storage file` and the finished steps are not run again.
 
 The specifications cover the pause for approval, the resume, and the rejection path. The mock runner has no step for the timed wait, so the example gives `cooling_off_until` a date in the past in the approval scenario, which makes the wait finish at once.
 
@@ -151,6 +153,8 @@ pip install -r requirements.txt
 cdk bootstrap
 cdk deploy -c openai_secret_id=<name of a Secrets Manager secret holding your OpenAI key>
 ```
+
+The CDK command-line tool must be at least as new as the `aws-cdk-lib` package from `requirements.txt`, or `cdk` stops with a "Cloud assembly schema version mismatch" error. Upgrade it with `npm install -g aws-cdk@latest`. Until a Tactus release contains the durable adapter, add `-c tactus_requirement="tactus[aws-durable] @ git+https://github.com/AnthusAI/Tactus@feature/durable-lambda-track-a"` to the `cdk deploy` command.
 
 The stack packages the procedure with `tactus[aws-durable]` as a container image (Tactus is larger than the zip size limit), creates the durable Lambda function with an alias named `live`, and creates the approval endpoint. It prints these stack outputs: `FunctionName`, `FunctionQualifier`, `ApprovalEndpointUrl`, and `ApprovalTokenSecretArn`.
 
