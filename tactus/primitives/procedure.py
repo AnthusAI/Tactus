@@ -210,12 +210,12 @@ class ProcedurePrimitive:
 
                 if has_running_loop:
                     result_holder: dict[str, Any] = {}
-                    error_holder: dict[str, Exception] = {}
+                    error_holder: dict[str, BaseException] = {}
 
                     def run_in_thread():
                         try:
                             result_holder["result"] = asyncio.run(run_subprocedure())
-                        except Exception as error:
+                        except BaseException as error:
                             error_holder["error"] = error
 
                     worker_thread = threading.Thread(target=run_in_thread, daemon=True)

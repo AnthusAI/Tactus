@@ -24,6 +24,7 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/REACTIVE_PROCEDURES.md` (planned: always-on procedures driven by events, timers and an outbox)
 - Durability:
   - `docs/DURABILITY.md` (checkpoint/replay design; includes historical snippets, but links to canonical patterns)
+  - `docs/DURABLE_LAMBDA.md` (running a procedure as an AWS Lambda durable function: usage, quotas, deploy, approve, teardown)
   - `docs/MODEL_ATTEMPT_AUTHORITY.md` (host authorization and durable replay for physical model attempts)
 - Configuration:
   - `docs/CONFIGURATION.md` (config cascade, sandbox config, registry env vars)
