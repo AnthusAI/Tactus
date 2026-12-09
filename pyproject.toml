@@ -59,6 +59,10 @@ dependencies = [
 aws = [
     "boto3>=1.28.0",
 ]
+agentcore = [
+    "boto3>=1.40.0",
+    "bedrock-agentcore>=1.30.0",
+]
 aws-durable = [
     "aws-durable-execution-sdk-python>=3.1.0,<4; python_version >= '3.11'",
 ]
