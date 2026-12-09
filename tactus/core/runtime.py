@@ -3263,7 +3263,8 @@ class TactusRuntime:
         ]
         session_state.event_rules = event_rules
         session_state.convert_event_for_lua = self._convert_python_value_to_lua
-        event_loop = ReactiveEventLoop(
+        event_loop_class = session_state.event_loop_factory or ReactiveEventLoop
+        event_loop = event_loop_class(
             rules=event_rules,
             session_state=session_state,
             convert_event_for_lua=self._convert_python_value_to_lua,

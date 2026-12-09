@@ -63,6 +63,7 @@ class ReactiveSessionState:
     failed_handler_count: int = 0
     event_rules: list = field(default_factory=list)
     convert_event_for_lua: Optional[Callable[[dict[str, Any]], Any]] = None
+    event_loop_factory: Optional[Callable[..., Any]] = None
     recent_handler_failures: collections.deque = field(
         default_factory=lambda: collections.deque(maxlen=RECENT_HANDLER_FAILURE_CAPACITY)
     )

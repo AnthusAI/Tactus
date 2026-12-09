@@ -121,6 +121,25 @@ class DurableExecutionContext(BaseExecutionContext):
             self._inside_checkpoint = previous_checkpoint_flag
             self._durable_operation_depth -= 1
 
+    @contextlib.contextmanager
+    def inside_child_durable_context(self, child_durable_context: Any) -> Iterator[None]:
+        """Name and run checkpoints as operations of a child context, for the length of the block.
+
+        Unlike a sub-procedure, the code in the block keeps using this same execution context, so
+        its checkpoints are real durable operations of the child (a callback inside it can suspend
+        the execution) and their names start again from zero.
+        """
+        outer_durable_context = self.durable_context
+        outer_operation_ordinal = self._operation_ordinal
+        self.durable_context = child_durable_context
+        self._operation_ordinal = 0
+        try:
+            with self.scope.entered(child_durable_context):
+                yield
+        finally:
+            self.durable_context = outer_durable_context
+            self._operation_ordinal = outer_operation_ordinal
+
     def checkpoint(
         self,
         fn: Callable[[], Any],
