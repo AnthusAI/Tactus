@@ -29,6 +29,7 @@ from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from tactus.cli.commands import models
+from tactus.cli.commands import agentcore as agentcore_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -1297,6 +1298,7 @@ app.add_typer(sandbox_app, name="sandbox")
 # Models subcommand group
 app.add_typer(models.app, name="models")
 app.add_typer(policy_commands.app, name="policy")
+app.add_typer(agentcore_commands.app, name="agentcore")
 
 
 @sandbox_app.command("status")
