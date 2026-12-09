@@ -1,0 +1,62 @@
+{
+  "id": "tcts-02e17d26-ab96-4d46-8f0f-2428109abec0",
+  "title": "Learning Tactus: add chapters on reacting to events and running on Lambda",
+  "description": "Repository AnthusAI/Learning-Tactus. New chapters, named after the existing 12a pattern: 09a-procedures-that-react-to-events.qmd (the flagship refund desk taught step by step: why a loop that keeps running, an inbox, a rule, a handler, a timer, a silence rule, a paced outbox) and 20a-running-on-aws-lambda.qmd (what durable execution gives you, how a human approval becomes a callback, the ceilings, what is not yet covered). Update chapter 02 (transparent durability: the same checkpoints on Lambda), chapter 10 (human-in-the-loop: callbacks), chapter 11 (levers of control: pacing and the outbox as levers), chapter 12a (policy rules over a window and bounded history), chapter 12 (threat modeling: event payloads as untrusted input and how rules plus policy bound a handler), chapter 04 (installation: the optional tactus[aws-durable] extra), chapter 01 and chapter 20 (summaries and pointers). Run the sync-book-with-spec procedure after SPECIFICATION.md is updated and review its changes. Confirm the book builds and every snippet runs in mock mode.\n\nReviewer reads: 09a and 20a.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a40d6b5c-0efa-40aa-8ebf-ca5da45265bb",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-7cb8b281-eb67-4398-9166-81d35058882e",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:43.538892Z",
+  "updated_at": "2026-12-09T11:22:05.291389Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}

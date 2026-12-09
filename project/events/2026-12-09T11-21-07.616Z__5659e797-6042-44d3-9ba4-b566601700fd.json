@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "5659e797-6042-44d3-9ba4-b566601700fd",
+  "issue_id": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:07.616Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Documentation: durable Lambda and event-driven procedures described everywhere Tactus is documented",
+    "description": "Goal: every place Tactus is documented describes durable Lambda execution (Track A, tcts-29b520) and event-driven reactive procedures (Track B, tcts-b5d473) the same way, with the same promises and the same stated limits.\n\nWhere: the repository docs (docs/, README, SPECIFICATION.md, llms.txt, CLI reference); the examples repository (Tactus-examples); the website (Tactus-web); and the three books (Learning Tactus, Programming Tactus, Tactus in a Nutshell).\n\nWhat is NOT in this epic: the canonical usage pages docs/DURABLE_LAMBDA.md (written by A1, tcts-02c960) and docs/REACTIVE_PROCEDURES.md (written by B0, tcts-d73abc), and the runnable examples 85 and 86. Those are written first, before implementation, and Ryan reviews them. This epic takes them as the source of truth and carries them into every other place, and into the integration points (DURABILITY, POLICY, CONFIGURATION, CLI reference). The CDK demo docs under Tactus-examples deploy/aws-cdk/ are written by A5 and B7; this epic indexes and links them.\n\nHow it is sequenced: the cross-repository tasks start when the runtime milestones they describe have merged, and not before, because the DSL (Inbox, On.event, On.timer, On.silence, Outbox, matchers) is a preview until then. Each task depends on the track milestones it documents. Documentation is revisited when B7 lands to add the AWS deployment walk-throughs.\n\nRules for every task: (1) Do not describe anything as available before its milestone has merged. (2) Lead with the fact that an unchanged .tac procedure runs on durable Lambda, and show the refund-and-digest example (86) as the flagship reactive procedure. (3) State each limit in the same words everywhere: AWS durable execution ceilings (30,000 durable operations, 100 MB persisted data, 1 MB per step result, 1,000 pause/resume requests); handlers run one event at a time in arrival order; successor-execution rollover is future work, not shipped. (4) Say that everything AWS is optional: Tactus core imports nothing from AWS and the extra is tactus[aws-durable]. (5) Say that reactive procedures run locally without AWS through three front doors (Python embedding, named local socket, piped JSONL). (6) Do not mention Pi-durable or Chatticus. (7) Never describe Tactus as alpha. (8) Every command and snippet shown must have been run against the shipped code.\n\nDefinition of done: each task under this epic is closed, every documented command was executed against the shipped behavior, and a reader of any one location gets the same model as a reader of any other. Ryan reviews by reading the usage docs, so each task names the exact pages and sections that reviewer should read.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+    "labels": [
+      "track-docs"
+    ]
+  }
+}
