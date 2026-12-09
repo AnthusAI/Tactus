@@ -55,6 +55,22 @@ def unique_name(label: str) -> str:
     return f"{NAME_PREFIX}{cleaned}"[: MAXIMUM_NAME_LENGTH - len(suffix) - 1] + f"_{suffix}"
 
 
+ALREADY_GONE_ERROR_CODES = (
+    "ResourceNotFoundException",
+    "NoSuchBucket",
+    "NoSuchKey",
+    "BucketNotEmpty",
+)
+ALREADY_DELETING_MESSAGE_MARKERS = ("Current status: DELETING", "transitional state DELETING")
+
+
+def needs_no_further_deleting(error: Exception) -> bool:
+    error_code = getattr(error, "response", {}).get("Error", {}).get("Code")
+    if error_code in ALREADY_GONE_ERROR_CODES:
+        return True
+    return any(marker in str(error) for marker in ALREADY_DELETING_MESSAGE_MARKERS)
+
+
 class AgentCoreDeployer:
     def __init__(
         self,
@@ -211,7 +227,8 @@ class AgentCoreDeployer:
             try:
                 action()
             except Exception as error:
-                failures.append(f"{description}: {error}")
+                if not needs_no_further_deleting(error):
+                    failures.append(f"{description}: {error}")
 
         if record.runtime_id:
             attempt(

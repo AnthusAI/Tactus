@@ -242,3 +242,35 @@ def test_destroy_reports_what_failed():
     )
     with pytest.raises(DeploymentError, match="delete runtime: denied"):
         make_deployer(Failing(), FakeStorage()).destroy(record)
+
+
+class CodedError(Exception):
+    def __init__(self, code, message="failed"):
+        super().__init__(message)
+        self.response = {"Error": {"Code": code, "Message": message}}
+
+
+def test_destroy_treats_gone_deleting_and_shared_resources_as_deleted():
+    class Gone(FakeControl):
+        def delete_agent_runtime(self, **request):
+            raise CodedError("ResourceNotFoundException")
+
+        def delete_memory(self, **request):
+            raise RuntimeError("Memory is in transitional state DELETING. Cannot delete memory.")
+
+    class SharedBucket(FakeStorage):
+        def delete_bucket(self, **request):
+            raise CodedError("BucketNotEmpty")
+
+    record = DeploymentRecord(
+        region="us-east-2",
+        name="n",
+        architecture="arm64",
+        runtime_id="r",
+        memory_id="m",
+        bucket="b",
+        code_key="k",
+        bucket_created=True,
+    )
+    make_deployer(Gone(), SharedBucket()).destroy(record)
+    make_deployer(Gone(), SharedBucket()).destroy(record)
