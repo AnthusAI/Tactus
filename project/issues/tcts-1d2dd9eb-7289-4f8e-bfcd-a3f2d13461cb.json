@@ -1,0 +1,20 @@
+{
+  "id": "tcts-1d2dd9eb-7289-4f8e-bfcd-a3f2d13461cb",
+  "title": "Real-AWS acceptance suite: deploy, run conformance procedures on both architectures, check records, tear down",
+  "description": "On demand by an operator and from a manually started GitHub Actions workflow through OIDC with the deployer role; also before release. Always tears down, fails on leftover tactus_agentcore_* resources. Not on every pull request.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T22:12:40.757587Z",
+  "updated_at": "2026-12-09T22:12:40.757856Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

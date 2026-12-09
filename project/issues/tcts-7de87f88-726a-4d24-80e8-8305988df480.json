@@ -1,0 +1,20 @@
+{
+  "id": "tcts-7de87f88-726a-4d24-80e8-8305988df480",
+  "title": "Write the Lambda versus AgentCore cost guide",
+  "description": "Published rates with an as-of date, worked examples with stated assumptions, and when each host is the better choice. Plan doc https://claude.ai/artifact/PFEnKniFdLtnL6FX8b85yg.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T22:12:41.098722Z",
+  "updated_at": "2026-12-09T22:12:41.098996Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
