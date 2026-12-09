@@ -6,17 +6,18 @@ This page is written for procedure authors and operators. It describes how the f
 
 ## Status
 
-The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work. The adapter already runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, but there is no deployable stack yet.
+The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work. The adapter runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, and the example stack deploys it.
 
 | Part | State |
 | --- | --- |
 | The procedure side: [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac) and its specifications | Done. Runs locally with `tactus test --mock`. |
 | This page | Done. |
 | The adapter in `tactus.adapters.aws_durable`: checkpointed steps and `Procedure.run` sub-procedures (saved steps and child contexts), the 1 MB step-result check, and replay tests that run locally without AWS credentials | Done (task A2). |
-| The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Done (task A3), with local replay tests for callback success and timeout, response schema checks, timed waits, continuation conflicts, and all/any child waits. An approval notice carrying the `callback_id` goes to a pluggable `ApprovalDispatcher` (it logs by default and takes your own handlers). The deployed approval endpoint is not built yet. |
+| The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Done (task A3), with local replay tests for callback success and timeout, response schema checks, timed waits, continuation conflicts, and all/any child waits. An approval notice carrying the `callback_id` goes to a pluggable `ApprovalDispatcher` (it logs by default and takes your own handlers). The example stack's approval endpoint forwards answers to the callback (see below). |
 | Policy history stored and restored across pauses on Lambda | Done (task A4). The history each saved step recorded is saved with that step's result and put back, with its original timestamps, when the step is replayed. The policy layer fingerprints are saved in their own step. Resuming under a changed policy fails closed unless `accept_changed_policy` is set, and it must be set again on every later resume. Replay tests with a pause of hours run locally. The policy behavior itself is described in [Pausing and resuming](POLICY.md#pausing-and-resuming). |
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
-| The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Not built yet. The commands below are the intended interface and will be corrected against the real stack when it exists. |
+| The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5): the stack synthesizes and its tests pass. It has not been deployed to a real AWS account yet, so the deploy, invoke and approve steps below are unverified against AWS. |
+| `tactus.adapters.aws_durable.lambda_handler`, the ready-made Lambda entry point | Done (task A5). |
 
 ## What stays the same
 
@@ -134,7 +135,11 @@ The adapter checks the size of each result before it saves it. If a result is to
 
 ## Deploy, run, approve, and tear down
 
-The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`. The stack does not exist yet, so treat the names of its outputs and the endpoint as the intended interface. You need an AWS account with credentials configured, Node.js, and the AWS CDK CLI.
+The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. You need an AWS account with credentials configured, Docker, Node.js, and the AWS CDK CLI.
+
+### Your own handler
+
+The stack uses the ready-made entry point `tactus.adapters.aws_durable.lambda_handler.handler`. Package your `.tac` file with `tactus[aws-durable]` and set the function handler to that path. Set `TACTUS_PROCEDURE_PATH` to the file (a relative path resolves against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input. To send each approval notice to your own channel, set `TACTUS_APPROVAL_HANDLER` to `package.module:callable`; the callable receives an `ApprovalNotice`. If you need more control, call `create_durable_handler` yourself.
 
 ### Deploy
 
@@ -144,46 +149,40 @@ cd Tactus-examples/deploy/aws-cdk
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 cdk bootstrap
-cdk deploy
+cdk deploy -c openai_secret_id=<name of a Secrets Manager secret holding your OpenAI key>
 ```
 
-The stack packages your `.tac` file with `tactus[aws-durable]`, creates the durable Lambda function, and creates an approval endpoint. It prints the function name and the approval endpoint's URL as stack outputs. The function needs credentials for your model provider, which the stack reads from the environment or from Secrets Manager.
+The stack packages the procedure with `tactus[aws-durable]` as a container image (Tactus is larger than the zip size limit), creates the durable Lambda function with an alias named `live`, and creates the approval endpoint. It prints these stack outputs: `FunctionName`, `FunctionQualifier`, `ApprovalEndpointUrl`, and `ApprovalTokenSecretArn`.
 
 ### Start an execution
 
 ```bash
 aws lambda invoke \
-  --function-name "<FunctionName>:\$LATEST" \
+  --function-name "<FunctionName>:live" \
   --invocation-type Event \
   --cli-binary-format raw-in-base64-out \
   --payload '{"topic": "the 2.0 release"}' \
   response.json
 ```
 
-Durable functions are invoked by a qualified name or version. The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
+Durable functions are invoked by a version or alias, not by the bare name. The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
 
 ```bash
-aws lambda list-durable-executions-by-function --function-name "<FunctionName>:\$LATEST"
+aws lambda list-durable-executions-by-function --function-name "<FunctionName>:live"
 ```
 
 ### Approve
 
-The approval request, with its `callback_id`, is delivered to the approval channel. In the example stack that is a line in the function's log and the endpoint's pending list. Approve it through the endpoint:
+The approval request, with its `callback_id`, is written to the function's log as a `Durable approval requested` line. Approve it through the endpoint, using the bearer token stored in the secret named by `ApprovalTokenSecretArn`:
 
 ```bash
 curl -X POST "<ApprovalEndpointUrl>/callbacks/<callback_id>" \
+  -H "authorization: Bearer <token>" \
   -H "content-type: application/json" \
   -d '{"approved": true}'
 ```
 
-Or complete the callback yourself with the AWS CLI:
-
-```bash
-aws lambda send-durable-execution-callback-success \
-  --callback-id "<callback_id>" \
-  --result '{"approved": true}' \
-  --cli-binary-format raw-in-base64-out
-```
+Or complete the callback yourself with the AWS SDK, for example `boto3.client("lambda").send_durable_execution_callback_success(CallbackId="<callback_id>", Result=b'{"approved": true}')`.
 
 The function resumes, waits out the cooling-off time without compute, and finishes. To reject, send `{"approved": false}`. Doing nothing for 24 hours has the same effect, because of the example's `timeout` and `default`.
 
@@ -193,7 +192,7 @@ The function resumes, waits out the cooling-off time without compute, and finish
 cdk destroy
 ```
 
-This removes the function, the endpoint, and their logs. It does not remove anything your procedure created outside the stack.
+This removes the functions, the endpoint, the token secret, and their logs. It does not remove anything your procedure created outside the stack.
 
 ## Installing
 

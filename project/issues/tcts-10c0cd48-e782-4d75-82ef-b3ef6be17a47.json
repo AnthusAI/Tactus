@@ -3,7 +3,7 @@
   "title": "A5: Packaging and CDK demo for a plain long-running procedure",
   "description": "Intent: Package the optional AWS durable execution dependency cleanly and ship an end-to-end deployable CDK demo stack for a plain long-running Tactus procedure with an approval callback endpoint.\n\nImplements specs in: tcts-2f7935\n\nDeliverables:\n1. Optional extra packaging in Tactus (pyproject.toml + poetry.lock):\n   - Add optional extra tactus[aws-durable] containing aws-durable-execution-sdk-python (keeping base tactus free of AWS deps and keeping tactus[aws] lightweight).\n   - Include aws-durable-execution-sdk-python-testing in dev dependencies so CI runs all A2-A4 DurableFunctionTestRunner suites without AWS credentials.\n   - Add an import-isolation unit test verifying `import tactus` and normal CLI execution never import aws_durable_execution_sdk_python unless the durable adapter is invoked.\n2. CDK demo stack in AnthusAI/Tactus-examples under deploy/aws-cdk/:\n   - Deploys examples/85-durable-long-running.tac (or corresponding Tactus-examples copy) as a durable Lambda function plus a minimal callback endpoint that forwards human approval responses to SendDurableExecutionCallbackSuccess.\n   - Includes one-command deploy, invoke, approve, and teardown instructions.\n3. Website ingestion safety check:\n   - Verify AnthusAI/Tactus-web site ingestion only ingests numbered topic directories and ignores deploy/aws-cdk/.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -19,16 +19,24 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "92c5b6c6-cea9-4f8a-84a3-897e803c63a2",
+      "author": "unknown",
+      "text": "A5 done. Tactus: added tactus.adapters.aws_durable.lambda_handler (lazy module attribute `handler`, env TACTUS_PROCEDURE_PATH, optional TACTUS_APPROVAL_HANDLER=module:callable, event is procedure input; path not taken from the event to avoid arbitrary file reads) plus tests and pyproject/lock sanity tests; A2 packaging (aws-durable extra, testing in dev, isolation test) verified sufficient, tactus[aws] stays boto3-only. Examples repo branch feature/durable-lambda-cdk-demo: deploy/aws-cdk Python CDK app, container-image durable function (zip would exceed 250MB: ~290MB after pruning), alias `live`, function URL approval forwarder with bearer-token secret, 21 tests, cdk synth works. Decisions: Python 3.13 base, DurableConfig 2d timeout/14d retention. Tactus-web ingestion only matches ^\\d{2}- top-level dirs: deploy/ is ignored, no change needed. Not verified: any real AWS deploy/invoke/callback. docs/DURABLE_LAMBDA.md corrected.\n",
+      "created_at": "2026-12-09T12:21:40.944123Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T02:11:09.328459Z",
-  "updated_at": "2026-12-09T05:14:24.151912Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:21:41.659192Z",
+  "closed_at": "2026-12-09T12:21:41.658767Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
