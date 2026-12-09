@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: implemented (B1 to B5).** This page describes the reactive-procedure surface of epic `tcts-b5d473`. In: `Procedure { mode = "reactive" }`, `Inbox`, `On.event` with inspectable matchers or a plain-function `when`, `On.timer`, `On.silence`, `Outbox` with pacing and dispatch-time Dogwood checks (`event.receive`, `timer.fire`, `outbox.send`), history pruning, `tactus.start`, `tactus run --reactive` (`--name`, `--events -`), `tactus send`, and `tactus inbox show` / `tactus inbox test`. Still planned: the local embedding example (B6).
+> **Status: implemented (B1 to B6).** This page describes the reactive-procedure surface of epic `tcts-b5d473`. In: `Procedure { mode = "reactive" }`, `Inbox`, `On.event` with inspectable matchers or a plain-function `when`, `On.timer`, `On.silence`, `Outbox` with pacing and dispatch-time Dogwood checks (`event.receive`, `timer.fire`, `outbox.send`), history pruning, `tactus.start`, `tactus run --reactive` (`--name`, `--events -`), `tactus send`, and `tactus inbox show` / `tactus inbox test`. A runnable embedding example (B6) is in `examples/embedding/`.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -389,6 +389,10 @@ cat events.jsonl | tactus run support.tac --reactive --events -
 
 `--events -` reads one JSON event per line from standard input. Blank lines are skipped and a line that is not a JSON object is reported on standard error and skipped. When input ends, the procedure finishes every event it has accepted and stops; Ctrl-C stops after the handler in flight. A summary of accepted, duplicate and rejected lines goes to standard error. Messages that are not yet due under their channel's pace when input ends are left queued (they are sent on the next start of a named, file-backed run).
 
+### Embedding in a host service
+
+[`examples/embedding/refund_desk_webhook_service.py`](../examples/embedding/refund_desk_webhook_service.py) is a small webhook server that starts the refund desk with `tactus.start`, pre-filters posted events with the serialized matchers (`matcher_from_dict`), forwards them with `running.send`, prints dispatched messages through `running.on_outbound`, and calls `running.stop()` on SIGINT or SIGTERM. Its [README](../examples/embedding/README.md) has the commands.
+
 ## Inspecting and dry-running rules
 
 ```bash
@@ -464,8 +468,8 @@ A procedure that runs for months would accumulate unlimited policy history. In r
 
 ## Testing
 
-Use `Specifications` with `tactus test --mock` for deterministic checks. The two scenarios in the example prove a refund email queues one reply, and an unrelated email lands in `Inbox.archived`. Test timers and silence rules by advancing the procedure clock rather than waiting.
+Use `Specifications` with `tactus test --mock` for deterministic checks. The two scenarios in the example use the rule-matching steps to prove a refund email matches `refund_request` and not `urgent_escalation`, and that an unrelated email matches no rule and so would be archived. Test timers and silence rules by advancing the procedure clock rather than waiting.
 
 ## What lands when
 
-This page describes the shipped surface for B1 to B5 of epic `tcts-b5d473`. B6 (the local embedding example) is still to come. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the shipped surface for B1 to B6 of epic `tcts-b5d473`. If this page and the shipped behaviour differ, fix the page in the same change.

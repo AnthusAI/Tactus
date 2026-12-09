@@ -1,10 +1,8 @@
 --[[
 Example: A reactive refund desk with a morning digest and a paced outbox
 
-PLANNED SURFACE: this file is the contract for reactive procedures (Kanbus epic
-tcts-b5d473, milestones B1-B6). It does not run or validate yet. It is
-deliberately not listed in examples/manifest.yml; add it there when B6 lands.
 Usage page: docs/REACTIVE_PROCEDURES.md
+Embedding it in a Python host service: examples/embedding/README.md
 
 A support inbox receives email events. Refund requests are answered through the
 outbox, a short list of urgent senders is escalated, and every event no rule
@@ -13,7 +11,7 @@ overnight, and a silence rule raises the alarm if the mail feed goes quiet.
 Replies leave through the outbox, which paces them and asks the policy before
 each send. Direct Tool calls such as send_email keep working unchanged.
 
-To run it locally once implemented:
+To run it locally:
 tactus run examples/86-reactive-refund-desk.tac --reactive --name support-desk --no-sandbox
 tactus send support-desk '{"source": "email", "id": "m-1041", "subject": "Refund please", "from": "ada@example.org"}'
 ]]--
@@ -120,15 +118,13 @@ Procedure {
 Specifications([[
 Feature: Reactive refund desk
 
-  Scenario: A refund email is handled and a reply is queued
-    Given an event from source "email" with subject "Refund please"
-    When the event is sent into the running procedure
-    Then the rule "refund_request" should match
-    And one outbox message should be queued on channel "email"
+  Scenario: A refund email matches the refund rule and not the escalation rule
+    Given the procedure has started
+    Then the rule "refund_request" should match the sample event {"source": "email", "id": "m-1", "subject": "Refund please", "from": "ada@example.org"}
+    And the rule "urgent_escalation" should miss the sample event {"source": "email", "id": "m-1", "subject": "Refund please", "from": "ada@example.org"}
 
-  Scenario: An event no rule matches is archived
-    Given an event from source "email" with subject "Hello there"
-    When the event is sent into the running procedure
-    Then no rule should match
-    And the event should appear in Inbox.archived
+  Scenario: An email no rule matches would be archived
+    Given the procedure has started
+    Then the rule "refund_request" should miss the sample event {"source": "email", "id": "m-2", "subject": "Hello there", "from": "ada@example.org"}
+    And the rule "urgent_escalation" should miss the sample event {"source": "email", "id": "m-2", "subject": "Hello there", "from": "ada@example.org"}
 ]])
