@@ -920,6 +920,10 @@ The operator's policy file is never copied into the container. In a sandboxed ru
 
 For untrusted procedures, run in the container sandbox: policy is then enforced at the broker. Without the container, the policy runs in the same process as the procedure, which is the guardrail described in [What procedure-code policy promises](#what-procedure-code-policy-promises).
 
+## Always-on procedures
+
+A procedure that runs for months, driven by events and timers, is governed by the same policy, with three more actions: `event.receive`, `timer.fire` and `outbox.send`. See [Reactive procedures](REACTIVE_PROCEDURES.md#policy) (planned surface).
+
 ## Procedures without a policy
 
 A procedure with no `Policy` block, run with no operator policy, behaves exactly as it did before. The policy engine is not loaded and nothing is checked.

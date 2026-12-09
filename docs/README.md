@@ -20,6 +20,8 @@ If you are new, start with the quick references and runnable examples first.
 - Policy:
   - `docs/POLICY.md` (Dogwood policy on every agent-caused action, author and operator layers)
   - `docs/POLICY_VOCABULARY.md` (design note: the names policies are written against)
+- Reactive procedures:
+  - `docs/REACTIVE_PROCEDURES.md` (planned: always-on procedures driven by events, timers and an outbox)
 - Durability:
   - `docs/DURABILITY.md` (checkpoint/replay design; includes historical snippets, but links to canonical patterns)
   - `docs/MODEL_ATTEMPT_AUTHORITY.md` (host authorization and durable replay for physical model attempts)

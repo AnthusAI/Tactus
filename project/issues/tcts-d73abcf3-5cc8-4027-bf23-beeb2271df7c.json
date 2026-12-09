@@ -1,9 +1,9 @@
 {
   "id": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
   "title": "B0: Usage page and example 86 for reactive procedures",
-  "description": "Intent: Write the complete author-facing usage page and flagship reactive example (refund desk + morning digest + outbox) BEFORE any implementation code, locking down every DSL and CLI surface up front.\n\nImplements specs in: tcts-e8e259, tcts-ef7b89, tcts-f7f81c, tcts-564dd7, tcts-b513a7\n\nDeliverables:\n1. Usage page (e.g. docs/REACTIVE_PROCEDURES.md, linked from docs/README.md and docs/POLICY.md):\n   - Full refund-and-digest reactive agent example and explanation of reactive lifecycle (Start -> Receive -> Match/Handle -> Archive -> Timers -> Outbox dispatch -> Stop).\n   - Lock down exact Lua DSL table shapes for ALL reactive primitives up front:\n     * Inbox { sources = {...}, dedupe_by = \"id\", when_nothing_matches = \"archive\", conflict = \"all\"|\"first\" }\n     * On.event \"name\" { source = \"...\", when = ..., handle = function(event) ... end }\n     * Inspectable matchers (all_of, any_of, never, contains_any_ignoring_case, contains_all_ignoring_case, starts_with_ignoring_case, ends_with_ignoring_case, equals_ignoring_case, equals) + plain `when = function(event)` escape hatch caveats.\n     * On.timer \"name\" { every = \"1d\", at = \"08:00\", timezone = \"America/Los_Angeles\", handle = function(timer) ... end }\n     * On.silence \"name\" { source = \"...\", after = \"15m\", when = ..., handle = function(silence) ... end }\n     * Outbox { channels = { email = { pace = \"1m\" } } } and Outbox.send { channel = \"email\", id = \"...\", to = \"...\", body = \"...\" }\n     * Procedure { mode = \"reactive\" } (no dummy `function(input) end` required!).\n   - Lock down standardized front-door & CLI spellings:\n     * Python: `running = tactus.start(\"...\")`, `running.send({...})`, `running.on_outbound(cb)`, `running.stop()`\n     * Named local socket: `tactus run support.tac --reactive --name support-desk` and `tactus send support-desk '<json>'`\n     * Piped JSONL: `tactus run support.tac --reactive --events -`\n     * Inspection & dry-run: `tactus inbox show support.tac` and `tactus inbox test support.tac --event event.json` (`--dry-run` alias).\n2. Flagship example file: examples/86-reactive-refund-desk.tac\n   - NOTE: examples/84-policy-procedure-code.tac already exists on develop, and examples/85-durable-long-running.tac is Track A1 — use 86, NOT 84!\n   - Unify Outbox.send into the refund-and-digest example (governed by Tactus::Action::\"outbox.send\" 3-per-24h Dogwood rule) while noting in comments/docs that direct Tool calls like send_email continue to work unchanged. That way ONE unchanged .tac file powers B0, story tcts-e8e259, and B7's AWS SQS outbox demo!",
+  "description": "Intent: Write the complete author-facing usage page and flagship reactive example (refund desk + morning digest + outbox) BEFORE any implementation code, locking down every DSL and CLI surface up front.\n\nImplements specs in: tcts-e8e259, tcts-ef7b89, tcts-f7f81c, tcts-564dd7, tcts-b513a7\n\nDeliverables:\n1. Usage page (e.g. docs/REACTIVE_PROCEDURES.md, linked from docs/README.md and docs/POLICY.md):\n   - Full refund-and-digest reactive agent example and explanation of reactive lifecycle (Start -> Receive -> Match/Handle -> Archive -> Timers -> Outbox dispatch -> Stop).\n   - Lock down exact Lua DSL table shapes for ALL reactive primitives up front:\n     * Inbox { sources = {...}, dedupe_by = \"id\", when_nothing_matches = \"archive\", conflict = \"all\"|\"first\" }\n     * On.event \"name\" { source = \"...\", when = ..., handle = function(event) ... end }\n     * Inspectable matchers (all_of, any_of, never, contains_any_ignoring_case, contains_all_ignoring_case, starts_with_ignoring_case, ends_with_ignoring_case, equals_ignoring_case, equals) + plain `when = function(event)` escape hatch caveats.\n     * On.timer \"name\" { every = \"1d\", at = \"08:00\", timezone = \"America/Los_Angeles\", handle = function(timer) ... end }\n     * On.silence \"name\" { source = \"...\", after = \"15m\", when = ..., handle = function(silence) ... end }\n     * Outbox { channels = { email = { pace = \"1m\" } } } and Outbox.send { channel = \"email\", id = \"...\", to = \"...\", body = \"...\" }\n     * Procedure { mode = \"reactive\" } (no dummy `function(input) end` required!).\n   - Lock down standardized front-door & CLI spellings:\n     * Python: `running = tactus.start(\"...\")`, `running.send({...})`, `running.on_outbound(cb)`, `running.stop()`\n     * Named local socket: `tactus run support.tac --reactive --name support-desk` and `tactus send support-desk '<json>'`\n     * Piped JSONL: `tactus run support.tac --reactive --events -`\n     * Inspection & dry-run: `tactus inbox show support.tac` and `tactus inbox test support.tac --event event.json` (`--dry-run` alias).\n2. Flagship example file: examples/86-reactive-refund-desk.tac\n   - NOTE: examples/84-policy-procedure-code.tac already exists on develop, and examples/85-durable-long-running.tac is Track A1 \u2014 use 86, NOT 84!\n   - Unify Outbox.send into the refund-and-digest example (governed by Tactus::Action::\"outbox.send\" 3-per-24h Dogwood rule) while noting in comments/docs that direct Tool calls like send_email continue to work unchanged. That way ONE unchanged .tac file powers B0, story tcts-e8e259, and B7's AWS SQS outbox demo!",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,14 +12,14 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-09T02:11:09.729811Z",
-  "updated_at": "2026-12-09T05:14:06.088180Z",
+  "updated_at": "2026-12-09T11:19:37.658149Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

@@ -1,0 +1,430 @@
+# Reactive procedures
+
+> **Status: planned surface.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Nothing here runs yet. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+
+A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
+
+## The example in one file
+
+The file below is the whole procedure: a refund desk that answers refund emails, escalates urgent senders, archives everything else, sends a digest of the archive every morning and raises an alarm if the mail feed goes quiet. The full file, with its specifications, is [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac).
+
+```lua
+Inbox {
+    sources = {"email", "heartbeat"},
+    dedupe_by = "id",
+    when_nothing_matches = "archive",
+    conflict = "all"
+}
+
+Outbox {
+    channels = { email = {pace = "1m"} }
+}
+
+On.event "urgent_escalation" {
+    source = "email",
+    when = all_of(
+        contains_any_ignoring_case("subject", {"chargeback", "lawyer", "urgent"}),
+        never(ends_with_ignoring_case("from", "@example.com"))
+    ),
+    handle = function(event)
+        Outbox.send {
+            channel = "email",
+            id = "escalation-" .. event.id,
+            to = "duty-manager@example.com",
+            body = "Urgent message from " .. event.from .. ": " .. event.subject
+        }
+        return Stop
+    end
+}
+
+On.event "refund_request" {
+    source = "email",
+    when = any_of(
+        contains_any_ignoring_case("subject", {"refund", "money back"}),
+        starts_with_ignoring_case("subject", "re: refund")
+    ),
+    handle = function(event)
+        Outbox.send {
+            channel = "email",
+            id = "refund-reply-" .. event.id,
+            to = event.from,
+            body = "Thanks for writing. We have started your refund and will confirm shortly."
+        }
+    end
+}
+
+On.timer "morning_digest" {
+    every = "1d", at = "08:00", timezone = "America/Los_Angeles",
+    handle = function(timer)
+        local overnight_archived_events = Inbox.archived({since = timer.last_fired})
+        Outbox.send {
+            channel = "email",
+            id = "digest-" .. timer.scheduled_for,
+            to = "support-lead@example.com",
+            body = "Unmatched messages since the last digest: " .. #overnight_archived_events
+        }
+    end
+}
+
+On.silence "mail_feed_went_quiet" {
+    source = "heartbeat",
+    after = "15m",
+    handle = function(silence)
+        Outbox.send {
+            channel = "email",
+            id = "silence-" .. silence.scheduled_for,
+            to = "ops@example.com",
+            body = "No heartbeat for " .. silence.quiet_for
+        }
+    end
+}
+
+Procedure { mode = "reactive" }
+```
+
+The example also carries a `Policy([[...]])` block, shown under [Policy](#policy), and two specifications.
+
+Reading it from the top:
+
+- **`Inbox`** says which sources the procedure listens to, how duplicates are recognised, and what happens to an event no rule wants.
+- **`Outbox`** declares the channels replies may leave through, and how fast each channel sends.
+- **`On.event`** rules are checked in the order they are written. `urgent_escalation` is first and returns `Stop`, so an urgent refund request is escalated and does not also get the standard reply.
+- **`On.timer`** fires on the procedure's clock. `timer.last_fired` lets the digest ask for exactly the events archived since the previous digest.
+- **`On.silence`** fires when something expected does not happen: here, no `heartbeat` event for 15 minutes.
+- **`Procedure { mode = "reactive" }`** has no body function. A reactive procedure's behaviour is its rules, so you do not write a dummy `function(input) end`.
+
+## The reactive lifecycle
+
+```
+Start -> Receive -> Match/Handle -> Archive -> Timers -> Outbox dispatch -> Stop
+```
+
+1. **Start.** The procedure loads, validates (including its rules and policy) and begins waiting.
+2. **Receive.** An event arrives through one of the [front doors](#front-doors). If its source is not in `Inbox.sources`, or its `dedupe_by` field was already seen, it is dropped. Otherwise it is recorded in the policy history as `event.receive` (with its `source` and `kind`) before any handler can act on it.
+3. **Match and handle.** Rules are evaluated in declaration order. Each matching rule's handler runs. A handler that returns `Stop` ends handling of this event: no later rule runs.
+4. **Archive.** An event that no rule matched is archived when `when_nothing_matches = "archive"`. It stays readable through `Inbox.archived`.
+5. **Timers.** Timer and silence rules fire on the procedure's clock, between events, using the same handler machinery.
+6. **Outbox dispatch.** Messages queued by `Outbox.send` leave in the background at each channel's pace. Policy is asked again at dispatch time.
+7. **Stop.** On `stop`, the handler in flight finishes, nothing new starts, queued messages stay queued, and the procedure exits.
+
+**Handling is serial.** Events are handled one at a time in arrival order. A second event waits until the first event's rules have all finished. Handlers need no locking.
+
+**Handlers may pause.** A handler can call `Human.approve` or anything else that suspends a procedure. Core suspend and resume applies: the handler's checkpoints are kept while it waits, and cleared once it completes, so memory stays flat after tens of thousands of events.
+
+## Declaring the inbox
+
+```lua
+Inbox {
+    sources = {"email", "heartbeat"},
+    dedupe_by = "id",
+    when_nothing_matches = "archive",
+    conflict = "all"
+}
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sources` | list of strings | required | The event sources this procedure accepts. An event from any other source is rejected at the front door. |
+| `dedupe_by` | string | none | The event field whose value identifies an event. A second event with the same value is dropped, whichever front door delivered it. Without it, nothing is deduplicated. |
+| `when_nothing_matches` | `"archive"` or `"drop"` | `"archive"` | `"archive"` keeps unmatched events, readable through `Inbox.archived`. `"drop"` forgets them. |
+| `conflict` | `"all"` or `"first"` | `"all"` | `"all"` runs every matching rule in declaration order until a handler returns `Stop`. `"first"` runs only the first matching rule, as if every handler returned `Stop`. |
+
+A reactive procedure has exactly one `Inbox`.
+
+### Events
+
+An event is a table. These fields are reserved; everything else is yours:
+
+| Field | Meaning |
+| --- | --- |
+| `source` | Which declared source produced it. Required. |
+| `id` | The identity used by `dedupe_by`. |
+| `kind` | An optional sub-type, recorded in policy history. |
+| `received_at` | Set by Tactus when the event arrives (an ISO 8601 timestamp). |
+
+### Reading the archive
+
+`Inbox.archived(filter)` returns the archived events, oldest first. The filter table is optional.
+
+| Filter field | Meaning |
+| --- | --- |
+| `since` | Only events archived after this timestamp, such as `timer.last_fired`. |
+| `source` | Only events from this source. |
+
+## Event rules
+
+```lua
+On.event "refund_request" {
+    source = "email",
+    when = contains_any_ignoring_case("subject", {"refund"}),
+    handle = function(event)
+        ...
+    end
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| name (the string before the table) | string | Unique rule name. Appears in logs, `tactus inbox show` and specifications. |
+| `source` | string | The rule only sees events from this source. Must be in `Inbox.sources`. |
+| `when` | matcher or function | The condition. Omit it to match every event from `source`. |
+| `handle` | function(event) | Runs when the rule matches. Return `Stop` to end handling of this event. |
+
+### Matchers
+
+Matchers are built from helper functions. Because they are data and not code, Tactus can print them, explain which leaf was true, and run them against a sample event without running a handler. Each leaf takes the name of an event field first.
+
+| Matcher | True when |
+| --- | --- |
+| `equals(field, value)` | the field is exactly `value` |
+| `equals_ignoring_case(field, value)` | the field equals `value`, ignoring upper and lower case |
+| `starts_with_ignoring_case(field, prefix)` | the field starts with `prefix`, ignoring case |
+| `ends_with_ignoring_case(field, suffix)` | the field ends with `suffix`, ignoring case |
+| `contains_any_ignoring_case(field, {words})` | the field contains at least one of the words, ignoring case |
+| `contains_all_ignoring_case(field, {words})` | the field contains every one of the words, ignoring case |
+
+Combinators join them:
+
+| Combinator | True when |
+| --- | --- |
+| `all_of(matcher, ...)` | every matcher is true |
+| `any_of(matcher, ...)` | at least one matcher is true |
+| `never(matcher)` | the matcher is false |
+
+A missing field makes a leaf false. `never` of a leaf on a missing field is therefore true.
+
+### Raw Lua comparisons fail at load time
+
+Do not write `when = event.kind == "refund"`, or pass a Lua comparison into `all_of`. Lua evaluates `==` immediately, to a plain boolean, before Tactus can see the condition. Tactus detects this and refuses to load the file:
+
+```
+On.event "refund_request": a Lua boolean was passed where a matcher is expected.
+Lua == is evaluated eagerly. Use equals / equals_ignoring_case, or when = function(event).
+```
+
+### The escape hatch: `when = function(event)`
+
+For a condition the helpers cannot express, `when` may be a plain function that returns a boolean:
+
+```lua
+when = function(event)
+    return #event.body > 5000 and event.attachments ~= nil
+end
+```
+
+Caveats:
+
+- `tactus inbox show` marks the rule as an uninspectable custom function, and `tactus inbox test` can only report true or false for it, not which part was true.
+- It must be pure. Calling a tool, an agent, `Human.approve`, `File.read`, `Outbox.send` or anything else with a side effect is blocked.
+- It runs on a small time and instruction budget. A runaway loop is cut off.
+- If the function errors, is blocked or exceeds its budget, the failure is logged, the rule is treated as not matching, and the remaining rules continue normally.
+
+Prefer matchers. Keep the escape hatch for the rare rule that needs it.
+
+## Timer rules
+
+```lua
+On.timer "morning_digest" {
+    every = "1d",
+    at = "08:00",
+    timezone = "America/Los_Angeles",
+    handle = function(timer)
+        ...
+    end
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `every` | duration string | How often the timer fires: `"30s"`, `"15m"`, `"6h"`, `"1d"`. |
+| `at` | `"HH:MM"` | With `every = "1d"`, the local time of day to fire. Not allowed with shorter periods. |
+| `timezone` | IANA zone name | The zone `at` is read in. Defaults to UTC. Daylight-saving changes are followed. |
+| `handle` | function(timer) | Runs each time the timer fires. |
+
+The `timer` argument has `name`, `scheduled_for` (the time it was due), and `last_fired` (when it last fired, or the procedure's start time on the first firing). Timers run on the procedure's clock, so a test can advance time without waiting.
+
+## Silence rules
+
+```lua
+On.silence "mail_feed_went_quiet" {
+    source = "heartbeat",
+    after = "15m",
+    when = equals("kind", "ping"),
+    handle = function(silence)
+        ...
+    end
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `source` | string | The source to watch. |
+| `after` | duration string | How long without a matching event counts as silence. |
+| `when` | matcher or function | Optional. Only events matching this reset the countdown. Same rules as `On.event`. |
+| `handle` | function(silence) | Runs once when the window passes with no matching event. |
+
+Each matching event restarts the countdown, so events arriving more often than `after` mean the handler never fires. After firing, the rule stays quiet until a matching event arrives and the countdown starts again. The `silence` argument has `name`, `scheduled_for` and `quiet_for`.
+
+## Outbox
+
+```lua
+Outbox {
+    channels = {
+        email = {pace = "1m"}
+    }
+}
+
+Outbox.send {
+    channel = "email",
+    id = "refund-reply-m-1041",
+    to = "ada@example.org",
+    body = "Your refund has started."
+}
+```
+
+`Outbox` declares channels. Each channel has a `pace`, the minimum time between two sends on it. Omit `pace` for no spacing.
+
+`Outbox.send` queues a message and returns at once; it does not send. The message leaves later, in the background.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `channel` | yes | A channel declared in `Outbox`. |
+| `id` | yes | A stable identity. A message whose `id` was already queued is dropped, so a handler that runs twice does not send twice. |
+| `to` | yes | The recipient, in whatever form the channel's consumer expects. |
+| `body` | yes | The message content. |
+
+Any extra fields (such as `subject`) travel with the message to the consumer.
+
+At dispatch time the message is checked against policy as the action `outbox.send`. If it is denied, it is not sent, it is archived with the id of the denying rule, and a new event with `source = "outbox"` enters the inbox so a rule can react. Outbox messages are delivered to whatever consumes them: a callback (`on_outbound`), the terminal, or a queue. The runtime never sends mail itself.
+
+Direct tool calls still work as before. A handler may call `send_email{...}` as a tool, and that call is governed by its own `send_email` policy action, immediately, with no pacing or queue. Use `Outbox.send` when you want pacing, deduplication and dispatch-time policy.
+
+## Reactive mode declaration
+
+```lua
+Procedure {
+    mode = "reactive"
+}
+```
+
+A reactive procedure has no body function and no `input`. `tactus validate` accepts the file, and `tactus run --reactive` (or `tactus.start`) starts it. A file with `Inbox` and `On.*` rules but no `mode = "reactive"` fails validation with a message that says so.
+
+## Front doors
+
+Three ways to deliver events to a running procedure. They share one inbox, so `dedupe_by` applies across all of them.
+
+### From Python
+
+```python
+import tactus
+
+running = tactus.start("support.tac")
+running.on_outbound(lambda message: print(message["to"], message["body"]))
+running.send({"source": "email", "id": "m-1041", "subject": "Refund please", "from": "ada@example.org"})
+running.stop()
+```
+
+| Call | Meaning |
+| --- | --- |
+| `tactus.start(path)` | Loads and starts the procedure in the background and returns a handle. |
+| `running.send(event)` | Delivers one event (a dict). Returns once the event is accepted, not once it is handled. |
+| `running.on_outbound(callback)` | Calls `callback(message)` for every message the outbox dispatches. |
+| `running.stop()` | Stops the procedure; waits for the handler in flight. |
+
+### Named local socket
+
+```bash
+tactus run support.tac --reactive --name support-desk
+tactus send support-desk '{"source": "email", "id": "m-1041", "subject": "Refund please", "from": "ada@example.org"}'
+```
+
+`--name` makes the running procedure listen on a local socket under that name. `tactus send <name> <json>` delivers one event to it and exits. Press Ctrl-C in the first terminal to stop it.
+
+### Piped JSONL
+
+```bash
+cat events.jsonl | tactus run support.tac --reactive --events -
+```
+
+`--events -` reads one JSON event per line from standard input. When input ends, the procedure finishes the events it has and stops.
+
+## Inspecting and dry-running rules
+
+```bash
+tactus inbox show support.tac
+tactus inbox test support.tac --event event.json
+tactus inbox test support.tac --event event.json --dry-run
+```
+
+`tactus inbox show` prints each rule with its conditions as a tree. For the example:
+
+```
+urgent_escalation  (On.event, source = email)
+  all_of
+    contains_any_ignoring_case subject: chargeback | lawyer | urgent
+    never
+      ends_with_ignoring_case from: @example.com
+refund_request  (On.event, source = email)
+  any_of
+    contains_any_ignoring_case subject: refund | money back
+    starts_with_ignoring_case subject: re: refund
+morning_digest  (On.timer, every 1d at 08:00 America/Los_Angeles)
+mail_feed_went_quiet  (On.silence, source = heartbeat, after 15m)
+```
+
+A rule whose `when` is a plain function is marked `custom function (not inspectable)`.
+
+`tactus inbox test` evaluates one sample event, a JSON file, against every rule and reports which rules matched and which leaf conditions were true. It never runs a handler. `--dry-run` is an alias that makes the intent explicit.
+
+In a `Specifications` block, the same check is available as steps: `Then the rule "refund_request" should match` and `Then no rule should match`.
+
+## Policy
+
+Reactive procedures are governed by [Dogwood policy](POLICY.md) like any other. Three new actions are recorded and decided:
+
+| Action | When it is decided or recorded | Input fields |
+| --- | --- | --- |
+| `event.receive` | When an event is accepted, before any handler runs. | `source`, `kind` |
+| `timer.fire` | When a timer or silence rule fires, before its handler runs. | `name` |
+| `outbox.send` | When the outbox is about to dispatch a message, not when a handler queues it. | `channel`, `to` |
+
+The example's policy limits the outbox to three sends a day and blocks sends shortly after an untrusted event:
+
+```
+@id("baseline")
+permit (principal, action, resource);
+
+@id("three_outbound_messages_per_day")
+forbid (principal, action == Tactus::Action::"outbox.send", resource)
+when temporal {
+    3 <= count for (t: Timepoint). where (
+        formerly within 24h (Tactus::Action::"outbox.send"::response{ input.channel: _ } && tp(t))
+    )
+};
+
+@id("no_outbound_right_after_untrusted_event")
+forbid (principal, action == Tactus::Action::"outbox.send", resource)
+when temporal {
+    formerly within 5m Tactus::Action::"event.receive"::response{ input.source: "untrusted_webhook" }
+};
+```
+
+Because the outbox is paced, four queued messages dispatch one minute apart: the first three pass, and the fourth is denied by `three_outbound_messages_per_day` at dispatch time, archived with that rule id, and reported back as an `outbox` event.
+
+### History stays bounded
+
+A procedure that runs for months would accumulate unlimited policy history. In reactive mode Tactus prunes events older than the longest `within` window in the author and operator policies, plus a safety margin, and rebuilds the authorizer from what is left. Verdicts are identical to those from the full history. A rule with no `within` window cannot be pruned: Tactus warns when the procedure loads and keeps the full history.
+
+## Stopping and restarting
+
+- **Python:** `running.stop()`. **Named socket or terminal:** Ctrl-C. **Pipe:** end of input.
+- The handler in flight always finishes. Events not yet started are not lost from the front door's point of view but are not handled by this run.
+- Messages still in the outbox when the procedure stops stay queued and are not dispatched.
+
+## Testing
+
+Use `Specifications` with `tactus test --mock` for deterministic checks. The two scenarios in the example prove a refund email queues one reply, and an unrelated email lands in `Inbox.archived`. Test timers and silence rules by advancing the procedure clock rather than waiting.
+
+## What lands when
+
+This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; until then none of the commands above exist. If this page and the shipped behaviour differ, fix the page in the same change.
