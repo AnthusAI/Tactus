@@ -58,11 +58,14 @@ def create_invocation_handler(
         execution_result = await runtime.execute(
             source=source, context=dict(procedure_input), format="lua"
         )
+        procedure_identifier = procedure_identifier_for_session(procedure_name, runtime_session_id)
         if not execution_result.get("success"):
+            storage_backend.update_procedure_status(procedure_identifier, "FAILED")
             failure_description = execution_result.get("error") or execution_result.get("status")
             raise ProcedureInvocationFailedError(
                 f"Procedure '{procedure_name}' did not complete: {failure_description}"
             )
+        storage_backend.update_procedure_status(procedure_identifier, "COMPLETED")
         return execution_result.get("result")
 
     def invoke_blocking(payload: Dict[str, Any], runtime_session_id: str) -> Any:

@@ -62,3 +62,25 @@ def test_runtime_app_serves_invocations_and_ping(summing_procedure_path):
     )
     assert response.status_code == 200
     assert response.json() == {"total": 10}
+
+
+def test_the_session_can_be_invoked_again(summing_procedure_path):
+    handler = create_invocation_handler(summing_procedure_path)
+    assert handler({"count": 3}, "session-three") == {"total": 6}
+    assert handler({"count": 5}, "session-three") == {"total": 15}
+
+
+def test_status_marks_completed_and_failed(tmp_path, summing_procedure_path, monkeypatch):
+    from tactus.adapters.agentcore import invocation_handler
+    from tactus.adapters.memory import MemoryStorage
+
+    shared_storage = MemoryStorage()
+    monkeypatch.setattr(invocation_handler, "build_storage_backend", lambda *_: shared_storage)
+    create_invocation_handler(summing_procedure_path)({"count": 2}, "ok-session")
+    assert shared_storage.load_procedure_metadata("summing-ok-session").status == "COMPLETED"
+
+    failing_path = tmp_path / "failing.tac"
+    failing_path.write_text(FAILING_PROCEDURE)
+    with pytest.raises(ProcedureInvocationFailedError):
+        create_invocation_handler(failing_path)({}, "bad-session")
+    assert shared_storage.load_procedure_metadata("failing-bad-session").status == "FAILED"
