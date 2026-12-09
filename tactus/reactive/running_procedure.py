@@ -5,12 +5,18 @@ import datetime
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
-from tactus.reactive.event_inbox import InMemoryEventInbox
+from tactus.reactive.adapter_selection import reactive_adapters_for_storage
 from tactus.reactive.event_loop import ReactiveSessionState
+from tactus.reactive.outbound_sinks import OutboundSink
+from tactus.reactive.outbox_dispatcher import (
+    OutboxDispatcher,
+    PreDispatchAuthorizer,
+    allow_every_outbox_dispatch,
+)
 
 PAUSED_STATUSES = frozenset({"WAITING_FOR_HUMAN", "WAITING_FOR_CHILDREN", "WAITING_FOR_TIME"})
 
@@ -24,6 +30,9 @@ class RunningReactiveProcedure:
         procedure_id: str,
         source_file_path: Optional[str] = None,
         retain_message_history_across_handlers: bool = False,
+        run_name: Optional[str] = None,
+        outbox_clock: Callable[[], float] = time.time,
+        authorize_before_dispatch: PreDispatchAuthorizer = allow_every_outbox_dispatch,
         **runtime_options: Any,
     ):
         self._source = source
@@ -33,7 +42,19 @@ class RunningReactiveProcedure:
         self._runtime_options = dict(runtime_options)
         self._runtime_options.setdefault("storage_backend", MemoryStorage())
         self._runtime_options.setdefault("run_id", f"{procedure_id}-reactive")
-        self._session_state = ReactiveSessionState(inbox=InMemoryEventInbox())
+        self._run_name = run_name or procedure_id
+        reactive_inbox, reactive_outbox = reactive_adapters_for_storage(
+            self._runtime_options["storage_backend"], self._run_name
+        )
+        self._outbox_dispatcher = OutboxDispatcher(
+            outbox=reactive_outbox,
+            clock=outbox_clock,
+            authorize_before_dispatch=authorize_before_dispatch,
+            on_denied_send=self._raise_outbox_denial_event,
+        )
+        self._session_state = ReactiveSessionState(
+            inbox=reactive_inbox, outbox_dispatcher=self._outbox_dispatcher
+        )
         self._thread: Optional[threading.Thread] = None
         self._last_execution_result: Optional[dict[str, Any]] = None
         self._thread_failure: Optional[BaseException] = None
@@ -54,10 +75,22 @@ class RunningReactiveProcedure:
             return result["status"]
         return None
 
+    @property
+    def outbox_dispatcher(self) -> OutboxDispatcher:
+        return self._outbox_dispatcher
+
+    def on_outbound(self, callback: OutboundSink) -> None:
+        self._outbox_dispatcher.add_sink(callback)
+
+    def queued_outbound_count(self) -> int:
+        return self._outbox_dispatcher.queued_message_count()
+
     def is_running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
     def start(self, startup_timeout_seconds: float = 30.0) -> "RunningReactiveProcedure":
+        self._accepted_event_count += self._session_state.inbox.pending_event_count()
+        self._outbox_dispatcher.start()
         self._launch_execution_thread()
         self._await_event_loop_or_exit(startup_timeout_seconds)
         return self
@@ -89,7 +122,7 @@ class RunningReactiveProcedure:
         return was_accepted
 
     def archived_events(self) -> list[dict[str, Any]]:
-        return self._session_state.inbox.archived_events()
+        return self._session_state.inbox.archived()
 
     def wait_until_idle(self, timeout_seconds: float = 30.0) -> bool:
         deadline = datetime.datetime.now() + datetime.timedelta(seconds=timeout_seconds)
@@ -109,7 +142,26 @@ class RunningReactiveProcedure:
         self._session_state.request_stop()
         if self._thread is not None:
             self._thread.join(timeout=timeout_seconds)
+        self._outbox_dispatcher.stop(timeout_seconds=timeout_seconds)
         return self._last_execution_result
+
+    def _raise_outbox_denial_event(
+        self, denied_message: dict[str, Any], authorization: Any
+    ) -> None:
+        was_accepted = self._session_state.inbox.put(
+            {
+                "source": "outbox",
+                "kind": "denied",
+                "id": f"outbox-denied-{denied_message['id']}",
+                "channel": denied_message["channel"],
+                "message_id": denied_message["id"],
+                "denying_rule_id": authorization.denying_rule_id,
+                "reason": authorization.reason,
+                "received_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            }
+        )
+        if was_accepted:
+            self._accepted_event_count += 1
 
     def _launch_execution_thread(self) -> None:
         self._thread_failure = None

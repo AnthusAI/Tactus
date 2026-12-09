@@ -214,6 +214,7 @@ class ProcedureRegistry(BaseModel):
     procedure_mode: str = "standard"
     reactive_inbox_config: dict[str, Any] = Field(default_factory=dict)
     reactive_event_rules: list[dict[str, Any]] = Field(default_factory=list)
+    reactive_outbox_config: dict[str, Any] = Field(default_factory=dict)
 
     # Script mode support (top-level input/output without explicit main procedure)
     script_mode: bool = False
@@ -545,6 +546,30 @@ class RegistryBuilder:
             return
         self.registry.reactive_inbox_config = inbox_config
 
+    def register_reactive_outbox(self, outbox_config: dict[str, Any]) -> None:
+        """Register the single Outbox declaration of a reactive procedure."""
+        from tactus.reactive.duration_text import parse_duration_seconds
+
+        if self.registry.reactive_outbox_config:
+            self._add_error("A reactive procedure has exactly one Outbox declaration.")
+            return
+        channels = outbox_config.get("channels")
+        if not isinstance(channels, dict) or not channels:
+            self._add_error("Outbox requires a non-empty channels table.")
+            return
+        for channel_name, channel_settings in channels.items():
+            channel_pace = (
+                channel_settings.get("pace") if isinstance(channel_settings, dict) else None
+            )
+            if channel_pace is None:
+                continue
+            try:
+                parse_duration_seconds(channel_pace)
+            except ValueError as pace_error:
+                self._add_error(f"Outbox channel '{channel_name}' pace: {pace_error}")
+                return
+        self.registry.reactive_outbox_config = outbox_config
+
     def register_reactive_event_rule(self, rule: dict[str, Any]) -> None:
         """Register one On.event rule, preserving declaration order."""
         existing_rule_names = {
@@ -664,14 +689,16 @@ class RegistryBuilder:
     def _reactive_declaration_errors(self) -> list[ValidationMessage]:
         reactive_errors: list[ValidationMessage] = []
         declares_reactive_parts = bool(
-            self.registry.reactive_inbox_config or self.registry.reactive_event_rules
+            self.registry.reactive_inbox_config
+            or self.registry.reactive_event_rules
+            or self.registry.reactive_outbox_config
         )
         if declares_reactive_parts and self.registry.procedure_mode != "reactive":
             reactive_errors.append(
                 ValidationMessage(
                     level="error",
                     message=(
-                        "Inbox and On.event declarations require "
+                        "Inbox, Outbox and On.event declarations require "
                         'Procedure { mode = "reactive" }.'
                     ),
                 )

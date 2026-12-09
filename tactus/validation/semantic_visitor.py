@@ -30,6 +30,7 @@ class TactusDSLVisitor(LuaParserVisitor):
         "Model",  # CamelCase
         "Procedure",  # CamelCase
         "Inbox",  # CamelCase - reactive procedure event inbox
+        "Outbox",  # CamelCase - reactive procedure outbox channels
         "Task",  # CamelCase
         "IncludeTasks",  # CamelCase
         "Prompt",  # CamelCase
@@ -816,6 +817,11 @@ class TactusDSLVisitor(LuaParserVisitor):
                 self.builder.register_reactive_inbox(argument_values[0])
             else:
                 self._record_error("Inbox requires a table.", declaration="Inbox")
+        elif function_name == "Outbox":
+            if argument_values and isinstance(argument_values[0], dict):
+                self.builder.register_reactive_outbox(argument_values[0])
+            else:
+                self._record_error("Outbox requires a table.", declaration="Outbox")
         elif function_name == "Procedure":  # CamelCase only
             # Supports multiple syntax variants:
             # 1. Unnamed (new): Procedure { config with function }

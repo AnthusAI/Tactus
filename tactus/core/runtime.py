@@ -148,6 +148,9 @@ class TactusRuntime:
                 reactive handlers instead of clearing it after each one.
         """
         self.reactive_session_state = reactive_session_state
+        from tactus.reactive.lua_binding import ReactiveLuaBinding
+
+        self.reactive_lua_binding = ReactiveLuaBinding()
         self.retain_message_history_across_handlers = retain_message_history_across_handlers
         self.reactive_cost_total = 0.0
         self.reactive_token_total = 0
@@ -3215,7 +3218,7 @@ class TactusRuntime:
 
     def _execute_reactive_workflow(self) -> Any:
         """Run the optional startup body, then handle events until stopped."""
-        from tactus.reactive import InMemoryEventInbox
+        from tactus.reactive import MemoryInbox
         from tactus.reactive.event_loop import (
             ReactiveEventLoop,
             ReactiveEventRule,
@@ -3224,9 +3227,11 @@ class TactusRuntime:
 
         inbox_config = self.registry.reactive_inbox_config
         if self.reactive_session_state is None:
-            self.reactive_session_state = ReactiveSessionState(inbox=InMemoryEventInbox())
+            self.reactive_session_state = ReactiveSessionState(inbox=MemoryInbox())
         session_state = self.reactive_session_state
         session_state.accepted_sources = frozenset(inbox_config.get("sources", []))
+        session_state.inbox.configure(dedupe_by=inbox_config.get("dedupe_by"))
+        self._bind_reactive_outbox(session_state)
 
         main_declaration = self.registry.named_procedures.get("main")
         if main_declaration is not None and main_declaration["function"] is not None:
@@ -3258,6 +3263,18 @@ class TactusRuntime:
             "unmatched_event_count": session_state.unmatched_event_count,
             "failed_handler_count": session_state.failed_handler_count,
         }
+
+    def _bind_reactive_outbox(self, session_state: Any) -> None:
+        from tactus.reactive.outbox_dispatcher import OutboxDispatcher
+
+        if session_state.outbox_dispatcher is None:
+            session_state.outbox_dispatcher = OutboxDispatcher()
+            session_state.outbox_dispatcher.start()
+        session_state.outbox_dispatcher.configure_channels(
+            self.registry.reactive_outbox_config.get("channels", {})
+        )
+        self.reactive_lua_binding.session_state = session_state
+        self.reactive_lua_binding.convert_to_lua = self._convert_python_value_to_lua
 
     def _convert_python_value_to_lua(self, value: Any) -> Any:
         if isinstance(value, dict):
@@ -4216,6 +4233,7 @@ class TactusRuntime:
             "max_tokens": getattr(self, "max_tokens", None),
             "temperature": getattr(self, "temperature", None),
             "_created_agents": {},  # Will be populated during parsing
+            "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
         }
 

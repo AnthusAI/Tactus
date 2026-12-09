@@ -418,13 +418,9 @@ def create_dsl_stubs(
 
         return None
 
-    def _inbox(inbox_config=None):
-        """
-        Inbox declaration for reactive procedures.
+    _reactive_lua_binding = _runtime_context.get("reactive_lua_binding")
 
-        Syntax:
-            Inbox { sources = {"email"}, when_nothing_matches = "archive" }
-        """
+    def _declare_inbox(inbox_config=None):
         if inbox_config is None or not hasattr(inbox_config, "items"):
             raise TypeError("Inbox requires a configuration table: Inbox { sources = {...} }")
         inbox_settings = lua_table_to_dict(inbox_config)
@@ -435,6 +431,51 @@ def create_dsl_stubs(
             sources = list(sources.values())
         inbox_settings["sources"] = sources
         builder.register_reactive_inbox(inbox_settings)
+
+    class InboxNamespace:
+        """Inbox { ... } declares the inbox; Inbox.archived({since = ...}) reads the archive."""
+
+        lua_readable_attribute_names = frozenset({"archived"})
+
+        def __call__(self, inbox_config=None):
+            return _declare_inbox(inbox_config)
+
+        def archived(self, query=None):
+            since = None
+            source = None
+            if query is not None and hasattr(query, "items"):
+                since = query["since"]
+                source = query["source"]
+            if _reactive_lua_binding is None:
+                raise RuntimeError("Inbox.archived is only available in a reactive procedure")
+            return _reactive_lua_binding.archived_events_for_lua(since, source)
+
+    def _declare_outbox(outbox_config=None):
+        if outbox_config is None or not hasattr(outbox_config, "items"):
+            raise TypeError("Outbox requires a configuration table: Outbox { channels = {...} }")
+        outbox_settings = lua_table_to_dict(outbox_config)
+        if isinstance(outbox_settings, list):
+            outbox_settings = {}
+        channels = outbox_settings.get("channels")
+        if isinstance(channels, list):
+            channels = {}
+        outbox_settings["channels"] = channels
+        builder.register_reactive_outbox(outbox_settings)
+
+    class OutboxNamespace:
+        """Outbox { channels = ... } declares channels; Outbox.send { ... } queues a message."""
+
+        lua_readable_attribute_names = frozenset({"send"})
+
+        def __call__(self, outbox_config=None):
+            return _declare_outbox(outbox_config)
+
+        def send(self, message=None):
+            if message is None or not hasattr(message, "items"):
+                raise TypeError("Outbox.send requires a table: Outbox.send { channel = ... }")
+            if _reactive_lua_binding is None:
+                raise RuntimeError("Outbox.send is only available in a reactive procedure")
+            return _reactive_lua_binding.send_outbound_message(lua_table_to_dict(message))
 
     class ReactiveRuleNamespace:
         """The On namespace: On.event "name" { source = ..., when = ..., handle = ... }."""
@@ -2619,7 +2660,8 @@ def create_dsl_stubs(
         "Agent": _new_agent,  # NEW syntax - assignment based
         "Model": HybridModel(_model, _Model),
         "Procedure": _procedure,
-        "Inbox": _inbox,
+        "Inbox": InboxNamespace(),
+        "Outbox": OutboxNamespace(),
         "On": ReactiveRuleNamespace(),
         "Task": _task,
         "IncludeTasks": _include_tasks,
