@@ -45,17 +45,19 @@ def accept_child_invocation(
     payload: dict,
     runtime_session_id: str,
 ) -> dict:
+    # The child runs in a worker thread so this runtime's event loop stays free to answer
+    # the parent's invocation and pings while the child's blocking work goes on.
     task_identifier = app.add_async_task(f"child-{runtime_session_id}")
 
-    async def run_to_completion() -> None:
+    def run_to_completion() -> None:
         try:
-            await invocation_handler.invoke_async(payload, runtime_session_id)
+            invocation_handler.invoke(payload, runtime_session_id)
         except Exception:
             logger.exception("child run failed")
         finally:
             app.complete_async_task(task_identifier)
 
-    asyncio.get_running_loop().create_task(run_to_completion())
+    asyncio.get_running_loop().run_in_executor(None, run_to_completion)
     return {"status": "ACCEPTED"}
 
 

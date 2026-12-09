@@ -17,6 +17,7 @@ and the procedure continues from the first one that does not.
 
 import asyncio
 import logging
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -122,7 +123,7 @@ class ProcedureInvocationHandler:
         self._clock = clock
         self._storage_backend_by_session: Dict[str, Any] = {}
         self._host_records_by_session: Dict[str, HostRecordLog] = {}
-        self._lock_by_session: Dict[str, asyncio.Lock] = {}
+        self._lock_by_session: Dict[str, threading.Lock] = {}
 
     def _storage_for(self, runtime_session_id: str) -> Any:
         if runtime_session_id not in self._storage_backend_by_session:
@@ -134,9 +135,12 @@ class ProcedureInvocationHandler:
     async def invoke_async(
         self, payload: Dict[str, Any], runtime_session_id: str
     ) -> Dict[str, Any]:
-        session_lock = self._lock_by_session.setdefault(runtime_session_id, asyncio.Lock())
-        async with session_lock:
+        session_lock = self._lock_by_session.setdefault(runtime_session_id, threading.Lock())
+        await asyncio.to_thread(session_lock.acquire)
+        try:
             outcome = await self._invoke_one_at_a_time(payload, runtime_session_id)
+        finally:
+            session_lock.release()
         return outcome
 
     def invoke(self, payload: Dict[str, Any], runtime_session_id: str) -> Dict[str, Any]:
