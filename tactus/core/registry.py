@@ -148,6 +148,9 @@ class TaskDeclaration(BaseModel):
 TaskDeclaration.model_rebuild()
 
 
+REACTIVE_PROCEDURE_MODES = frozenset({"standard", "reactive"})
+
+
 class ProcedureRegistry(BaseModel):
     """Collects all declarations from a .tac file."""
 
@@ -206,6 +209,11 @@ class ProcedureRegistry(BaseModel):
     # Named procedures (for in-file sub-procedures)
     named_procedures: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # Structure: {"proc_name": {"function": <lua_ref>, "input_schema": {...}, ...}}
+
+    # Reactive procedures: Procedure { mode = "reactive" } plus Inbox and On.event declarations
+    procedure_mode: str = "standard"
+    reactive_inbox_config: dict[str, Any] = Field(default_factory=dict)
+    reactive_event_rules: list[dict[str, Any]] = Field(default_factory=list)
 
     # Script mode support (top-level input/output without explicit main procedure)
     script_mode: bool = False
@@ -521,6 +529,32 @@ class RegistryBuilder:
             self.registry.output_schema = output_schema
             self.registry.state_schema = state_schema
 
+    def register_procedure_mode(self, mode: str) -> None:
+        """Record whether the main procedure is standard or reactive."""
+        if mode not in REACTIVE_PROCEDURE_MODES:
+            self._add_error(
+                f"Procedure mode '{mode}' is not supported. Use mode = \"reactive\" or omit mode."
+            )
+            return
+        self.registry.procedure_mode = mode
+
+    def register_reactive_inbox(self, inbox_config: dict[str, Any]) -> None:
+        """Register the single Inbox declaration of a reactive procedure."""
+        if self.registry.reactive_inbox_config:
+            self._add_error("A reactive procedure has exactly one Inbox declaration.")
+            return
+        self.registry.reactive_inbox_config = inbox_config
+
+    def register_reactive_event_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.event rule, preserving declaration order."""
+        existing_rule_names = {
+            existing_rule["name"] for existing_rule in self.registry.reactive_event_rules
+        }
+        if rule["name"] in existing_rule_names:
+            self._add_error(f"On.event rule name '{rule['name']}' is declared more than once.")
+            return
+        self.registry.reactive_event_rules.append(rule)
+
     def register_top_level_input(self, schema: dict) -> None:
         """Register top-level input schema for script mode."""
         self.registry.top_level_input_schema = schema
@@ -627,6 +661,45 @@ class RegistryBuilder:
         """Add a warning message."""
         self.validation_messages.append(ValidationMessage(level="warning", message=message))
 
+    def _reactive_declaration_errors(self) -> list[ValidationMessage]:
+        reactive_errors: list[ValidationMessage] = []
+        declares_reactive_parts = bool(
+            self.registry.reactive_inbox_config or self.registry.reactive_event_rules
+        )
+        if declares_reactive_parts and self.registry.procedure_mode != "reactive":
+            reactive_errors.append(
+                ValidationMessage(
+                    level="error",
+                    message=(
+                        "Inbox and On.event declarations require "
+                        'Procedure { mode = "reactive" }.'
+                    ),
+                )
+            )
+        if self.registry.procedure_mode != "reactive":
+            return reactive_errors
+        accepted_sources = self.registry.reactive_inbox_config.get("sources")
+        if not accepted_sources:
+            reactive_errors.append(
+                ValidationMessage(
+                    level="error",
+                    message="A reactive procedure requires an Inbox with a non-empty sources list.",
+                )
+            )
+            return reactive_errors
+        for reactive_rule in self.registry.reactive_event_rules:
+            if reactive_rule["source"] not in accepted_sources:
+                reactive_errors.append(
+                    ValidationMessage(
+                        level="error",
+                        message=(
+                            f"On.event \"{reactive_rule['name']}\" listens to source "
+                            f"'{reactive_rule['source']}', which is not in Inbox sources."
+                        ),
+                    )
+                )
+        return reactive_errors
+
     def validate(self) -> ValidationResult:
         """Run all validations after declarations collected."""
         validation_errors: list[ValidationMessage] = []
@@ -654,6 +727,8 @@ class RegistryBuilder:
                     message="Multiple unnamed Procedures found. Only one unnamed Procedure is allowed as the main entry point. Use named Procedures (e.g., helper = Procedure {...}) for additional procedures.",
                 )
             )
+
+        validation_errors.extend(self._reactive_declaration_errors())
 
         # Note: With immediate agent creation, Procedures are optional.
         # Top-level code can execute directly without being wrapped in a Procedure.

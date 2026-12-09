@@ -108,6 +108,8 @@ class TactusRuntime:
         operator_policy_source_label: Optional[str] = None,
         caller_policy_decision_point: Optional[Any] = None,
         accept_changed_policy: bool = False,
+        reactive_session_state: Optional[Any] = None,
+        retain_message_history_across_handlers: bool = False,
     ):
         """
         Initialize the Tactus runtime.
@@ -141,7 +143,14 @@ class TactusRuntime:
             operator_policy_source_label: Optional name for operator_policy_source in errors.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            reactive_session_state: Inbox and loop state for a reactive procedure.
+            retain_message_history_across_handlers: Keep agent conversation history between
+                reactive handlers instead of clearing it after each one.
         """
+        self.reactive_session_state = reactive_session_state
+        self.retain_message_history_across_handlers = retain_message_history_across_handlers
+        self.reactive_cost_total = 0.0
+        self.reactive_token_total = 0
         if operator_policy_file is not None and operator_policy_source is not None:
             raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
         validate_gpt5_controls(reasoning_effort=reasoning_effort, verbosity=verbosity)
@@ -644,7 +653,10 @@ class TactusRuntime:
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
 
             with procedure_code_governed_by(self.policy_decision_point):
-                workflow_result = self._execute_workflow()
+                if getattr(self.registry, "procedure_mode", "standard") == "reactive":
+                    workflow_result = self._execute_reactive_workflow()
+                else:
+                    workflow_result = self._execute_workflow()
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):
@@ -1873,6 +1885,8 @@ class TactusRuntime:
         from tactus.primitives.procedure_callable import ProcedureCallable
 
         for procedure_name, procedure_definition in self.registry.named_procedures.items():
+            if procedure_definition["function"] is None:
+                continue
             try:
                 logger.debug(
                     "Processing named procedure '%s': function=%s, type=%s",
@@ -3198,6 +3212,86 @@ class TactusRuntime:
         self._enhance_handles()
 
         logger.debug("All primitives injected into Lua sandbox")
+
+    def _execute_reactive_workflow(self) -> Any:
+        """Run the optional startup body, then handle events until stopped."""
+        from tactus.reactive import InMemoryEventInbox
+        from tactus.reactive.event_loop import (
+            ReactiveEventLoop,
+            ReactiveEventRule,
+            ReactiveSessionState,
+        )
+
+        inbox_config = self.registry.reactive_inbox_config
+        if self.reactive_session_state is None:
+            self.reactive_session_state = ReactiveSessionState(inbox=InMemoryEventInbox())
+        session_state = self.reactive_session_state
+        session_state.accepted_sources = frozenset(inbox_config.get("sources", []))
+
+        main_declaration = self.registry.named_procedures.get("main")
+        if main_declaration is not None and main_declaration["function"] is not None:
+            if session_state.handled_event_count == 0 and session_state.in_flight_event is None:
+                self._execute_workflow()
+
+        event_rules = [
+            ReactiveEventRule(
+                name=rule["name"],
+                source=rule["source"],
+                handle=rule["handle"],
+                when=rule["when"],
+            )
+            for rule in self.registry.reactive_event_rules
+        ]
+        event_loop = ReactiveEventLoop(
+            rules=event_rules,
+            session_state=session_state,
+            convert_event_for_lua=self._convert_python_value_to_lua,
+            is_stop_signal=lambda handler_result: handler_result is self.stop_primitive,
+            clear_checkpoints_after_handler=self.execution_context.checkpoint_clear_all,
+            clear_accumulators_after_handler=self._clear_per_handler_accumulators,
+            when_nothing_matches=inbox_config.get("when_nothing_matches", "archive"),
+            run_conflict=inbox_config.get("conflict", "all"),
+        )
+        event_loop.run_until_stopped()
+        return {
+            "handled_event_count": session_state.handled_event_count,
+            "unmatched_event_count": session_state.unmatched_event_count,
+            "failed_handler_count": session_state.failed_handler_count,
+        }
+
+    def _convert_python_value_to_lua(self, value: Any) -> Any:
+        if isinstance(value, dict):
+            lua_table = self.lua_sandbox.lua.table()
+            for key, item in value.items():
+                lua_table[key] = self._convert_python_value_to_lua(item)
+            return lua_table
+        if isinstance(value, (list, tuple)):
+            lua_table = self.lua_sandbox.lua.table()
+            for index, item in enumerate(value, 1):
+                lua_table[index] = self._convert_python_value_to_lua(item)
+            return lua_table
+        return value
+
+    def _clear_per_handler_accumulators(self) -> None:
+        """Drop everything a finished handler accumulated so a long-running loop stays flat."""
+        if self.tool_primitive is not None:
+            self.tool_primitive.reset()
+        if self.message_history_manager is not None and not (
+            self.retain_message_history_across_handlers
+        ):
+            self.message_history_manager.histories.clear()
+            self.message_history_manager.shared_history.clear()
+            self.message_history_manager._checkpoints.clear()
+            for agent_primitive in self.agents.values():
+                clear_agent_history = getattr(agent_primitive, "clear_history", None)
+                if callable(clear_agent_history):
+                    clear_agent_history()
+        cost_events = getattr(self.log_handler, "cost_events", None)
+        if isinstance(cost_events, list):
+            for cost_event in cost_events:
+                self.reactive_cost_total += cost_event.total_cost
+                self.reactive_token_total += cost_event.total_tokens
+            cost_events.clear()
 
     def _execute_workflow(self) -> Any:
         """

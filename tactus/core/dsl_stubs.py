@@ -241,7 +241,13 @@ def create_dsl_stubs(
         if run_function is None:
             run_function = config_dict.pop("run", None)
 
-        if run_function is None:
+        procedure_mode = config_dict.get("mode")
+        if procedure_mode is not None:
+            if name != "main":
+                raise TypeError(f"Procedure '{name}': mode is only supported on the main Procedure")
+            builder.register_procedure_mode(procedure_mode)
+
+        if run_function is None and procedure_mode != "reactive":
             raise TypeError(
                 f"Procedure '{name}' requires a function. "
                 f"Use: Procedure {{ input = {{...}}, function() ... end }}"
@@ -411,6 +417,60 @@ def create_dsl_stubs(
             return _curried
 
         return None
+
+    def _inbox(inbox_config=None):
+        """
+        Inbox declaration for reactive procedures.
+
+        Syntax:
+            Inbox { sources = {"email"}, when_nothing_matches = "archive" }
+        """
+        if inbox_config is None or not hasattr(inbox_config, "items"):
+            raise TypeError("Inbox requires a configuration table: Inbox { sources = {...} }")
+        inbox_settings = lua_table_to_dict(inbox_config)
+        if isinstance(inbox_settings, list):
+            inbox_settings = {}
+        sources = inbox_settings.get("sources")
+        if isinstance(sources, dict):
+            sources = list(sources.values())
+        inbox_settings["sources"] = sources
+        builder.register_reactive_inbox(inbox_settings)
+
+    class ReactiveRuleNamespace:
+        """The On namespace: On.event "name" { source = ..., when = ..., handle = ... }."""
+
+        lua_readable_attribute_names = frozenset({"event"})
+
+        def event(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.event requires a rule name: On.event "name" { ... }')
+
+            def register_event_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.event "{rule_name}" requires a configuration table')
+                rule_source = rule_config["source"]
+                rule_handler = rule_config["handle"]
+                rule_condition = rule_config["when"]
+                if not isinstance(rule_source, str):
+                    raise TypeError(f'On.event "{rule_name}" requires a string source')
+                if not callable(rule_handler):
+                    raise TypeError(f'On.event "{rule_name}" requires a handle function')
+                if rule_condition is not None and not callable(rule_condition):
+                    raise TypeError(
+                        f'On.event "{rule_name}": a Lua boolean was passed where a matcher or '
+                        "function is expected. Lua == is evaluated eagerly. "
+                        "Use when = function(event) ... end."
+                    )
+                builder.register_reactive_event_rule(
+                    {
+                        "name": rule_name,
+                        "source": rule_source,
+                        "when": rule_condition,
+                        "handle": rule_handler,
+                    }
+                )
+
+            return register_event_rule
 
     def _task(name_or_config=None, config=None):
         """
@@ -2559,6 +2619,8 @@ def create_dsl_stubs(
         "Agent": _new_agent,  # NEW syntax - assignment based
         "Model": HybridModel(_model, _Model),
         "Procedure": _procedure,
+        "Inbox": _inbox,
+        "On": ReactiveRuleNamespace(),
         "Task": _task,
         "IncludeTasks": _include_tasks,
         "Prompt": _prompt,

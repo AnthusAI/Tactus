@@ -29,6 +29,7 @@ class TactusDSLVisitor(LuaParserVisitor):
         "Agent",  # CamelCase
         "Model",  # CamelCase
         "Procedure",  # CamelCase
+        "Inbox",  # CamelCase - reactive procedure event inbox
         "Task",  # CamelCase
         "IncludeTasks",  # CamelCase
         "Prompt",  # CamelCase
@@ -339,6 +340,10 @@ class TactusDSLVisitor(LuaParserVisitor):
             # Check for deprecated method calls like .turn() or .run()
             self._check_deprecated_method_calls(context)
 
+            if self._is_reactive_event_rule_call(context):
+                self._register_reactive_event_rule(context)
+                return self.visitChildren(context)
+
             function_name = self._extract_function_name(context)
 
             # Check if this is a method call (e.g., Tool.called()) vs a direct call (e.g., Tool())
@@ -371,6 +376,32 @@ class TactusDSLVisitor(LuaParserVisitor):
             logger.debug("Error in visitFunctioncall: %s", visit_exception)
 
         return self.visitChildren(context)
+
+    def _is_reactive_event_rule_call(self, function_call_context) -> bool:
+        get_text = getattr(function_call_context, "getText", None)
+        if not callable(get_text):
+            return False
+        return get_text().startswith("On.event")
+
+    def _register_reactive_event_rule(self, function_call_context) -> None:
+        call_arguments = self._extract_arguments(function_call_context)
+        rule_name = call_arguments[0] if call_arguments else None
+        rule_config = call_arguments[1] if len(call_arguments) > 1 else None
+        if not isinstance(rule_name, str) or not isinstance(rule_config, dict):
+            self._record_error(
+                'On.event requires a rule name and a table: On.event "name" { ... }.',
+                declaration="On.event",
+            )
+            return
+        rule_source = rule_config.get("source")
+        if not isinstance(rule_source, str):
+            self._record_error(
+                f'On.event "{rule_name}" requires a string source.', declaration="On.event"
+            )
+            return
+        self.builder.register_reactive_event_rule(
+            {"name": rule_name, "source": rule_source, "when": None, "handle": None}
+        )
 
     def _register_task_declaration(
         self,
@@ -780,6 +811,11 @@ class TactusDSLVisitor(LuaParserVisitor):
                 elif isinstance(argument_values[0], str):
                     # Just a name, register with empty config
                     self.builder.register_model(argument_values[0], {})
+        elif function_name == "Inbox":
+            if argument_values and isinstance(argument_values[0], dict):
+                self.builder.register_reactive_inbox(argument_values[0])
+            else:
+                self._record_error("Inbox requires a table.", declaration="Inbox")
         elif function_name == "Procedure":  # CamelCase only
             # Supports multiple syntax variants:
             # 1. Unnamed (new): Procedure { config with function }
@@ -821,6 +857,9 @@ class TactusDSLVisitor(LuaParserVisitor):
                     {},  # Output schema extracted below
                     {},  # State schema extracted below
                 )
+
+                if proc_name == "main" and isinstance(config, dict) and "mode" in config:
+                    self.builder.register_procedure_mode(config["mode"])
 
                 # Extract schemas from config if available
                 if config is not None and isinstance(config, dict):

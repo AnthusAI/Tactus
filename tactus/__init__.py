@@ -19,6 +19,8 @@ from tactus.core.exceptions import (
     OutputValidationError,
 )
 
+from tactus.reactive.running_procedure import RunningReactiveProcedure, start
+
 # Protocol exports
 from tactus.protocols.storage import StorageBackend, ProcedureMetadata
 from tactus.protocols.models import CheckpointEntry, MessageClassification
@@ -31,6 +33,8 @@ __all__ = [
     "__version__",
     # Runtime
     "TactusRuntime",
+    "RunningReactiveProcedure",
+    "start",
     # Exceptions
     "TactusRuntimeError",
     "ProcedureWaitingForChildren",

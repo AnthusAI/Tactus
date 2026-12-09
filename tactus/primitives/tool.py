@@ -412,6 +412,7 @@ class ToolPrimitive:
         """Reset tool tracking (mainly for testing)."""
         self._tool_calls.clear()
         self._last_calls.clear()
+        self._policy_decisions.clear()
         logger.debug("Tool tracking reset")
 
     def __repr__(self) -> str:
