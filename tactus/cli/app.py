@@ -570,6 +570,18 @@ def operator_policy_file_for_test_command(policy: Any) -> Optional[str]:
     return str(Path(policy).expanduser().absolute())
 
 
+def _nested_runtime_failure(result: Any) -> Optional[dict]:
+    inner_result = result.get("result") if isinstance(result, dict) else None
+    if (
+        isinstance(inner_result, dict)
+        and inner_result.get("success") is False
+        and "procedure_id" in inner_result
+        and inner_result.get("error")
+    ):
+        return inner_result
+    return None
+
+
 def _send_tactus_logs_to_standard_error() -> None:
     standard_error_console = Console(stderr=True)
     for log_handler in logging.getLogger("tactus").handlers:
@@ -1319,6 +1331,10 @@ def run(
             _print_waiting_for_children(console, children=result.get("children"))
             return
 
+        nested_failure = _nested_runtime_failure(result)
+        if nested_failure is not None:
+            result = nested_failure
+
         if result["success"]:
             console.print("\n[green]✓ Procedure completed successfully[/green]\n")
 
@@ -1362,6 +1378,8 @@ def run(
                 console.print(f"[red]Error: {result['error']}[/red]")
             raise typer.Exit(1)
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"\n[red]✗ Execution error: {e}[/red]")
         if verbose:

@@ -268,3 +268,40 @@ def test_piped_run_keeps_standard_output_to_outbound_json_lines(procedure_file, 
     output_lines = [line for line in completed.stdout.splitlines() if line.strip()]
     assert len(output_lines) == 1
     assert json.loads(output_lines[0])["id"]
+
+
+def test_a_message_queued_before_a_crash_reaches_the_sink_given_at_start(
+    procedure_file, tmp_path
+):
+    from tactus.adapters.file_storage import FileStorage
+
+    outbox_directory = tmp_path / "reactive" / "crashed-desk"
+    outbox_directory.mkdir(parents=True)
+    queued_message = {
+        "channel": "chat",
+        "id": "queued-before-crash",
+        "to": "ada@example.org",
+        "body": "hello",
+    }
+    (outbox_directory / "outbox.jsonl").write_text(
+        json.dumps({"op": "enqueue", "message": queued_message}) + "\n"
+    )
+    delivered = []
+    delivered_event = threading.Event()
+
+    def collect(message):
+        delivered.append(message["id"])
+        delivered_event.set()
+
+    running = RunningReactiveProcedure(
+        source=DESK_SOURCE,
+        procedure_id="crashed-desk",
+        run_name="crashed-desk",
+        storage_backend=FileStorage(str(tmp_path)),
+        on_outbound=collect,
+    ).start()
+    try:
+        assert delivered_event.wait(timeout=10)
+    finally:
+        running.stop()
+    assert delivered == ["queued-before-crash"]

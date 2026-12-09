@@ -230,3 +230,16 @@ def test_terminal_log_handler_handle_error(monkeypatch):
     handler.emit(record)
 
     assert seen["error"] is True
+
+
+def test_nested_runtime_failure_is_reported_as_a_failure():
+    from tactus.cli.app import _nested_runtime_failure
+
+    wrapped_failure = {
+        "success": True,
+        "result": {"success": False, "procedure_id": "p", "error": "agent failed"},
+    }
+    assert _nested_runtime_failure(wrapped_failure)["error"] == "agent failed"
+    assert _nested_runtime_failure({"success": True, "result": {"success": False}}) is None
+    assert _nested_runtime_failure({"success": True, "result": {"answer": 1}}) is None
+    assert _nested_runtime_failure({"success": True}) is None

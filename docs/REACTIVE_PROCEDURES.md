@@ -381,6 +381,7 @@ running.stop()
 | `tactus.start(path)` | Loads and starts the procedure in the background and returns a handle. |
 | `running.send(event)` | Delivers one event (a dict). Returns once the event is accepted, not once it is handled. |
 | `running.on_outbound(callback)` | Calls `callback(message)` for every message the outbox dispatches. |
+| `tactus.start(path, on_outbound=callback)` | The same, registered before the procedure starts. Use it with a named, file-backed run, so messages left queued by an earlier run are delivered to your callback and not only logged. |
 | `running.stop()` | Stops the procedure; waits for the handler in flight, then returns the final execution result. |
 | `running.resume()` | Continues a procedure that paused inside a handler. |
 | `running.archived_events()` | The events no rule matched (the most recent 1000). |
