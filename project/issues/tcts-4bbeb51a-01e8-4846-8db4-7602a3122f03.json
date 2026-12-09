@@ -1,0 +1,20 @@
+{
+  "id": "tcts-4bbeb51a-01e8-4846-8db4-7602a3122f03",
+  "title": "Run Procedure.await_children on AgentCore",
+  "description": "Children start as other runtime sessions that report back to the parent with a resume event; mode all and any; failures become failed snapshots. Verified with two real sessions.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:26:39.631214Z",
+  "updated_at": "2026-12-09T21:26:39.631519Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

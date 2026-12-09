@@ -1,0 +1,20 @@
+{
+  "id": "tcts-3d672d14-2600-4208-a979-07bcaf241c1b",
+  "title": "Write the AgentCore usage guide and storage specification",
+  "description": "docs/AGENTCORE.md: portability statement, host comparison table (local, durable Lambda, AgentCore), which controls each policy layer covers, deploy and teardown steps, IAM policies, the Memory record format as a specification, limits. Linked from docs/README.md.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:26:40.342382Z",
+  "updated_at": "2026-12-09T21:26:40.342644Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

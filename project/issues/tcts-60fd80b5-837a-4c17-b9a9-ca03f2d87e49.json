@@ -1,0 +1,20 @@
+{
+  "id": "tcts-60fd80b5-837a-4c17-b9a9-ca03f2d87e49",
+  "title": "Create least-privilege IAM roles for the AgentCore adapter",
+  "description": "Deployer and runtime execution roles, permissions found by removing each one and testing, denial checks, exact policy JSON documented. Verified on real AWS with the deployer role only.",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T21:26:38.521623Z",
+  "updated_at": "2026-12-09T21:26:38.521969Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

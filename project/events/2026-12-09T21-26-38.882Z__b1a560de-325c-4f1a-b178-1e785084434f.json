@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "b1a560de-325c-4f1a-b178-1e785084434f",
+  "issue_id": "tcts-1abd6d8b-60d4-4546-984f-26d1b7819993",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T21:26:38.882Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Suspend and resume Human interactions on AgentCore",
+    "description": "Human.* raises a waiting outcome, the invocation returns WAITING_FOR_HUMAN with the request, a later invocation of the same session with the response resumes from stored checkpoints, timeouts resume with the default value. Local fakes plus real AWS.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+    "labels": []
+  }
+}
