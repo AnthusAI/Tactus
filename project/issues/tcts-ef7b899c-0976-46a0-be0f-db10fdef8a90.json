@@ -1,0 +1,38 @@
+{
+  "id": "tcts-ef7b899c-0976-46a0-be0f-db10fdef8a90",
+  "title": "Local front doors deliver deduplicated events and preserve core suspend and resume at flat memory",
+  "description": "Intent: As a developer running reactive procedures locally from Python, a terminal socket, or a JSONL pipe, I want deduplicated event delivery, clean shutdown, core mid-handler suspend/resume, and flat memory across tens of thousands of events.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "b1667792-5ae5-4269-a6b7-793b431a3aaf",
+      "author": "home",
+      "text": "Feature: Local reactive front doors, deduplication, core suspend/resume, and flat memory\n\n  Scenario: Duplicate event IDs are dropped across Python, socket, and JSONL front doors\n    Given a reactive procedure with Inbox { sources = { \"email\" }, dedupe_by = \"id\" }\n    When two events with id \"m-1041\" are delivered via running.send, tactus send, or --events -\n    Then the handler runs once for \"m-1041\" and the duplicate is ignored\n\n  Scenario: Stopping a reactive procedure finishes the handler in flight\n    Given a reactive procedure currently executing a handler for event \"m-1041\"\n    When stop is requested on the running procedure\n    Then the in-flight handler finishes cleanly before the procedure exits\n\n  Scenario: Mid-handler Human.approve uses core checkpoint suspend and resume while completed handlers keep memory flat\n    Given a reactive procedure whose handler calls Human.approve\n    When an event triggers the handler and pauses for human approval\n    Then the in-flight handler checkpoints are preserved until approval resumes and completes the handler\n    And once completed, per-handler checkpoints are cleared so handling 10000 events runs with flat memory growth\n",
+      "created_at": "2026-12-09T05:13:26.601702Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T05:13:26.550737Z",
+  "updated_at": "2026-12-09T05:13:26.601909Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "antigravity",
+    "model": "Gemini 4 Carbon (Medium)",
+    "name": "Antigravity"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

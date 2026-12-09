@@ -1,7 +1,7 @@
 {
   "id": "tcts-ccecf1e9-17c7-4643-b0b9-73e7ea0ab120",
   "title": "A3: Map suspend points to callbacks, waits and invokes",
-  "description": "Human.* as callbacks, Procedure.defer as durable waits, await_children as invokes, with the callback id sent to the approval channel. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Map all Tactus suspension primitives onto native zero-compute AWS Lambda durable operations so existing procedures suspend and resume unchanged on Lambda.\n\nImplements specs in: tcts-2f7935, tcts-8c89b7\n\nDeliverables:\n1. Human.* -> Durable Callbacks:\n   - Map wait_for_human (approve, input, review, select, escalate, multiple, custom) onto DurableContext callback operations (wait_for_callback / create_callback).\n   - Dispatch callback_id plus Tactus action metadata (action_key, message, options, response_schema, expires_at) to the configured notification/approval channel; propagate timeout_seconds to callback timeout and apply default_value/timeout semantics cleanly; validate returned callback payload against response_schema.\n2. Procedure.defer -> Durable Waits:\n   - Map defer({ key, resume_at, reason }) onto DurableContext.wait(...) for the remaining duration until resume_at (skipping wait if already past due).\n   - Preserve fail-closed conflict detection if replayed with a mutated key, resume_at, or reason.\n3. Procedure.await_children -> Durable Invokes / Child Callbacks:\n   - Support awaiting external durable children in both mode = \"all\" and mode = \"any\" via DurableContext.invoke(...) or child-completed callbacks, returning normalized child terminal snapshots matching BaseExecutionContext._normalize_child_wait_resolution.\n4. Local DurableFunctionTestRunner specs covering callback success, callback timeout, scheduled waits, continuation conflict errors, and all/any child waits.\n\nCritical Inversion Guardrails:\n- Avoid nested step+callback bug: In tactus/primitives/human.py, HumanPrimitive currently wraps execution_context.wait_for_human(...) inside execution_context.checkpoint(..., \"hitl_*\"). In aws-durable-execution-sdk-python, wait_for_callback and step are peer operations on DurableContext — NEVER execute wait_for_callback inside a @durable_step! Either have wait_for_human own its durable operation (like defer and await_children) or pass hitl_* through DurableExecutionContext.checkpoint directly to wait_for_human.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -9,17 +9,22 @@
   "creator": null,
   "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-6ff48a88-c580-4143-ab3a-fdd9230c3100",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-09T02:11:08.485318Z",
-  "updated_at": "2026-12-09T02:11:08.485736Z",
+  "updated_at": "2026-12-09T05:14:23.994292Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

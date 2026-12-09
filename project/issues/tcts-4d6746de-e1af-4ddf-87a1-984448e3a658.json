@@ -1,7 +1,7 @@
 {
   "id": "tcts-4d6746de-e1af-4ddf-87a1-984448e3a658",
   "title": "B7: AWS demo CDK stacks for event-driven mode",
-  "description": "SQS front door and EventBridge rule to one forwarder Lambda, durable Lambda running the refund and digest agent, outbox sink to SQS with a small sender, in Tactus-examples deploy/aws-cdk. Depends on Track A. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Prove reactive Tactus procedures run unchanged on AWS end-to-end by pairing Track A's durable Lambda execution adapter with an external durable inbox store, a single forwarder Lambda for SQS + EventBridge, and an SQS outbox sink.\n\nDepends on: Track A5 (tcts-10c0cd) and Track B2-B5 (tcts-a76b3d, tcts-fc5bad, tcts-6d7925, tcts-f18a0f)\n\nDeliverables (all AWS infra in AnthusAI/Tactus-examples; zero AWS code in Tactus core):\n1. Event-driven examples in `AnthusAI/Tactus-examples/08-event-driven/` (including the unchanged refund-and-digest `.tac` file from B0) and CDK stacks in `AnthusAI/Tactus-examples/deploy/aws-cdk/`:\n   - Confirm first that `AnthusAI/Tactus-web` site ingestion reads numbered topic folders (`08-event-driven/`) and ignores `deploy/`.\n2. Front-door & Forwarder Lambda architecture (Plan section 7):\n   - SQS queue (with FIFO option documented for strict ordering/dedupe) + EventBridge rule both targeting ONE forwarder Lambda.\n   - Forwarder writes incoming event to the external durable inbox store (DynamoDB) first, then reads the idle reactive durable execution's currently registered `callback_id` and completes it via `SendDurableExecutionCallbackSuccess`.\n3. Race-free Durable Lambda Inbox/Outbox adapter:\n   - Never reuse a callback ID across multiple events: on each idle cycle, register a fresh callback, re-check the external inbox store immediately after registering (closing the race where an event arrived between callbacks), and suspend on the callback (using callback timeout / durable wait for the next `On.timer` / `On.silence` deadline so idle compute cost is $0).\n   - Drain policy-approved `Outbox` messages to an outbound SQS queue consumed by a small logger sender Lambda (no external email credentials required to run the demo).\n4. Documentation & operational notes:\n   - One-command deploy, sample-event send, log inspection, and teardown guide.\n   - Explicitly document AWS's 30,000-operation / 100 MB / 1,000-pause execution ceiling and successor-execution rollover as known future work outside B7.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -13,18 +13,30 @@
     {
       "target": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
       "type": "blocked-by"
+    },
+    {
+      "target": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+      "type": "blocked-by"
     }
   ],
   "comments": [],
   "created_at": "2026-12-09T02:11:12.673529Z",
-  "updated_at": "2026-12-09T02:11:26.063897Z",
+  "updated_at": "2026-12-09T05:14:24.679597Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

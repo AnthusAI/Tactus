@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "c6ae09e2-355d-46a9-898f-79026aaa0215",
+  "issue_id": "tcts-a40d6b5c-0efa-40aa-8ebf-ca5da45265bb",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:14:06.368Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "A small Python service that pushes webhook events into a reactive procedure. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Prove the Python embedding front door (`tactus.start`, `running.send`, host pre-filtering, `running.on_outbound`, `running.stop`) inside a realistic local webhook host service outside Tactus core.\n\nImplements specs in: tcts-ef7b89, tcts-f7f81c\n\nDeliverables:\n1. Small standalone Python HTTP/webhook service example (e.g. in AnthusAI/Tactus-examples under `08-event-driven/` or `examples/` companion folder, keeping core `tactus/` clean):\n   - Starts `86-reactive-refund-desk.tac` via `tactus.start(...)`.\n   - Demonstrates optional host-side pre-filtering using the serialized inspectable rule matchers from B3 before forwarding webhook payloads into `running.send(...)`.\n   - Subscribes to paced outbound messages via `running.on_outbound(...)` and shuts down cleanly on SIGINT/SIGTERM via `running.stop()`.\n2. Automated end-to-end integration test exercising webhook POST -> rule match -> mocked/live agent handler -> paced outbox callback -> graceful shutdown."
+      }
+    }
+  }
+}

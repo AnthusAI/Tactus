@@ -1,7 +1,7 @@
 {
   "id": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
   "title": "B2: Inbox and outbox interfaces, local front doors, dedupe, archive",
-  "description": "Transport-neutral inbox and outbox with in-memory adapters, tactus.start, local socket with tactus send, --events - for JSON lines, stop. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "description": "Intent: Implement the transport-neutral Inbox and Outbox interfaces, storage-matched local adapters (in-memory and file-backed), deduplication, bounded archive, paced outbox draining, and all three local front doors.\n\nImplements specs in: tcts-e8e259, tcts-ef7b89, tcts-b513a7\n\nDeliverables:\n1. Transport-neutral Inbox & Outbox protocols + local adapters:\n   - Inbox interface: `put(event)` (idempotent by `dedupe_by` field when configured), `next(timeout)` (returns next queued event or wakes at deadline), `done(id)`, and bounded archive backing `Inbox.archived({ since = ... })`.\n   - Outbox interface: `Outbox { channels = { ... } }` and `Outbox.send { channel, id, ... }` with per-channel pacing (spacing sends without blocking handlers), idempotence by `id`, and selectable local sinks (terminal/log, file append, `running.on_outbound(callback)`).\n   - Storage-matched local adapters: `MemoryInbox`/`MemoryOutbox` when running with `MemoryStorage`, and `FileInbox`/`FileOutbox` when running with `FileStorage` (`~/.tactus/storage/`) so named local reactive runs survive process restarts alongside `State` and `.policy-events.jsonl` while keeping disk size bounded.\n2. Three local front doors (all feeding the same Inbox interface):\n   - Python API: `tactus.start(...)`, `running.send(event)`, `running.on_outbound(cb)`, `running.stop()`.\n   - Named local socket: `tactus run <file>.tac --reactive --name <name>` listening on a local Unix domain socket (with safe permissions under `~/.tactus/run/` or platform runtime dir, cleaned up on exit/stale-socket check) + `tactus send <name> '<json>'`.\n   - Piped JSON lines: `tactus run <file>.tac --reactive --events -` reading newline-delimited JSON events from stdin and stopping cleanly on EOF after draining in-flight work.\n3. Graceful stop semantics:\n   - Stopping finishes the currently executing handler before closing the loop and flushing ready state.",
   "type": "task",
   "status": "open",
   "priority": 2,
@@ -9,17 +9,22 @@
   "creator": null,
   "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
   "labels": [],
-  "dependencies": [],
+  "dependencies": [
+    {
+      "target": "tcts-6e7b0cf4-e4b9-4364-a262-32d4350fabbb",
+      "type": "blocked-by"
+    }
+  ],
   "comments": [],
   "created_at": "2026-12-09T02:11:10.556988Z",
-  "updated_at": "2026-12-09T02:11:10.557303Z",
+  "updated_at": "2026-12-09T05:14:24.241762Z",
   "closed_at": null,
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  }
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
 }

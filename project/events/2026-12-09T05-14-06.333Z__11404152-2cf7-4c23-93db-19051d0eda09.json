@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "11404152-2cf7-4c23-93db-19051d0eda09",
+  "issue_id": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:14:06.333Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Prune history by longest within window with an equivalence test per temporal form, and add the new policy actions and denied-message events. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Govern reactive events, timer firings, and dispatch-time outbox sends in Dogwood, and keep Dogwood policy history bounded over months via validated temporal window pruning.\n\nImplements specs in: tcts-b513a7\n\nDeliverables:\n1. New built-in Dogwood policy actions (`tactus/policy/vocabulary.py`, `docs/POLICY_VOCABULARY.md`, `docs/POLICY.md`):\n   - `event.receive` (context input: `source`, `kind`, `id`) recorded in history as each event enters handling.\n   - `timer.fire` (context input: `name`, `kind` = `\"timer\"`|`\"silence\"`) recorded when a timer/silence rule fires.\n   - `outbox.send` (context input: `channel`, `id`, `to`, message attributes) evaluated **at paced dispatch time**, never at `Outbox.send` enqueue time.\n2. Denied outbound message handling:\n   - When Dogwood denies `outbox.send`, do not send; archive the denied message with deciding rule IDs + layer explanation, and enqueue an internal event with `source = \"outbox\"` (`kind = \"send_denied\"`) so a rule or operator notification can react.\n3. Window-based Dogwood history pruning (`tactus/policy/dogwood_decision_point.py`, `tactus/policy/durable_policy_history.py`):\n   - Inspect compiled/source policies across BOTH `author` and `operator` layers to extract the maximum temporal `within` window.\n   - If any active rule contains an unbounded temporal operator (no `within` window), emit a clear startup warning in reactive mode and disable pruning so verdicts remain 100% sound.\n   - Otherwise, periodically prune recorded events older than `max_within_window + safety_margin` (e.g. 60s), rebuild `DogwoodAuthorizer` via `.reset()` + replay under lock, and atomically compact `FileStorage` `{procedure_id}.policy-events.jsonl` on disk.\n4. Pruned-vs-full equivalence test suite:\n   - Add randomized multi-thousand-event equivalence tests comparing pruned vs. unpruned `DogwoodAuthorizer` verdicts across EVERY temporal operator/form `dogwood-aws` supports (`formerly within`, `once within`, `historically within`, `count ... where`, etc.)."
+      }
+    }
+  }
+}

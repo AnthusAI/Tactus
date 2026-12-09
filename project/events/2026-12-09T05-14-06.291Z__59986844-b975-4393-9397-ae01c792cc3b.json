@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "59986844-b975-4393-9397-ae01c792cc3b",
+  "issue_id": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:14:06.291Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Timers and silence rules on the procedure's own clock. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Add `On.timer` and `On.silence` rules scheduled on the reactive procedure's own injectable clock so procedures act on wall-clock schedules and missing expected events without busy-polling.\n\nImplements specs in: tcts-564dd7\n\nDeliverables:\n1. `On.timer \"name\" { every = \"...\", at = \"...\", timezone = \"...\", handle = function(timer) ... end }`:\n   - Support interval (`every = \"15m\"`, `\"1h\"`, `\"1d\"`) and anchored wall-clock (`at = \"08:00\"`, IANA `timezone = \"America/Los_Angeles\"` via stdlib `zoneinfo`) schedules.\n   - Pass `{ name, fired_at, last_fired, scheduled_for }` into `handle(timer)` so digest handlers can call `Inbox.archived({ since = timer.last_fired })`.\n   - Persist `last_fired` in `FileStorage` when running with disk storage so restarts don't double-fire or lose the digest cursor.\n2. `On.silence \"name\" { source = \"...\", after = \"...\", when = ..., handle = function(silence) ... end }`:\n   - Track last arrival timestamp of matching events (by `source` and optional `when` matcher) on the procedure clock; fire when `after` elapses with no match, and reset deadline whenever a matching event arrives.\n3. Static validation & deterministic clock testing:\n   - Register `On.timer` and `On.silence` in `tactus/validation/semantic_visitor.py` (validating duration strings, `HH:MM`, and valid IANA timezone names at `tactus validate` time).\n   - Drive scheduler deadlines through `inbox.next(timeout)` using an injectable clock so all unit and BDD tests advance simulated time instantaneously with zero real `time.sleep` delays."
+      }
+    }
+  }
+}

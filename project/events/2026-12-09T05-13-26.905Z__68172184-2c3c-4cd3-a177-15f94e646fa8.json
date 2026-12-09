@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "68172184-2c3c-4cd3-a177-15f94e646fa8",
+  "issue_id": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:13:26.905Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "B0: Usage page and example 84 for reactive procedures",
+        "to": "B0: Usage page and example 86 for reactive procedures"
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "tcts-8c89b77c-c94e-4bb8-aaca-b204831d7ade",
+  "title": "Durable Lambda procedures await child invocations and preserve Dogwood policy history across pauses",
+  "description": "Intent: As an operator running governed multi-step procedures on AWS Lambda durable functions, I want child procedure waits and Dogwood temporal policy limits to survive durable suspensions without external database setup.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e343de3f-d7c6-4c46-89a1-bec6b6f21985",
+      "author": "home",
+      "text": "Feature: Child invocations and Dogwood policy durability on Lambda\n\n  Scenario: In-process sub-procedures replay inside a durable child context\n    Given a parent Tactus procedure that calls an in-process sub-procedure via Procedure.run before a Human.approve pause\n    When the durable execution suspends at Human.approve and resumes on callback completion\n    Then the sub-procedure result is replayed from its child context without re-executing its body\n\n  Scenario: Procedure.await_children suspends and resolves all or any durable children\n    Given a Tactus procedure that awaits external durable children in \"all\" or \"any\" mode\n    When the durable execution invokes or awaits those children\n    Then it suspends until all required children (or any child in \"any\" mode) reach a terminal state and returns their normalized snapshots\n\n  Scenario: Dogwood temporal limits count pre-pause actions after a durable Lambda pause\n    Given a Tactus procedure with a Dogwood policy forbidding a fourth send_email within 24 hours\n    And the procedure sends two emails before pausing at Human.approve\n    When the durable Lambda execution resumes hours later after approval and attempts two more emails\n    Then the third email is permitted and the fourth email is denied by policy rule \"three_emails_per_day\"\n    And pre-pause policy events retain their original recorded timestamps rather than replay wall-clock time\n\n  Scenario: Resuming under a modified policy fails closed unless explicitly accepted\n    Given a durable Lambda execution paused at Human.approve after recording policy layer fingerprints\n    When the execution resumes with a changed author or operator policy and accept_changed_policy is false\n    Then execution fails closed with PolicyChangedWhilePausedError\n",
+      "created_at": "2026-12-09T05:11:34.682560Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T05:11:34.629381Z",
+  "updated_at": "2026-12-09T05:11:34.682800Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "antigravity",
+    "model": "Gemini 4 Carbon (Medium)",
+    "name": "Antigravity"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

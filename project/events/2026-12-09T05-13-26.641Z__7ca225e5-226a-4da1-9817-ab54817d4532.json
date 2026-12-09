@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "7ca225e5-226a-4da1-9817-ab54817d4532",
+  "issue_id": "tcts-f7f81c5b-b61a-4387-bd50-eace5908adcc",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T05:13:26.641Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Inspectable event rules explain conditions, dry-run sample events, and enforce condition purity",
+    "description": "Intent: As a procedure author and host integrator, I want On.event conditions built from readable matcher helpers to be printable, explainable, serializable for pre-filtering, and testable without running handlers, while plain-function conditions are strictly pure and budgeted.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "antigravity",
+      "model": "Gemini 4 Carbon (Medium)",
+      "name": "Antigravity"
+    }
+  }
+}
