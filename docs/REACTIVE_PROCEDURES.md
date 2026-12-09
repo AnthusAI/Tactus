@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1 and B2 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. Everything else on this page (matchers, timers, silence rules, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1, B2 and B3 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. B3: the matcher helpers, `tactus inbox show` and `tactus inbox test`, the pure and budgeted `when` function, static validation and warnings, and the rule-matching steps for `Specifications`. Everything else on this page (timers, silence rules, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -177,7 +177,7 @@ On.event "refund_request" {
 
 ### Matchers
 
-Matchers are built from helper functions. Because they are data and not code, Tactus can print them, explain which leaf was true, and run them against a sample event without running a handler. Each leaf takes the name of an event field first.
+Matchers are built from helper functions. Because they are data and not code, Tactus can print them, explain which leaf was true, and run them against a sample event without running a handler. Each leaf takes the event field first, either as a name (`"subject"`, or `"payload.email"` for a nested field) or as a field reference (`event.subject`, `event.payload.email`). The two forms are equivalent. `event` here is the load-time field reference; inside `function(event)` the parameter shadows it.
 
 | Matcher | True when |
 | --- | --- |
@@ -196,7 +196,9 @@ Combinators join them:
 | `any_of(matcher, ...)` | at least one matcher is true |
 | `never(matcher)` | the matcher is false |
 
-A missing field makes a leaf false. `never` of a leaf on a missing field is therefore true.
+A missing field makes a leaf false. `never` of a leaf on a missing field is therefore true. A field that is not text makes the text leaves (everything except `equals`) false. A matcher can be serialized to plain data with `matcher.to_dict()`, which is also what `tactus inbox show --json` prints, so a host can pre-filter events.
+
+`tactus validate` also warns about a rule that can never match (for example `all_of(equals("kind", "a"), equals("kind", "b"))` or `any_of()`) and about two rules on one source with the same condition.
 
 ### Raw Lua comparisons fail at load time
 
@@ -221,7 +223,8 @@ Caveats:
 
 - `tactus inbox show` marks the rule as an uninspectable custom function, and `tactus inbox test` can only report true or false for it, not which part was true.
 - It must be pure. Calling a tool, an agent, `Human.approve`, `File.read`, `Outbox.send` or anything else with a side effect is blocked.
-- It runs on a small time and instruction budget. A runaway loop is cut off.
+- It runs on a small budget of 200,000 Lua instructions and a quarter of a second of wall-clock time. A runaway loop is cut off.
+- It sees only event data and pure helpers (`string`, `table`, `math`, `utf8` and the basic type functions). Any other global, such as `Tool`, `File` or `Outbox`, raises an error. Local values captured above the rule, such as a tool assigned to a `local`, are refused when called: a tool, agent, `Human`, `File`, procedure call or `Outbox.send` inside a condition fails while it is being evaluated.
 - If the function errors, is blocked or exceeds its budget, the failure is logged, the rule is treated as not matching, and the remaining rules continue normally.
 
 Prefer matchers. Keep the escape hatch for the rare rule that needs it.
@@ -373,24 +376,22 @@ tactus inbox test support.tac --event event.json --dry-run
 `tactus inbox show` prints each rule with its conditions as a tree. For the example:
 
 ```
-urgent_escalation  (On.event, source = email)
-  all_of
-    contains_any_ignoring_case subject: chargeback | lawyer | urgent
-    never
-      ends_with_ignoring_case from: @example.com
-refund_request  (On.event, source = email)
-  any_of
-    contains_any_ignoring_case subject: refund | money back
-    starts_with_ignoring_case subject: re: refund
-morning_digest  (On.timer, every 1d at 08:00 America/Los_Angeles)
-mail_feed_went_quiet  (On.silence, source = heartbeat, after 15m)
+On.event "urgent_escalation" (source: email)
+  all of:
+    - subject contains any of "chargeback", "lawyer", "urgent" (ignoring case)
+    - never:
+        - from ends with "@example.com" (ignoring case)
+On.event "refund_request" (source: email)
+  any of:
+    - subject contains any of "refund", "money back" (ignoring case)
+    - subject starts with "re: refund" (ignoring case)
 ```
 
-A rule whose `when` is a plain function is marked `custom function (not inspectable)`.
+A rule whose `when` is a plain function is marked `custom function (uninspectable)`. Timer and silence rules are listed once they exist. `--json` prints the rules as data.
 
-`tactus inbox test` evaluates one sample event, a JSON file, against every rule and reports which rules matched and which leaf conditions were true. It never runs a handler. `--dry-run` is an alias that makes the intent explicit.
+`tactus inbox test` evaluates one sample event, a JSON file, against every rule and reports which rules matched and which leaf conditions were true. It never runs a handler. `--dry-run` is accepted to make the intent explicit. Each rule prints its verdict and its leaves with what was observed, for example `subject contains any of "refund" (ignoring case): true (found "refund")`; `--json` prints the same as data.
 
-In a `Specifications` block, the same check is available as steps: `Then the rule "refund_request" should match` and `Then no rule should match`.
+In a `Specifications` block, the same check is available as steps: `Then the rule "refund_request" should match the sample event {"source": "email", "subject": "Refund please"}`, `Then the rule "refund_request" should not match the sample event {...}` (or `should miss`), and `Then the rule "refund_request" should explain that "subject starts with \"re: refund\" (ignoring case)" is false for the sample event {...}`. They load the procedure's rules and never run a handler.
 
 ## Policy
 
@@ -441,4 +442,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and B2 (inbox, outbox, front doors) has landed too; matchers, timers, silence rules, `tactus inbox` and the Dogwood policy actions do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and B2 (inbox, outbox, front doors) has landed too; timers, silence rules and the Dogwood policy actions do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.
