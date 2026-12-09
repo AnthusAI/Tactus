@@ -6,7 +6,7 @@ Useful for testing and simple CLI workflows that don't need persistence.
 """
 
 import copy
-from typing import Optional, Any, Dict, List
+from typing import Optional, Any, Callable, Dict, List
 
 from tactus.protocols.models import ProcedureMetadata
 
@@ -81,6 +81,18 @@ class MemoryStorage:
         self._policy_events_by_procedure_id.setdefault(procedure_id, []).append(
             copy.deepcopy(policy_event)
         )
+
+    def compact_policy_events(
+        self, procedure_id: str, keep_policy_event: Callable[[Dict[str, Any]], bool]
+    ) -> int:
+        all_policy_events = self._policy_events_by_procedure_id.get(procedure_id, [])
+        kept_policy_events = [
+            policy_event for policy_event in all_policy_events if keep_policy_event(policy_event)
+        ]
+        removed_count = len(all_policy_events) - len(kept_policy_events)
+        if removed_count:
+            self._policy_events_by_procedure_id[procedure_id] = kept_policy_events
+        return removed_count
 
     def load_policy_events(self, procedure_id: str) -> List[Dict[str, Any]]:
         return copy.deepcopy(self._policy_events_by_procedure_id.get(procedure_id, []))

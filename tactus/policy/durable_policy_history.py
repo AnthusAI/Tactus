@@ -147,6 +147,25 @@ class PolicyHistoryJournal:
             ),
         )
 
+    @property
+    def can_compact(self) -> bool:
+        return callable(getattr(self._storage_backend, "compact_policy_events", None))
+
+    def compact_events_older_than(self, oldest_timestamp_to_keep: int) -> int:
+        """Drop this run's policy events older than the timestamp; fingerprints and other runs stay."""
+        if not self.can_compact:
+            return 0
+        run_identifier = self._run_identifier
+
+        def keep_record(record: Mapping[str, Any]) -> bool:
+            if not isinstance(record, Mapping) or record.get("run_id") != run_identifier:
+                return True
+            if record.get("record_type") != POLICY_EVENT_RECORD_TYPE:
+                return True
+            return int(record.get("timestamp", 0)) >= oldest_timestamp_to_keep
+
+        return self._storage_backend.compact_policy_events(self._procedure_identifier, keep_record)
+
     def recorded_policy_events(self) -> list[RecordedPolicyEvent]:
         return [
             recorded_policy_event_from_record(record)
