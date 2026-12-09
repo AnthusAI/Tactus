@@ -1,0 +1,25 @@
+{
+  "id": "tcts-a40d6b5c-0efa-40aa-8ebf-ca5da45265bb",
+  "title": "B6: Local embedding example service",
+  "description": "A small Python service that pushes webhook events into a reactive procedure. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-09T02:11:12.213873Z",
+  "updated_at": "2026-12-09T02:11:12.214168Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

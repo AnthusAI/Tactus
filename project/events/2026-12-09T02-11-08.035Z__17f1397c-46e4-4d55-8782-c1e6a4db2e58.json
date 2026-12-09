@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "17f1397c-46e4-4d55-8782-c1e6a4db2e58",
+  "issue_id": "tcts-6ff48a88-c580-4143-ab3a-fdd9230c3100",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:08.035Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A2: Durable ExecutionContext spike over DurableContext",
+    "description": "Implement a second ExecutionContext on the AWS durable execution SDK and replay a real example under the SDK's local test tooling. Confirm the Python method names. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}

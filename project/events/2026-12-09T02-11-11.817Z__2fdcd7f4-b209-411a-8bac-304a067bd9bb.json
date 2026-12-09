@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2fdcd7f4-b209-411a-8bac-304a067bd9bb",
+  "issue_id": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:11.817Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "B5: Dogwood: window pruning, event.receive, timer.fire, outbox.send",
+    "description": "Prune history by longest within window with an equivalence test per temporal form, and add the new policy actions and denied-message events. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}
