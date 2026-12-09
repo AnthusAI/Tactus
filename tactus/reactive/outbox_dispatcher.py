@@ -96,6 +96,8 @@ class OutboxDispatcher:
     def dispatch_due_messages(self) -> int:
         """Dispatch at most one due message per channel; returns how many were settled."""
         settled_count = 0
+        if not self._channels_declared:
+            return settled_count
         with self._dispatch_lock:
             for channel in self.outbox.channels_with_queued_messages():
                 if self.seconds_until_channel_is_due(channel) > 0:
@@ -115,6 +117,8 @@ class OutboxDispatcher:
         return max(0.0, last_dispatched_at + pace_seconds - self._clock())
 
     def seconds_until_next_dispatch(self) -> Optional[float]:
+        if not self._channels_declared:
+            return None
         queued_channels = self.outbox.channels_with_queued_messages()
         if not queued_channels:
             return None
