@@ -129,7 +129,7 @@ def main() -> None:
     print_section("Context Quality Demo (long pack)")
     if not ensure_openai_api_key_from_config():
         raise RuntimeError("OPENAI_API_KEY is not set and no .tactus/config.yml key was found.")
-    configure_lm("openai/gpt-4o-mini", temperature=0.0)
+    configure_lm("openai/gpt-6-luna", temperature=0.0)
 
     user_message = (
         "From the provided forecast discussion text, extract the KEY MESSAGES bullets "
@@ -168,7 +168,7 @@ def main() -> None:
     agent = create_dspy_agent(
         "long_pack_agent",
         {
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "context": "long_context",
         },
         registry=builder.registry,

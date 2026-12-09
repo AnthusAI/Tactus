@@ -133,7 +133,7 @@ def _run_variant(
     agent = create_dspy_agent(
         title.lower().replace(" ", "_") + "_agent",
         {
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "context": title.lower().replace(" ", "_"),
         },
         registry=builder.registry,
@@ -145,7 +145,7 @@ def _run_variant(
 def main() -> None:
     if not ensure_openai_api_key_from_config():
         raise RuntimeError("OPENAI_API_KEY is not set and no .tactus/config.yml key was found.")
-    configure_lm("openai/gpt-4o-mini", temperature=0.0)
+    configure_lm("openai/gpt-6-luna", temperature=0.0)
 
     wfo = "MFL"
     user_message = (

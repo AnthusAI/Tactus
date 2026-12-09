@@ -100,7 +100,7 @@ class TactusLSPHandler:
             {
                 "label": "agent",
                 "kind": 3,
-                "insertText": 'agent("${1:agent_name}", {\n\tprovider = "${2:openai}",\n\tmodel = "${3:gpt-4o}",\n\tsystem_prompt = "${4:You are helpful}"\n})',
+                "insertText": 'agent("${1:agent_name}", {\n\tprovider = "${2:openai}",\n\tmodel = "${3:gpt-6-luna}",\n\tsystem_prompt = "${4:You are helpful}"\n})',
                 "insertTextFormat": 2,
                 "documentation": "Define an agent",
             },

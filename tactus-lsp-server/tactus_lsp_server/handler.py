@@ -99,7 +99,7 @@ class TactusLSPHandler:
             {
                 "label": "Agent",
                 "kind": 3,  # Function
-                "insertText": 'Agent {\n\tmodel = "${1:openai/gpt-4o-mini}",\n\tsystem_prompt = "${2:You are helpful}",\n\ttools = {${3:}}\n}',
+                "insertText": 'Agent {\n\tmodel = "${1:openai/gpt-6-luna}",\n\tsystem_prompt = "${2:You are helpful}",\n\ttools = {${3:}}\n}',
                 "insertTextFormat": 2,  # Snippet
                 "documentation": "Define an LLM-powered agent",
             },
@@ -267,7 +267,7 @@ class TactusLSPHandler:
                     },
                     {
                         "label": "model",
-                        "documentation": "Model name (gpt-4o, claude-opus-4-5, etc.)",
+                        "documentation": "Model name (gpt-6-luna, claude-opus-4-5, etc.)",
                     },
                     {"label": "system_prompt", "documentation": "System prompt for the agent"},
                     {"label": "tools", "documentation": "Array of tools available to agent"},
