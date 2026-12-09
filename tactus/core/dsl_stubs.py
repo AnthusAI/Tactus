@@ -480,7 +480,7 @@ def create_dsl_stubs(
     class ReactiveRuleNamespace:
         """The On namespace: On.event "name" { source = ..., when = ..., handle = ... }."""
 
-        lua_readable_attribute_names = frozenset({"event"})
+        lua_readable_attribute_names = frozenset({"event", "timer", "silence"})
 
         def event(self, rule_name=None):
             if not isinstance(rule_name, str) or not rule_name:
@@ -512,6 +512,58 @@ def create_dsl_stubs(
                 )
 
             return register_event_rule
+
+        def timer(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.timer requires a rule name: On.timer "name" { ... }')
+
+            def register_timer_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.timer "{rule_name}" requires a configuration table')
+                rule_handler = rule_config["handle"]
+                if not callable(rule_handler):
+                    raise TypeError(f'On.timer "{rule_name}" requires a handle function')
+                builder.register_reactive_timer_rule(
+                    {
+                        "name": rule_name,
+                        "configuration": {
+                            field_name: rule_config[field_name]
+                            for field_name in ("every", "at", "timezone")
+                            if rule_config[field_name] is not None
+                        },
+                        "handle": rule_handler,
+                    }
+                )
+
+            return register_timer_rule
+
+        def silence(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.silence requires a rule name: On.silence "name" { ... }')
+
+            def register_silence_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.silence "{rule_name}" requires a configuration table')
+                rule_handler = rule_config["handle"]
+                rule_condition = rule_config["when"]
+                if not callable(rule_handler):
+                    raise TypeError(f'On.silence "{rule_name}" requires a handle function')
+                if rule_condition is not None and not callable(rule_condition):
+                    raise TypeError(
+                        f'On.silence "{rule_name}": a Lua boolean was passed where a matcher or '
+                        "function is expected. Use when = function(event) ... end."
+                    )
+                builder.register_reactive_silence_rule(
+                    {
+                        "name": rule_name,
+                        "source": rule_config["source"],
+                        "after": rule_config["after"],
+                        "when": rule_condition,
+                        "handle": rule_handler,
+                    }
+                )
+
+            return register_silence_rule
 
     def _task(name_or_config=None, config=None):
         """

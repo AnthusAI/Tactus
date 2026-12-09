@@ -3,6 +3,7 @@
 import collections
 import logging
 import threading
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -12,6 +13,8 @@ from tactus.core.exceptions import (
     ProcedureWaitingForTime,
 )
 from tactus.reactive.event_inbox import EventInbox
+from tactus.reactive.reactive_scheduler import ReactiveScheduler, ScheduledFiring
+from tactus.reactive.timer_fire_hook import TimerFireAuthorizer, allow_every_timer_fire
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +47,13 @@ class ReactiveSessionState:
     stop_requested: threading.Event = field(default_factory=threading.Event)
     loop_started: threading.Event = field(default_factory=threading.Event)
     in_flight_event: Optional[dict[str, Any]] = None
+    procedure_clock: Callable[[], float] = time.time
+    authorize_timer_fire: TimerFireAuthorizer = allow_every_timer_fire
+    timer_cursor_store: Optional[Any] = None
+    in_flight_firing: Optional[ScheduledFiring] = None
+    fired_timer_count: int = 0
+    fired_silence_count: int = 0
+    denied_timer_fire_count: int = 0
     handled_event_count: int = 0
     unmatched_event_count: int = 0
     failed_handler_count: int = 0
@@ -69,6 +79,7 @@ class ReactiveEventLoop:
         clear_accumulators_after_handler: Callable[[], None],
         when_nothing_matches: str = "archive",
         run_conflict: str = "all",
+        scheduler: Optional[ReactiveScheduler] = None,
     ):
         self.rules = rules
         self.session_state = session_state
@@ -78,20 +89,87 @@ class ReactiveEventLoop:
         self.clear_accumulators_after_handler = clear_accumulators_after_handler
         self.when_nothing_matches = when_nothing_matches
         self.run_conflict = run_conflict
+        self.scheduler = scheduler
 
     def run_until_stopped(self) -> None:
         session_state = self.session_state
+        if self.scheduler is not None:
+            self.scheduler.start()
         session_state.loop_started.set()
         while not session_state.stop_requested.is_set():
+            if session_state.in_flight_event is None and self._fire_due_rule_if_any():
+                continue
             event = session_state.in_flight_event
             if event is None:
-                event = session_state.inbox.next(timeout_seconds=None)
+                event = session_state.inbox.next(
+                    timeout_seconds=self._seconds_until_next_deadline()
+                )
                 if event is None:
                     if session_state.inbox.is_closed():
                         return
                     continue
                 session_state.in_flight_event = event
+                self._note_arrival_for_silence_rules(event, session_state.procedure_clock())
             self._handle_event_to_completion(event)
+
+    def _seconds_until_next_deadline(self) -> Optional[float]:
+        if self.scheduler is None:
+            return None
+        return self.scheduler.seconds_until_next_deadline(self.session_state.procedure_clock())
+
+    def _note_arrival_for_silence_rules(self, event: dict[str, Any], arrived_at: float) -> None:
+        if self.scheduler is not None:
+            self.scheduler.observe_event(event, self.convert_event_for_lua(event), arrived_at)
+
+    def _fire_due_rule_if_any(self) -> bool:
+        session_state = self.session_state
+        if self.scheduler is None:
+            return False
+        firing = session_state.in_flight_firing
+        if firing is None:
+            firing = self.scheduler.next_due_firing(session_state.procedure_clock())
+            if firing is None:
+                return False
+            session_state.in_flight_firing = firing
+        self._run_firing_to_completion(firing)
+        return True
+
+    def _run_firing_to_completion(self, firing: ScheduledFiring) -> None:
+        session_state = self.session_state
+        if firing.authorization is None:
+            firing.authorization = session_state.authorize_timer_fire(
+                {"kind": firing.kind, "rule_name": firing.rule_name, **firing.payload}
+            )
+        try:
+            if firing.authorization.allowed:
+                firing.handle(self.convert_event_for_lua(firing.payload))
+        except PAUSE_EXCEPTIONS:
+            raise
+        except Exception as handler_error:
+            logger.error(
+                "Reactive %s '%s' handler failed: %s",
+                firing.kind,
+                firing.rule_name,
+                handler_error,
+                exc_info=True,
+            )
+            session_state.failed_handler_count += 1
+            session_state.recent_handler_failures.append(repr(handler_error))
+        else:
+            self._count_firing(firing)
+        session_state.in_flight_firing = None
+        self.scheduler.record_firing_complete(firing)
+        self.clear_checkpoints_after_handler()
+        self.clear_accumulators_after_handler()
+
+    def _count_firing(self, firing: ScheduledFiring) -> None:
+        session_state = self.session_state
+        if not firing.authorization.allowed:
+            session_state.denied_timer_fire_count += 1
+        elif firing.kind == "timer":
+            session_state.fired_timer_count += 1
+        else:
+            session_state.fired_silence_count += 1
 
     def _handle_event_to_completion(self, event: dict[str, Any]) -> None:
         session_state = self.session_state

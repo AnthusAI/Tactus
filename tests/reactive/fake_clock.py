@@ -10,3 +10,6 @@ class ManualClock:
 
     def advance(self, seconds: float) -> None:
         self.current_epoch_seconds += seconds
+
+    def move_to(self, epoch_seconds: float) -> None:
+        self.current_epoch_seconds = epoch_seconds

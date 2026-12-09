@@ -215,6 +215,8 @@ class ProcedureRegistry(BaseModel):
     reactive_inbox_config: dict[str, Any] = Field(default_factory=dict)
     reactive_event_rules: list[dict[str, Any]] = Field(default_factory=list)
     reactive_outbox_config: dict[str, Any] = Field(default_factory=dict)
+    reactive_timer_rules: list[dict[str, Any]] = Field(default_factory=list)
+    reactive_silence_rules: list[dict[str, Any]] = Field(default_factory=list)
 
     # Script mode support (top-level input/output without explicit main procedure)
     script_mode: bool = False
@@ -580,6 +582,30 @@ class RegistryBuilder:
             return
         self.registry.reactive_event_rules.append(rule)
 
+    def register_reactive_timer_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.timer rule after checking its schedule fields."""
+        from tactus.reactive.timer_schedule import describe_timer_configuration_problems
+
+        if rule["name"] in {existing["name"] for existing in self.registry.reactive_timer_rules}:
+            self._add_error(f"On.timer rule name '{rule['name']}' is declared more than once.")
+            return
+        for problem in describe_timer_configuration_problems(rule["configuration"]):
+            self._add_error(f"On.timer \"{rule['name']}\": {problem}")
+        self.registry.reactive_timer_rules.append(rule)
+
+    def register_reactive_silence_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.silence rule after checking its window fields."""
+        from tactus.reactive.timer_schedule import describe_silence_configuration_problems
+
+        if rule["name"] in {existing["name"] for existing in self.registry.reactive_silence_rules}:
+            self._add_error(f"On.silence rule name '{rule['name']}' is declared more than once.")
+            return
+        for problem in describe_silence_configuration_problems(
+            {"source": rule["source"], "after": rule["after"]}
+        ):
+            self._add_error(f"On.silence \"{rule['name']}\": {problem}")
+        self.registry.reactive_silence_rules.append(rule)
+
     def register_top_level_input(self, schema: dict) -> None:
         """Register top-level input schema for script mode."""
         self.registry.top_level_input_schema = schema
@@ -692,13 +718,15 @@ class RegistryBuilder:
             self.registry.reactive_inbox_config
             or self.registry.reactive_event_rules
             or self.registry.reactive_outbox_config
+            or self.registry.reactive_timer_rules
+            or self.registry.reactive_silence_rules
         )
         if declares_reactive_parts and self.registry.procedure_mode != "reactive":
             reactive_errors.append(
                 ValidationMessage(
                     level="error",
                     message=(
-                        "Inbox, Outbox and On.event declarations require "
+                        "Inbox, Outbox, On.event, On.timer and On.silence declarations require "
                         'Procedure { mode = "reactive" }.'
                     ),
                 )
@@ -722,6 +750,17 @@ class RegistryBuilder:
                         message=(
                             f"On.event \"{reactive_rule['name']}\" listens to source "
                             f"'{reactive_rule['source']}', which is not in Inbox sources."
+                        ),
+                    )
+                )
+        for silence_rule in self.registry.reactive_silence_rules:
+            if silence_rule["source"] not in accepted_sources:
+                reactive_errors.append(
+                    ValidationMessage(
+                        level="error",
+                        message=(
+                            f"On.silence \"{silence_rule['name']}\" watches source "
+                            f"'{silence_rule['source']}', which is not in Inbox sources."
                         ),
                     )
                 )

@@ -3256,13 +3256,39 @@ class TactusRuntime:
             clear_accumulators_after_handler=self._clear_per_handler_accumulators,
             when_nothing_matches=inbox_config.get("when_nothing_matches", "archive"),
             run_conflict=inbox_config.get("conflict", "all"),
+            scheduler=self._build_reactive_scheduler(session_state),
         )
         event_loop.run_until_stopped()
         return {
+            "fired_timer_count": session_state.fired_timer_count,
+            "fired_silence_count": session_state.fired_silence_count,
+            "denied_timer_fire_count": session_state.denied_timer_fire_count,
             "handled_event_count": session_state.handled_event_count,
             "unmatched_event_count": session_state.unmatched_event_count,
             "failed_handler_count": session_state.failed_handler_count,
         }
+
+    def _build_reactive_scheduler(self, session_state: Any) -> Any:
+        from tactus.reactive.reactive_scheduler import (
+            ReactiveScheduler,
+            silence_rule_from_registered,
+            timer_rule_from_registered,
+        )
+        from tactus.reactive.timer_cursor_store import MemoryTimerCursorStore
+
+        if session_state.timer_cursor_store is None:
+            session_state.timer_cursor_store = MemoryTimerCursorStore()
+        scheduler = ReactiveScheduler(
+            timer_rules=[
+                timer_rule_from_registered(rule) for rule in self.registry.reactive_timer_rules
+            ],
+            silence_rules=[
+                silence_rule_from_registered(rule) for rule in self.registry.reactive_silence_rules
+            ],
+            clock=session_state.procedure_clock,
+            cursor_store=session_state.timer_cursor_store,
+        )
+        return scheduler if scheduler.has_rules else None
 
     def _bind_reactive_outbox(self, session_state: Any) -> None:
         from tactus.reactive.outbox_dispatcher import OutboxDispatcher

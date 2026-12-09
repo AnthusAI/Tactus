@@ -344,6 +344,9 @@ class TactusDSLVisitor(LuaParserVisitor):
             if self._is_reactive_event_rule_call(context):
                 self._register_reactive_event_rule(context)
                 return self.visitChildren(context)
+            if self._is_reactive_schedule_rule_call(context):
+                self._register_reactive_schedule_rule(context)
+                return self.visitChildren(context)
 
             function_name = self._extract_function_name(context)
 
@@ -402,6 +405,23 @@ class TactusDSLVisitor(LuaParserVisitor):
             return
         self.builder.register_reactive_event_rule(
             {"name": rule_name, "source": rule_source, "when": None, "handle": None}
+        )
+
+    def _is_reactive_schedule_rule_call(self, function_call_context) -> bool:
+        get_text = getattr(function_call_context, "getText", None)
+        if not callable(get_text):
+            return False
+        return get_text().startswith(("On.timer", "On.silence"))
+
+    def _register_reactive_schedule_rule(self, function_call_context) -> None:
+        from tactus.reactive.schedule_rule_validation import register_schedule_rule_declaration
+
+        declaration_name = (
+            "On.timer" if function_call_context.getText().startswith("On.timer") else "On.silence"
+        )
+        call_arguments = self._extract_arguments(function_call_context)
+        register_schedule_rule_declaration(
+            declaration_name, call_arguments, self.builder, self._record_error
         )
 
     def _register_task_declaration(

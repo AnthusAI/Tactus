@@ -9,7 +9,10 @@ from typing import Any, Callable, Optional
 
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
-from tactus.reactive.adapter_selection import reactive_adapters_for_storage
+from tactus.reactive.adapter_selection import (
+    reactive_adapters_for_storage,
+    timer_cursor_store_for_storage,
+)
 from tactus.reactive.event_loop import ReactiveSessionState
 from tactus.reactive.outbound_sinks import OutboundSink
 from tactus.reactive.outbox_dispatcher import (
@@ -17,6 +20,7 @@ from tactus.reactive.outbox_dispatcher import (
     PreDispatchAuthorizer,
     allow_every_outbox_dispatch,
 )
+from tactus.reactive.timer_fire_hook import TimerFireAuthorizer, allow_every_timer_fire
 
 PAUSED_STATUSES = frozenset({"WAITING_FOR_HUMAN", "WAITING_FOR_CHILDREN", "WAITING_FOR_TIME"})
 
@@ -32,6 +36,9 @@ class RunningReactiveProcedure:
         retain_message_history_across_handlers: bool = False,
         run_name: Optional[str] = None,
         outbox_clock: Callable[[], float] = time.time,
+        procedure_clock: Callable[[], float] = time.time,
+        reactive_inbox: Optional[Any] = None,
+        authorize_timer_fire: TimerFireAuthorizer = allow_every_timer_fire,
         authorize_before_dispatch: PreDispatchAuthorizer = allow_every_outbox_dispatch,
         **runtime_options: Any,
     ):
@@ -43,9 +50,10 @@ class RunningReactiveProcedure:
         self._runtime_options.setdefault("storage_backend", MemoryStorage())
         self._runtime_options.setdefault("run_id", f"{procedure_id}-reactive")
         self._run_name = run_name or procedure_id
-        reactive_inbox, reactive_outbox = reactive_adapters_for_storage(
+        default_inbox, reactive_outbox = reactive_adapters_for_storage(
             self._runtime_options["storage_backend"], self._run_name
         )
+        reactive_inbox = reactive_inbox if reactive_inbox is not None else default_inbox
         self._outbox_dispatcher = OutboxDispatcher(
             outbox=reactive_outbox,
             clock=outbox_clock,
@@ -53,7 +61,13 @@ class RunningReactiveProcedure:
             on_denied_send=self._raise_outbox_denial_event,
         )
         self._session_state = ReactiveSessionState(
-            inbox=reactive_inbox, outbox_dispatcher=self._outbox_dispatcher
+            inbox=reactive_inbox,
+            outbox_dispatcher=self._outbox_dispatcher,
+            procedure_clock=procedure_clock,
+            authorize_timer_fire=authorize_timer_fire,
+            timer_cursor_store=timer_cursor_store_for_storage(
+                self._runtime_options["storage_backend"], self._run_name
+            ),
         )
         self._thread: Optional[threading.Thread] = None
         self._last_execution_result: Optional[dict[str, Any]] = None

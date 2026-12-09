@@ -9,6 +9,11 @@ from tactus.reactive.event_inbox import EventInbox, MemoryInbox
 from tactus.reactive.event_outbox import EventOutbox, MemoryOutbox
 from tactus.reactive.file_event_inbox import FileInbox
 from tactus.reactive.file_event_outbox import FileOutbox
+from tactus.reactive.timer_cursor_store import (
+    FileTimerCursorStore,
+    MemoryTimerCursorStore,
+    TimerCursorStore,
+)
 
 REACTIVE_STORAGE_SUBDIRECTORY = "reactive"
 UNSAFE_PATH_CHARACTERS = re.compile(r"[^A-Za-z0-9._-]")
@@ -30,3 +35,12 @@ def reactive_adapters_for_storage(
             FileOutbox(run_directory / "outbox.jsonl"),
         )
     return MemoryInbox(), MemoryOutbox()
+
+
+def timer_cursor_store_for_storage(storage_backend: Any, run_name: str) -> TimerCursorStore:
+    """Timer cursors persist beside the named run's inbox when storage is on disk."""
+    if isinstance(storage_backend, FileStorage):
+        return FileTimerCursorStore(
+            reactive_run_directory(storage_backend, run_name) / "timer_cursors.json"
+        )
+    return MemoryTimerCursorStore()
