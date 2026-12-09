@@ -379,30 +379,82 @@ class TactusDSLVisitor(LuaParserVisitor):
         return self.visitChildren(context)
 
     def _is_reactive_event_rule_call(self, function_call_context) -> bool:
-        get_text = getattr(function_call_context, "getText", None)
-        if not callable(get_text):
+        name_tokens = getattr(function_call_context, "NAME", None)
+        if not callable(name_tokens):
             return False
-        return get_text().startswith("On.event")
+        return [token.getText() for token in name_tokens()][:2] == ["On", "event"]
 
     def _register_reactive_event_rule(self, function_call_context) -> None:
+        argument_lists = function_call_context.args()
         call_arguments = self._extract_arguments(function_call_context)
         rule_name = call_arguments[0] if call_arguments else None
         rule_config = call_arguments[1] if len(call_arguments) > 1 else None
-        if not isinstance(rule_name, str) or not isinstance(rule_config, dict):
+        if not isinstance(rule_name, str) or not rule_name:
             self._record_error(
                 'On.event requires a rule name and a table: On.event "name" { ... }.',
                 declaration="On.event",
             )
             return
-        rule_source = rule_config.get("source")
-        if not isinstance(rule_source, str):
+        if not isinstance(rule_config, dict) or len(argument_lists) < 2:
             self._record_error(
-                f'On.event "{rule_name}" requires a string source.', declaration="On.event"
+                f'On.event "{rule_name}" requires a configuration table after its name.',
+                declaration="On.event",
             )
             return
-        self.builder.register_reactive_event_rule(
-            {"name": rule_name, "source": rule_source, "when": None, "handle": None}
+        table_context = argument_lists[1].tableconstructor()
+        if not self._validate_reactive_rule_fields(rule_name, rule_config, table_context):
+            return
+        from tactus.validation.rule_expression_reader import RuleExpressionReader
+
+        when_expression = self._table_field_expression(table_context, "when")
+        static_condition = RuleExpressionReader(self._parse_expression).read_when_expression(
+            when_expression, rule_name
         )
+        for problem in static_condition.problems:
+            self._record_error(problem, declaration="On.event")
+        if static_condition.problems:
+            return
+        self.builder.register_reactive_event_rule(
+            {
+                "name": rule_name,
+                "source": rule_config["source"],
+                "when": None,
+                "handle": None,
+                "condition_kind": static_condition.condition_kind,
+                "matcher": static_condition.matcher,
+            }
+        )
+
+    REACTIVE_RULE_FIELD_NAMES = frozenset({"source", "when", "handle"})
+
+    def _validate_reactive_rule_fields(self, rule_name, rule_config, table_context) -> bool:
+        declaration = "On.event"
+        if not isinstance(rule_config.get("source"), str):
+            self._record_error(f'On.event "{rule_name}" requires a string source.', declaration)
+            return False
+        unknown_names = sorted(set(rule_config) - self.REACTIVE_RULE_FIELD_NAMES)
+        if unknown_names:
+            self._record_error(
+                f'On.event "{rule_name}" has unknown field(s): {", ".join(map(str, unknown_names))}. '
+                "Allowed fields are source, when and handle.",
+                declaration,
+            )
+            return False
+        handle_expression = self._table_field_expression(table_context, "handle")
+        if handle_expression is None or handle_expression.functiondef() is None:
+            self._record_error(
+                f'On.event "{rule_name}" requires handle = function(event) ... end.', declaration
+            )
+            return False
+        return True
+
+    def _table_field_expression(self, table_context, field_name: str):
+        if table_context is None or table_context.fieldlist() is None:
+            return None
+        for field_context in table_context.fieldlist().field():
+            if field_context.NAME() is not None and field_context.NAME().getText() == field_name:
+                return field_context.exp(0)
+        return None
 
     def _register_task_declaration(
         self,
