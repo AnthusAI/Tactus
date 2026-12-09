@@ -28,6 +28,7 @@ def allow_every_outbox_dispatch(message: dict[str, Any]) -> DispatchAuthorizatio
 
 PreDispatchAuthorizer = Callable[[dict[str, Any]], DispatchAuthorization]
 DeniedSendHandler = Callable[[dict[str, Any], DispatchAuthorization], None]
+DispatchedSendHandler = Callable[[dict[str, Any]], None]
 
 
 class OutboxDispatcher:
@@ -44,11 +45,13 @@ class OutboxDispatcher:
         clock: Callable[[], float] = time.time,
         authorize_before_dispatch: PreDispatchAuthorizer = allow_every_outbox_dispatch,
         on_denied_send: Optional[DeniedSendHandler] = None,
+        on_dispatched_send: Optional[DispatchedSendHandler] = None,
     ):
         self.outbox: EventOutbox = outbox if outbox is not None else MemoryOutbox()
         self._clock = clock
         self.authorize_before_dispatch = authorize_before_dispatch
         self.on_denied_send = on_denied_send
+        self.on_dispatched_send = on_dispatched_send
         self._pace_seconds_by_channel: dict[str, float] = {}
         self._channels_declared = False
         self._sinks: list[OutboundSink] = []
@@ -168,6 +171,11 @@ class OutboxDispatcher:
         self._deliver_to_sinks(queued_message)
         self.outbox.record_dispatched(queued_message, self._clock())
         self.dispatched_message_count += 1
+        if self.on_dispatched_send is not None:
+            try:
+                self.on_dispatched_send(queued_message)
+            except Exception as dispatched_handler_error:
+                logger.error("Dispatched-send handler failed: %s", dispatched_handler_error)
 
     def _settle_denied_message(
         self, queued_message: dict[str, Any], authorization: DispatchAuthorization

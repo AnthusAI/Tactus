@@ -149,6 +149,8 @@ TaskDeclaration.model_rebuild()
 
 
 REACTIVE_PROCEDURE_MODES = frozenset({"standard", "reactive"})
+OUTBOX_EVENT_SOURCE = "outbox"
+SEND_DENIED_EVENT_KIND = "send_denied"
 
 
 class ProcedureRegistry(BaseModel):
@@ -715,7 +717,10 @@ class RegistryBuilder:
             )
             return reactive_errors
         for reactive_rule in self.registry.reactive_event_rules:
-            if reactive_rule["source"] not in accepted_sources:
+            if (
+                reactive_rule["source"] not in accepted_sources
+                and reactive_rule["source"] != OUTBOX_EVENT_SOURCE
+            ):
                 reactive_errors.append(
                     ValidationMessage(
                         level="error",

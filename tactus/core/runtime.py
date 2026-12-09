@@ -3232,6 +3232,11 @@ class TactusRuntime:
         session_state.accepted_sources = frozenset(inbox_config.get("sources", []))
         session_state.inbox.configure(dedupe_by=inbox_config.get("dedupe_by"))
         self._bind_reactive_outbox(session_state)
+        session_state.policy_gate.attach(
+            self.policy_decision_point
+            if hasattr(self.policy_decision_point, "layer_decision_points")
+            else None
+        )
 
         main_declaration = self.registry.named_procedures.get("main")
         if main_declaration is not None and main_declaration["function"] is not None:
@@ -3257,7 +3262,10 @@ class TactusRuntime:
             when_nothing_matches=inbox_config.get("when_nothing_matches", "archive"),
             run_conflict=inbox_config.get("conflict", "all"),
         )
-        event_loop.run_until_stopped()
+        try:
+            event_loop.run_until_stopped()
+        finally:
+            session_state.policy_gate.stop_pruning()
         return {
             "handled_event_count": session_state.handled_event_count,
             "unmatched_event_count": session_state.unmatched_event_count,
@@ -3268,7 +3276,10 @@ class TactusRuntime:
         from tactus.reactive.outbox_dispatcher import OutboxDispatcher
 
         if session_state.outbox_dispatcher is None:
-            session_state.outbox_dispatcher = OutboxDispatcher()
+            session_state.outbox_dispatcher = OutboxDispatcher(
+                authorize_before_dispatch=session_state.policy_gate.authorize_outbox_dispatch,
+                on_dispatched_send=session_state.policy_gate.record_outbox_dispatched,
+            )
             session_state.outbox_dispatcher.start()
         session_state.outbox_dispatcher.configure_channels(
             self.registry.reactive_outbox_config.get("channels", {})

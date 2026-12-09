@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1 and B2 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. The dispatch-time policy check on `outbox.send` is a single hook that allows everything until B5 connects Dogwood. Everything else on this page (matchers, timers, silence rules, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestones B1 and B2 are in. B1: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. B2: `Inbox` `dedupe_by` and `Inbox.archived({since = ...})`, `Outbox` channels with pacing, `Outbox.send` with idempotence by `id`, local outbound sinks, file-backed named runs that survive restarts, `running.on_outbound`, `tactus run --reactive --name`, `tactus send`, and `tactus run --reactive --events -`. B5: the Dogwood actions `event.receive`, `timer.fire` and `outbox.send`, dispatch-time enforcement with denied-send events, and window-based pruning of policy history. Everything else on this page (matchers, timers, silence rules, `tactus inbox`) is still planned; the `timer.fire` check exists as `ReactivePolicyGate.authorize_timer_firing` for the timer scheduler to call. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -304,7 +304,7 @@ Sending to a channel that `Outbox` did not declare, or leaving out a required fi
 
 Dispatched messages go to the run's local sinks: any callbacks registered with `running.on_outbound`, the terminal (`tactus run --reactive` prints one JSON line per message to standard output), and an optional file (`--outbound-file PATH` appends one JSON line per message). With no sink registered, messages are written to the log.
 
-At dispatch time the message is checked against policy as the action `outbox.send`. If it is denied, it is not sent, it is archived with the id of the denying rule, and a new event with `source = "outbox"` enters the inbox so a rule can react. Outbox messages are delivered to whatever consumes them: a callback (`on_outbound`), the terminal, or a queue. The runtime never sends mail itself.
+At dispatch time the message is checked against policy as the action `outbox.send`; both the author and the operator layer must allow it. If it is denied, it is not sent and it is archived with the ids of the denying rules and the layer explanation (`denying_rule_id`, `denial_reason`). A new event enters the inbox with `source = "outbox"`, `kind = "send_denied"`, `message_id`, `channel`, `to`, `denying_rule_id` and `reason`, so a rule can react. A rule may listen to `source = "outbox"` without listing `outbox` in `Inbox.sources`; the source is internal and front doors cannot send it. Outbox messages are delivered to whatever consumes them: a callback (`on_outbound`), the terminal, or a queue. The runtime never sends mail itself.
 
 Direct tool calls still work as before. A handler may call `send_email{...}` as a tool, and that call is governed by its own `send_email` policy action, immediately, with no pacing or queue. Use `Outbox.send` when you want pacing, deduplication and dispatch-time policy.
 
@@ -399,8 +399,10 @@ Reactive procedures are governed by [Dogwood policy](POLICY.md) like any other. 
 | Action | When it is decided or recorded | Input fields |
 | --- | --- | --- |
 | `event.receive` | When an event is accepted, before any handler runs. | `source`, `kind` |
-| `timer.fire` | When a timer or silence rule fires, before its handler runs. | `name` |
-| `outbox.send` | When the outbox is about to dispatch a message, not when a handler queues it. | `channel`, `to` |
+| `timer.fire` | When a timer or silence rule fires, before its handler runs. A denial skips the handler. | `name`, `kind` (`"timer"` or `"silence"`) |
+| `outbox.send` | When the outbox is about to dispatch a message, not when a handler queues it. | `channel`, `id`, `to`, `subject`, `body_length` |
+
+`event.receive` is recorded and never refused. The other two are decided, and their `response` is recorded when the timer handler is about to run or after the message is delivered, so rules can count what really happened.
 
 The example's policy limits the outbox to three sends a day and blocks sends shortly after an untrusted event:
 
@@ -427,7 +429,7 @@ Because the outbox is paced, four queued messages dispatch one minute apart: the
 
 ### History stays bounded
 
-A procedure that runs for months would accumulate unlimited policy history. In reactive mode Tactus prunes events older than the longest `within` window in the author and operator policies, plus a safety margin, and rebuilds the authorizer from what is left. Verdicts are identical to those from the full history. A rule with no `within` window cannot be pruned: Tactus warns when the procedure loads and keeps the full history.
+A procedure that runs for months would accumulate unlimited policy history. In reactive mode Tactus prunes events older than the longest `within` window in the author and operator policies, plus a safety margin, and rebuilds the authorizer from what is left. Verdicts are identical to those from the full history. Pruning runs every five minutes, rebuilds each layer's history under its lock, and compacts the stored policy events (the run's `policy-events.jsonl` file, or the in-memory list). A rule with no readable `within` window cannot be pruned: Tactus warns when the procedure loads and keeps the full history. See [Bounded history for always-on procedures](POLICY.md#bounded-history-for-always-on-procedures).
 
 ## Stopping and restarting
 
@@ -441,4 +443,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and B2 (inbox, outbox, front doors) has landed too; matchers, timers, silence rules, `tactus inbox` and the Dogwood policy actions do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, B2 (inbox, outbox, front doors) has landed, and B5 (the Dogwood policy actions and history pruning) has landed; matchers, timers, silence rules and `tactus inbox` do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.

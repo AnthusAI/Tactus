@@ -8,15 +8,13 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from tactus.adapters.memory import MemoryStorage
+from tactus.core.registry import OUTBOX_EVENT_SOURCE, SEND_DENIED_EVENT_KIND
 from tactus.core.runtime import TactusRuntime
 from tactus.reactive.adapter_selection import reactive_adapters_for_storage
 from tactus.reactive.event_loop import ReactiveSessionState
 from tactus.reactive.outbound_sinks import OutboundSink
-from tactus.reactive.outbox_dispatcher import (
-    OutboxDispatcher,
-    PreDispatchAuthorizer,
-    allow_every_outbox_dispatch,
-)
+from tactus.reactive.outbox_dispatcher import OutboxDispatcher, PreDispatchAuthorizer
+from tactus.reactive.policy_gate import ReactivePolicyGate
 
 PAUSED_STATUSES = frozenset({"WAITING_FOR_HUMAN", "WAITING_FOR_CHILDREN", "WAITING_FOR_TIME"})
 
@@ -32,7 +30,7 @@ class RunningReactiveProcedure:
         retain_message_history_across_handlers: bool = False,
         run_name: Optional[str] = None,
         outbox_clock: Callable[[], float] = time.time,
-        authorize_before_dispatch: PreDispatchAuthorizer = allow_every_outbox_dispatch,
+        authorize_before_dispatch: Optional[PreDispatchAuthorizer] = None,
         **runtime_options: Any,
     ):
         self._source = source
@@ -46,14 +44,17 @@ class RunningReactiveProcedure:
         reactive_inbox, reactive_outbox = reactive_adapters_for_storage(
             self._runtime_options["storage_backend"], self._run_name
         )
+        policy_gate = ReactivePolicyGate()
         self._outbox_dispatcher = OutboxDispatcher(
             outbox=reactive_outbox,
             clock=outbox_clock,
-            authorize_before_dispatch=authorize_before_dispatch,
+            authorize_before_dispatch=authorize_before_dispatch
+            or policy_gate.authorize_outbox_dispatch,
             on_denied_send=self._raise_outbox_denial_event,
+            on_dispatched_send=policy_gate.record_outbox_dispatched,
         )
         self._session_state = ReactiveSessionState(
-            inbox=reactive_inbox, outbox_dispatcher=self._outbox_dispatcher
+            inbox=reactive_inbox, outbox_dispatcher=self._outbox_dispatcher, policy_gate=policy_gate
         )
         self._thread: Optional[threading.Thread] = None
         self._last_execution_result: Optional[dict[str, Any]] = None
@@ -150,11 +151,12 @@ class RunningReactiveProcedure:
     ) -> None:
         was_accepted = self._session_state.inbox.put(
             {
-                "source": "outbox",
-                "kind": "denied",
+                "source": OUTBOX_EVENT_SOURCE,
+                "kind": SEND_DENIED_EVENT_KIND,
                 "id": f"outbox-denied-{denied_message['id']}",
                 "channel": denied_message["channel"],
                 "message_id": denied_message["id"],
+                "to": denied_message.get("to"),
                 "denying_rule_id": authorization.denying_rule_id,
                 "reason": authorization.reason,
                 "received_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),

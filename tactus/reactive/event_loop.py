@@ -12,6 +12,7 @@ from tactus.core.exceptions import (
     ProcedureWaitingForTime,
 )
 from tactus.reactive.event_inbox import EventInbox
+from tactus.reactive.policy_gate import ReactivePolicyGate
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ class ReactiveSessionState:
 
     inbox: EventInbox
     outbox_dispatcher: Optional[Any] = None
+    policy_gate: ReactivePolicyGate = field(default_factory=ReactivePolicyGate)
     accepted_sources: Optional[frozenset[str]] = None
     stop_requested: threading.Event = field(default_factory=threading.Event)
     loop_started: threading.Event = field(default_factory=threading.Event)
@@ -91,6 +93,7 @@ class ReactiveEventLoop:
                         return
                     continue
                 session_state.in_flight_event = event
+                session_state.policy_gate.record_event_receipt(event)
             self._handle_event_to_completion(event)
 
     def _handle_event_to_completion(self, event: dict[str, Any]) -> None:
