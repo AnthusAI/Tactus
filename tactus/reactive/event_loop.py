@@ -32,6 +32,8 @@ class ReactiveEventRule:
     source: str
     handle: Callable[[Any], Any]
     when: Optional[Callable[[Any], Any]] = None
+    condition_kind: str = "always"
+    matcher: Optional[Any] = None
 
 
 @dataclass
@@ -47,6 +49,8 @@ class ReactiveSessionState:
     handled_event_count: int = 0
     unmatched_event_count: int = 0
     failed_handler_count: int = 0
+    event_rules: list = field(default_factory=list)
+    convert_event_for_lua: Optional[Callable[[dict[str, Any]], Any]] = None
     recent_handler_failures: collections.deque = field(
         default_factory=lambda: collections.deque(maxlen=RECENT_HANDLER_FAILURE_CAPACITY)
     )

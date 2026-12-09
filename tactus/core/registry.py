@@ -149,6 +149,33 @@ TaskDeclaration.model_rebuild()
 
 
 REACTIVE_PROCEDURE_MODES = frozenset({"standard", "reactive"})
+INBOX_FIELD_NAMES = frozenset({"sources", "dedupe_by", "when_nothing_matches", "conflict"})
+
+
+def reactive_inbox_problem(inbox_config: dict[str, Any]) -> Optional[str]:
+    """Describe what is wrong with an Inbox declaration, or None when it is valid."""
+    unknown_names = sorted(str(name) for name in set(inbox_config) - INBOX_FIELD_NAMES)
+    if unknown_names:
+        return (
+            f"Inbox has unknown field(s): {', '.join(unknown_names)}. "
+            f"Allowed fields are {', '.join(sorted(INBOX_FIELD_NAMES))}."
+        )
+    sources = inbox_config.get("sources")
+    if (
+        not isinstance(sources, list)
+        or not sources
+        or not all(isinstance(source_name, str) and source_name for source_name in sources)
+    ):
+        return "Inbox requires a non-empty sources list of strings."
+    dedupe_by = inbox_config.get("dedupe_by")
+    if dedupe_by is not None and (not isinstance(dedupe_by, str) or not dedupe_by):
+        return "Inbox dedupe_by must be the name of an event field, as a string."
+    nothing_matches = inbox_config.get("when_nothing_matches", "archive")
+    if nothing_matches not in ("archive", "drop"):
+        return 'Inbox when_nothing_matches must be "archive" or "drop".'
+    if inbox_config.get("conflict", "all") not in ("all", "first"):
+        return 'Inbox conflict must be "all" or "first".'
+    return None
 
 
 class ProcedureRegistry(BaseModel):
@@ -544,6 +571,10 @@ class RegistryBuilder:
         if self.registry.reactive_inbox_config:
             self._add_error("A reactive procedure has exactly one Inbox declaration.")
             return
+        inbox_problem = reactive_inbox_problem(inbox_config)
+        if inbox_problem:
+            self._add_error(inbox_problem)
+            return
         self.registry.reactive_inbox_config = inbox_config
 
     def register_reactive_outbox(self, outbox_config: dict[str, Any]) -> None:
@@ -686,6 +717,14 @@ class RegistryBuilder:
         """Add a warning message."""
         self.validation_messages.append(ValidationMessage(level="warning", message=message))
 
+    def _reactive_rule_warnings(self) -> list[ValidationMessage]:
+        from tactus.reactive.rule_analysis import rule_analysis_warnings
+
+        return [
+            ValidationMessage(level="warning", message=warning_text)
+            for warning_text in rule_analysis_warnings(self.registry.reactive_event_rules)
+        ]
+
     def _reactive_declaration_errors(self) -> list[ValidationMessage]:
         reactive_errors: list[ValidationMessage] = []
         declares_reactive_parts = bool(
@@ -756,6 +795,7 @@ class RegistryBuilder:
             )
 
         validation_errors.extend(self._reactive_declaration_errors())
+        validation_warnings.extend(self._reactive_rule_warnings())
 
         # Note: With immediate agent creation, Procedures are optional.
         # Top-level code can execute directly without being wrapped in a Procedure.

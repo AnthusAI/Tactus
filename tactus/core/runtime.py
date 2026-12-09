@@ -3244,9 +3244,13 @@ class TactusRuntime:
                 source=rule["source"],
                 handle=rule["handle"],
                 when=rule["when"],
+                condition_kind=rule.get("condition_kind", "always"),
+                matcher=rule.get("matcher"),
             )
             for rule in self.registry.reactive_event_rules
         ]
+        session_state.event_rules = event_rules
+        session_state.convert_event_for_lua = self._convert_python_value_to_lua
         event_loop = ReactiveEventLoop(
             rules=event_rules,
             session_state=session_state,

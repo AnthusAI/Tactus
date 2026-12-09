@@ -477,6 +477,17 @@ def create_dsl_stubs(
                 raise RuntimeError("Outbox.send is only available in a reactive procedure")
             return _reactive_lua_binding.send_outbound_message(lua_table_to_dict(message))
 
+    from tactus.reactive.rule_matchers import FieldRef, matcher_stub_functions
+
+    _rule_condition_factories: list = []
+
+    def _rule_condition_factory():
+        if not _rule_condition_factories:
+            from tactus.reactive.rule_conditions import RuleConditionFactory
+
+            _rule_condition_factories.append(RuleConditionFactory(_runtime_context["sandbox"]))
+        return _rule_condition_factories[0]
+
     class ReactiveRuleNamespace:
         """The On namespace: On.event "name" { source = ..., when = ..., handle = ... }."""
 
@@ -496,18 +507,17 @@ def create_dsl_stubs(
                     raise TypeError(f'On.event "{rule_name}" requires a string source')
                 if not callable(rule_handler):
                     raise TypeError(f'On.event "{rule_name}" requires a handle function')
-                if rule_condition is not None and not callable(rule_condition):
-                    raise TypeError(
-                        f'On.event "{rule_name}": a Lua boolean was passed where a matcher or '
-                        "function is expected. Lua == is evaluated eagerly. "
-                        "Use when = function(event) ... end."
-                    )
+                condition_callable, condition_kind = _rule_condition_factory().build_condition(
+                    rule_name, rule_condition
+                )
                 builder.register_reactive_event_rule(
                     {
                         "name": rule_name,
                         "source": rule_source,
-                        "when": rule_condition,
+                        "when": condition_callable,
                         "handle": rule_handler,
+                        "condition_kind": condition_kind,
+                        "matcher": getattr(condition_callable, "matcher", None),
                     }
                 )
 
@@ -939,8 +949,12 @@ def create_dsl_stubs(
         """Matcher: contains value."""
         return ("contains", value)
 
-    def _equals(value: Any) -> tuple:
-        """Matcher: equals value."""
+    def _equals(value: Any, *event_rule_arguments: Any) -> Any:
+        """Spec matcher equals(value); with a value to compare, the event rule matcher."""
+        if event_rule_arguments:
+            from tactus.reactive.rule_matchers import build_leaf_matcher
+
+            return build_leaf_matcher("equals", value, *event_rule_arguments)
         return ("equals", value)
 
     def _matches(pattern: str) -> tuple:
@@ -2663,6 +2677,8 @@ def create_dsl_stubs(
         "Inbox": InboxNamespace(),
         "Outbox": OutboxNamespace(),
         "On": ReactiveRuleNamespace(),
+        "event": FieldRef(()),
+        **matcher_stub_functions(),
         "Task": _task,
         "IncludeTasks": _include_tasks,
         "Prompt": _prompt,
