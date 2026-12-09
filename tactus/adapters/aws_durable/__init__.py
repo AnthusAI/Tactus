@@ -28,6 +28,29 @@ from tactus.adapters.aws_durable.execution_context import (
     DurableExecutionContext,
 )
 from tactus.adapters.aws_durable.handler import create_durable_handler, run_procedure_durably
+from tactus.adapters.aws_durable.reactive_dynamodb_store import DynamoDbReactiveStore
+from tactus.adapters.aws_durable.reactive_forwarder import (
+    ForwardResult,
+    InboxForwarder,
+    lambda_callback_completer,
+)
+from tactus.adapters.aws_durable.reactive_handler import (
+    create_reactive_durable_handler,
+    run_reactive_procedure_durably,
+)
+from tactus.adapters.aws_durable.reactive_inbox import DurableInbox, StoreBackedOutbox
+from tactus.adapters.aws_durable.reactive_outbound_sinks import (
+    CallableOutboundSink,
+    DurableOutboundSink,
+    SqsOutboundSink,
+)
+from tactus.adapters.aws_durable.reactive_store import (
+    DurableInboxStore,
+    DurableOutboxStore,
+    InMemoryReactiveStore,
+    StoredInboxEvent,
+    WakeCallbackRecord,
+)
 from tactus.adapters.aws_durable.operations import (
     CheckpointRequest,
     DurableOperationRegistry,
@@ -47,7 +70,23 @@ __all__ = [
     "DurableProcedureFailedError",
     "DurableResultNotSerializableError",
     "DurableStepPayloadTooLargeError",
+    "CallableOutboundSink",
+    "DurableInbox",
+    "DurableInboxStore",
+    "DurableOutboundSink",
+    "DurableOutboxStore",
+    "DynamoDbReactiveStore",
+    "ForwardResult",
+    "InMemoryReactiveStore",
+    "InboxForwarder",
+    "SqsOutboundSink",
+    "StoreBackedOutbox",
+    "StoredInboxEvent",
+    "WakeCallbackRecord",
     "build_default_operation_registry",
     "create_durable_handler",
+    "create_reactive_durable_handler",
+    "lambda_callback_completer",
     "run_procedure_durably",
+    "run_reactive_procedure_durably",
 ]
