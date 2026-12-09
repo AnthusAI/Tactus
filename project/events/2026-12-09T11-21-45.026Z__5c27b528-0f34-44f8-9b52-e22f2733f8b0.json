@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5c27b528-0f34-44f8-9b52-e22f2733f8b0",
+  "issue_id": "tcts-a56ca758-4eea-4239-96ab-c4621a7b81ab",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:45.026Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Verify the docs against shipped behavior and sweep for drift",
+    "description": "Last task in the epic. After the runtime milestones and the other documentation tasks land: run every command and snippet in the new pages and chapters against the shipped code (local, mock mode, and the CDK demo against a real AWS account where Ryan allows it), fix each mismatch in the page that is wrong, and grep every repository for stale statements: anything calling these features planned or a preview after they shipped, any mention of Pi-durable or Chatticus, any use of \"conversation\" or \"work item\" for events, any limit stated in different words than docs/RUNNING_LONG.md, and any place Tactus is called alpha. Record the commands run and their results as a comment on the epic.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

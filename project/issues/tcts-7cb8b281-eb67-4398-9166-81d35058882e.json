@@ -1,0 +1,34 @@
+{
+  "id": "tcts-7cb8b281-eb67-4398-9166-81d35058882e",
+  "title": "Publish the long-running guide: one page for both tracks, limits and local-versus-AWS",
+  "description": "Repository AnthusAI/Tactus, docs/RUNNING_LONG.md linked from README.md and docs/README.md. A short orientation page that answers \"which of these do I want?\" so the two usage pages do not each have to.\n\nCover: the three ways a procedure runs long (a normal run with suspend/resume; a reactive procedure that keeps running while events arrive; either one on AWS durable Lambda); a decision table; the stated limits in one place (AWS 30,000 durable operations / 100 MB persisted / 1 MB per step result / 1,000 pause-resume requests; handlers run serially in arrival order; successor-execution rollover is future work); what changes and what does not when the same unchanged .tac moves from local to Lambda; the layer model (Lua sandbox, Dogwood policy in the runtime, optional Docker, optional AWS) and where each sits on Lambda; and the statement that Tactus core needs no AWS package. Include a diagram. Other tasks in this epic copy the limit wording from this page, so write it first.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:41.890513Z",
+  "updated_at": "2026-12-09T11:21:54.302446Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}
