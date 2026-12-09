@@ -1,6 +1,6 @@
 # Reactive procedures
 
-> **Status: planned surface.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Nothing here runs yet. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
+> **Status: partly implemented.** This page describes the reactive-procedure surface that lands in milestones B1 to B6 of epic `tcts-b5d473`. Milestone B1 is in: `Procedure { mode = "reactive" }`, `Inbox` (`sources`, `when_nothing_matches`, `conflict`), `On.event` rules with a plain-function `when`, `return Stop`, `tactus.start`, `running.send`, `running.stop`, and flat memory. Everything else on this page (matchers, `dedupe_by`, `Outbox`, timers, silence rules, the socket and JSONL front doors, `tactus inbox`, the new policy actions) is still planned. It is written first so that every table shape, command and message name is fixed before the implementation starts. [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) is the matching example; it is not in `examples/manifest.yml` until the surface exists.
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
@@ -109,7 +109,11 @@ Start -> Receive -> Match/Handle -> Archive -> Timers -> Outbox dispatch -> Stop
 
 **Handling is serial.** Events are handled one at a time in arrival order. A second event waits until the first event's rules have all finished. Handlers need no locking.
 
-**Handlers may pause.** A handler can call `Human.approve` or anything else that suspends a procedure. Core suspend and resume applies: the handler's checkpoints are kept while it waits, and cleared once it completes, so memory stays flat after tens of thousands of events.
+**Handlers may pause.** A handler can call `Human.approve` or anything else that suspends a procedure. Core suspend and resume applies: the handler's checkpoints are kept while it waits, and cleared once it completes, so memory stays flat after tens of thousands of events. In Python, a paused handle reports `running.paused_status` (for example `"WAITING_FOR_HUMAN"`), keeps the event in flight, and `running.resume()` continues from the saved checkpoints.
+
+**A failing handler does not stop the procedure.** If a handler raises, the failure is logged and counted, the event is finished, and the next event runs. A failed handler is not resumed, so its checkpoints are cleared along with its other per-handler state.
+
+**Nothing accumulates between events.** After each event Tactus clears the per-handler checkpoint log, the tool call history (`Tool.called`, `Tool.last_call` and the per-tool counts see only the current handler), the policy decisions recorded against tool calls, agent conversation history, and the cost events held by the log handler (their totals are kept). State you write with `State.set` or `State.append` is yours and is never cleared, so do not append to it forever. To keep agent conversation history across events, start with `retain_message_history_across_handlers=True`.
 
 ## Declaring the inbox
 
@@ -307,7 +311,7 @@ Procedure {
 }
 ```
 
-A reactive procedure has no body function and no `input`. `tactus validate` accepts the file, and `tactus run --reactive` (or `tactus.start`) starts it. A file with `Inbox` and `On.*` rules but no `mode = "reactive"` fails validation with a message that says so.
+A reactive procedure has no `input`, and its body function is optional: leave it out, or supply a function that runs once at startup before any event is handled. `tactus validate` accepts the file, and `tactus run --reactive` (or `tactus.start`) starts it. A file with `Inbox` and `On.*` rules but no `mode = "reactive"` fails validation with a message that says so.
 
 ## Front doors
 
@@ -329,7 +333,9 @@ running.stop()
 | `tactus.start(path)` | Loads and starts the procedure in the background and returns a handle. |
 | `running.send(event)` | Delivers one event (a dict). Returns once the event is accepted, not once it is handled. |
 | `running.on_outbound(callback)` | Calls `callback(message)` for every message the outbox dispatches. |
-| `running.stop()` | Stops the procedure; waits for the handler in flight. |
+| `running.stop()` | Stops the procedure; waits for the handler in flight, then returns the final execution result. |
+| `running.resume()` | Continues a procedure that paused inside a handler. |
+| `running.archived_events()` | The events no rule matched (the most recent 1000). |
 
 ### Named local socket
 
@@ -427,4 +433,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; until then none of the commands above exist. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the planned surface. The implementation arrives in B1 to B6 of epic `tcts-b5d473`; B1 (described in the status note at the top) has landed, and the other commands above do not exist yet. If this page and the shipped behaviour differ, fix the page in the same change.
