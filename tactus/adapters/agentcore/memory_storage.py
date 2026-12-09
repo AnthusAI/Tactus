@@ -6,8 +6,8 @@ procedure maps onto one session. Two kinds of record are written:
 - Snapshots of the whole procedure metadata, compressed. A snapshot too large for one event is split
   across several chunk events and becomes visible only when its commit event is written,
   so a reader never sees a half-written snapshot.
-- Policy events, one event each, so the Dogwood policy history is also an audit trail
-  that can be read back in order.
+- Host records (policy events, human requests and responses, child results), one event
+  each, so the Dogwood policy history is also an audit trail that can be read back in order.
 
 Verified against real AgentCore Memory (2026-12): one JSON payload is limited to 102,400
 bytes including its content wrapper, ListEvents returns newest events first, and events
@@ -103,7 +103,7 @@ class AgentCoreMemoryStorage:
         self._actor_id = actor_id
         self._client = client
         self._last_event_timestamp_milliseconds = 0
-        self._policy_event_sequence_by_session: Dict[str, int] = {}
+        self._record_sequence_by_session_and_type: Dict[tuple, int] = {}
         self._last_saved_document_by_session: Dict[str, str] = {}
 
     def _next_event_timestamp(self) -> float:
@@ -240,27 +240,34 @@ class AgentCoreMemoryStorage:
         procedure_metadata.state[key] = value
         self.save_procedure_metadata(procedure_id, procedure_metadata)
 
-    def append_policy_event(self, procedure_id: str, policy_event: Dict[str, Any]) -> None:
+    def append_record(self, procedure_id: str, record_type: str, record: Dict[str, Any]) -> None:
         session_identifier = session_identifier_for_procedure(procedure_id)
-        if session_identifier not in self._policy_event_sequence_by_session:
-            self._policy_event_sequence_by_session[session_identifier] = len(
-                self.load_policy_events(procedure_id)
+        sequence_key = (session_identifier, record_type)
+        if sequence_key not in self._record_sequence_by_session_and_type:
+            self._record_sequence_by_session_and_type[sequence_key] = len(
+                self.load_records(procedure_id, record_type)
             )
-        sequence_number = self._policy_event_sequence_by_session[session_identifier]
-        self._policy_event_sequence_by_session[session_identifier] = sequence_number + 1
+        sequence_number = self._record_sequence_by_session_and_type[sequence_key]
+        self._record_sequence_by_session_and_type[sequence_key] = sequence_number + 1
         self._create_event(
             session_identifier,
-            {"sequence_number": sequence_number, "record": policy_event},
-            {RECORD_TYPE_METADATA_KEY: POLICY_EVENT_RECORD_TYPE},
+            {"sequence_number": sequence_number, "record": record},
+            {RECORD_TYPE_METADATA_KEY: record_type},
         )
 
-    def load_policy_events(self, procedure_id: str) -> List[Dict[str, Any]]:
+    def load_records(self, procedure_id: str, record_type: str) -> List[Dict[str, Any]]:
         session_identifier = session_identifier_for_procedure(procedure_id)
-        policy_event_contents = [
+        contents = [
             self._content_of(event)
             for event in self._list_events(
-                session_identifier, RECORD_TYPE_METADATA_KEY, POLICY_EVENT_RECORD_TYPE
+                session_identifier, RECORD_TYPE_METADATA_KEY, record_type
             )
         ]
-        policy_event_contents.sort(key=lambda content: content["sequence_number"])
-        return [content["record"] for content in policy_event_contents]
+        contents.sort(key=lambda content: content["sequence_number"])
+        return [content["record"] for content in contents]
+
+    def append_policy_event(self, procedure_id: str, policy_event: Dict[str, Any]) -> None:
+        self.append_record(procedure_id, POLICY_EVENT_RECORD_TYPE, policy_event)
+
+    def load_policy_events(self, procedure_id: str) -> List[Dict[str, Any]]:
+        return self.load_records(procedure_id, POLICY_EVENT_RECORD_TYPE)

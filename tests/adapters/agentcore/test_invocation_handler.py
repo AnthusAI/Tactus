@@ -1,13 +1,12 @@
+import asyncio
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
 
-from tactus.adapters.agentcore.invocation_handler import (
-    ProcedureInvocationFailedError,
-    create_invocation_handler,
-)
+from tactus.adapters.agentcore.invocation_handler import create_invocation_handler
 from tactus.adapters.agentcore.runtime_app import build_runtime_app
 
 SUMMING_PROCEDURE = """
@@ -32,69 +31,222 @@ Procedure {
 }
 """
 
+APPROVAL_PROCEDURE = """
+Procedure {
+    function(input)
+        local approved = Human.approve({message = "Publish it?", timeout = 3600, default = false})
+        return { approved = approved }
+    end
+}
+"""
 
-@pytest.fixture
-def summing_procedure_path(tmp_path: Path) -> Path:
-    procedure_path = tmp_path / "summing.tac"
-    procedure_path.write_text(SUMMING_PROCEDURE)
+DEFER_PROCEDURE = """
+Procedure {
+    input = { resume_at = field.string{required = true} },
+    function(input)
+        Procedure.defer({key = "cooling-off", resume_at = input.resume_at, reason = "wait"})
+        return { done = true }
+    end
+}
+"""
+
+CHILDREN_PROCEDURE = """
+Procedure {
+    function(input)
+        local wait = Procedure.await_children({
+            mode = "all",
+            children = {
+                {id = "alpha", payload = {count = 3}},
+                {id = "beta", payload = {count = 4}},
+            },
+        })
+        local results = {}
+        for _, child in ipairs(wait.children) do
+            results[#results + 1] = child.status
+        end
+        return { statuses = results }
+    end
+}
+"""
+
+
+def write_procedure(directory: Path, name: str, source: str) -> Path:
+    procedure_path = directory / f"{name}.tac"
+    procedure_path.write_text(source)
     return procedure_path
 
 
-def test_invocation_returns_the_procedure_result(summing_procedure_path):
-    handler = create_invocation_handler(summing_procedure_path)
-    assert handler({"count": 10}, "session-one") == {"total": 55}
+class RecordingScheduler:
+    def __init__(self):
+        self.scheduled = []
+
+    def schedule_resume(self, runtime_session_id, resume_at):
+        self.scheduled.append((runtime_session_id, resume_at))
 
 
-def test_failed_procedure_raises(tmp_path):
-    failing_path = tmp_path / "failing.tac"
-    failing_path.write_text(FAILING_PROCEDURE)
-    with pytest.raises(ProcedureInvocationFailedError):
-        create_invocation_handler(failing_path)({}, "session-one")
+class RecordingChildStarter:
+    def __init__(self):
+        self.started = []
+
+    def start(self, parent_procedure_id, parent_session_id, child_reference):
+        self.started.append(child_reference["id"])
 
 
-def test_runtime_app_serves_invocations_and_ping(summing_procedure_path):
-    client = TestClient(build_runtime_app(summing_procedure_path))
-    assert client.get("/ping").json()["status"] in ("Healthy", "HealthyBusy")
-    response = client.post(
-        "/invocations",
-        content=json.dumps({"count": 4}),
-        headers={"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "session-two"},
-    )
-    assert response.status_code == 200
-    assert response.json() == {"total": 10}
+class RecordingParentNotifier:
+    def __init__(self):
+        self.notified = []
+
+    def notify_parent(self, parent_link, outcome):
+        self.notified.append((parent_link, outcome))
 
 
-def test_the_session_can_be_invoked_again(summing_procedure_path):
-    handler = create_invocation_handler(summing_procedure_path)
-    assert handler({"count": 3}, "session-three") == {"total": 6}
-    assert handler({"count": 5}, "session-three") == {"total": 15}
+def test_completed_outcome_carries_the_result(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "summing", SUMMING_PROCEDURE))
+    assert handler({"input": {"count": 10}}, "session-one") == {
+        "status": "COMPLETED",
+        "result": {"total": 55},
+    }
 
 
-def test_status_marks_completed_and_failed(tmp_path, summing_procedure_path, monkeypatch):
-    from tactus.adapters.agentcore import invocation_handler
-    from tactus.adapters.memory import MemoryStorage
-
-    shared_storage = MemoryStorage()
-    monkeypatch.setattr(invocation_handler, "build_storage_backend", lambda *_: shared_storage)
-    create_invocation_handler(summing_procedure_path)({"count": 2}, "ok-session")
-    assert shared_storage.load_procedure_metadata("summing-ok-session").status == "COMPLETED"
-
-    failing_path = tmp_path / "failing.tac"
-    failing_path.write_text(FAILING_PROCEDURE)
-    with pytest.raises(ProcedureInvocationFailedError):
-        create_invocation_handler(failing_path)({}, "bad-session")
-    assert shared_storage.load_procedure_metadata("failing-bad-session").status == "FAILED"
+def test_failed_procedure_reports_failed_outcome(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "failing", FAILING_PROCEDURE))
+    outcome = handler({}, "session-one")
+    assert outcome["status"] == "FAILED"
+    assert "deliberate failure" in outcome["error"]
 
 
-def test_concurrent_invocations_of_one_session_run_one_at_a_time(summing_procedure_path):
-    import asyncio
+def test_session_can_be_invoked_again(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "summing", SUMMING_PROCEDURE))
+    assert handler({"input": {"count": 3}}, "session-three")["result"] == {"total": 6}
+    assert handler({"input": {"count": 5}}, "session-three")["result"] == {"total": 15}
 
-    handler = create_invocation_handler(summing_procedure_path)
+
+def test_concurrent_invocations_of_one_session_run_one_at_a_time(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "summing", SUMMING_PROCEDURE))
 
     async def invoke_both():
         return await asyncio.gather(
-            handler.invoke_async({"count": 3}, "session-four"),
-            handler.invoke_async({"count": 4}, "session-four"),
+            handler.invoke_async({"input": {"count": 3}}, "session-four"),
+            handler.invoke_async({"input": {"count": 4}}, "session-four"),
         )
 
-    assert asyncio.run(invoke_both()) == [{"total": 6}, {"total": 10}]
+    results = asyncio.run(invoke_both())
+    assert [outcome["result"] for outcome in results] == [{"total": 6}, {"total": 10}]
+
+
+def test_human_request_suspends_and_a_response_resumes(tmp_path):
+    notified = []
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "approval", APPROVAL_PROCEDURE),
+        human_request_notifiers=[notified.append],
+    )
+    waiting = handler({}, "session-human")
+    assert waiting["status"] == "WAITING_FOR_HUMAN"
+    request = waiting["request"]
+    assert request["message"] == "Publish it?"
+    assert request["expires_at"] is not None
+    assert len(notified) == 1
+
+    still_waiting = handler({"resume": []}, "session-human")
+    assert still_waiting["status"] == "WAITING_FOR_HUMAN"
+    assert len(notified) == 1
+
+    resumed = handler(
+        {
+            "resume": [
+                {"kind": "human_response", "request_id": request["request_id"], "value": True}
+            ]
+        },
+        "session-human",
+    )
+    assert resumed == {"status": "COMPLETED", "result": {"approved": True}}
+
+
+def test_human_request_timeout_uses_the_default_value(tmp_path):
+    current_time = [datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)]
+    scheduler = RecordingScheduler()
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "approval", APPROVAL_PROCEDURE),
+        resume_scheduler=scheduler,
+        clock=lambda: current_time[0],
+    )
+    waiting = handler({}, "session-timeout")
+    assert waiting["status"] == "WAITING_FOR_HUMAN"
+    assert scheduler.scheduled[0][1] == current_time[0] + timedelta(hours=1)
+
+    current_time[0] += timedelta(hours=2)
+    resumed = handler({"resume": []}, "session-timeout")
+    assert resumed == {"status": "COMPLETED", "result": {"approved": False}}
+
+
+def test_defer_waits_for_time_and_schedules_the_resume(tmp_path):
+    scheduler = RecordingScheduler()
+    resume_at = datetime.now(timezone.utc) + timedelta(hours=2)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "deferring", DEFER_PROCEDURE), resume_scheduler=scheduler
+    )
+    waiting = handler(
+        {"input": {"resume_at": resume_at.isoformat().replace("+00:00", "Z")}}, "session-time"
+    )
+    assert waiting["status"] == "WAITING_FOR_TIME"
+    assert waiting["continuation_key"] == "cooling-off"
+    assert scheduler.scheduled[0][0] == "session-time"
+    assert abs((scheduler.scheduled[0][1] - resume_at).total_seconds()) < 1
+
+
+def test_defer_completes_once_due(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "deferring", DEFER_PROCEDURE))
+    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
+    assert handler({"input": {"resume_at": past}}, "session-due")["result"] == {"done": True}
+
+
+def test_children_start_once_and_results_resume_the_parent(tmp_path):
+    child_starter = RecordingChildStarter()
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "parenting", CHILDREN_PROCEDURE), child_starter=child_starter
+    )
+    waiting = handler({}, "session-parent")
+    assert waiting["status"] == "WAITING_FOR_CHILDREN"
+    assert child_starter.started == ["alpha", "beta"]
+
+    partly = handler(
+        {"resume": [{"kind": "child_result", "id": "alpha", "status": "succeeded", "result": 6}]},
+        "session-parent",
+    )
+    assert partly["status"] == "WAITING_FOR_CHILDREN"
+    assert child_starter.started == ["alpha", "beta"]
+
+    finished = handler(
+        {"resume": [{"kind": "child_result", "id": "beta", "status": "failed", "error": "boom"}]},
+        "session-parent",
+    )
+    assert finished == {"status": "COMPLETED", "result": {"statuses": ["succeeded", "failed"]}}
+
+
+def test_child_run_notifies_its_parent_when_it_finishes(tmp_path):
+    notifier = RecordingParentNotifier()
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "summing", SUMMING_PROCEDURE), parent_notifier=notifier
+    )
+    parent = {"runtime_arn": "arn:runtime", "session_id": "parent-session", "child_id": "alpha"}
+    handler({"input": {"count": 3}, "parent": parent}, "child-session")
+    assert notifier.notified[0][0] == parent
+    assert notifier.notified[0][1]["result"] == {"total": 6}
+
+
+def test_unknown_resume_event_is_rejected(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "summing", SUMMING_PROCEDURE))
+    with pytest.raises(ValueError):
+        handler({"resume": [{"kind": "nonsense"}]}, "session-bad")
+
+
+def test_runtime_app_serves_invocations_and_ping(tmp_path):
+    client = TestClient(build_runtime_app(write_procedure(tmp_path, "summing", SUMMING_PROCEDURE)))
+    assert client.get("/ping").json()["status"] in ("Healthy", "HealthyBusy")
+    response = client.post(
+        "/invocations",
+        content=json.dumps({"input": {"count": 4}}),
+        headers={"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "session-two"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"status": "COMPLETED", "result": {"total": 10}}

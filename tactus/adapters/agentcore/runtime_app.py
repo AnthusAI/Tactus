@@ -2,26 +2,61 @@
 
 Set TACTUS_PROCEDURE_PATH to the procedure file packaged with the runtime. Set
 TACTUS_AGENTCORE_MEMORY_ID to keep checkpoints and policy history in an AgentCore Memory
-resource. The HTTP contract is the runtime's own: POST /invocations and GET /ping.
+resource. Set TACTUS_AGENTCORE_RUNTIME_ARN to let the procedure start children (await_children)
+and, with TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN, to schedule timers and request timeouts. The HTTP contract is the runtime's own: POST /invocations and GET /ping.
 
 Run it as the runtime entry point with: python -m tactus.adapters.agentcore.runtime_app
 """
 
+import asyncio
+import logging
 import os
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
-from tactus.adapters.agentcore.invocation_handler import create_invocation_handler
+from tactus.adapters.agentcore.invocation_handler import (
+    ProcedureInvocationHandler,
+    create_invocation_handler,
+)
+from tactus.adapters.agentcore.child_waits import (
+    AgentCoreRuntimeChildStarter,
+    ParentNotifier,
+)
+from tactus.adapters.agentcore.resume_scheduler import EventBridgeResumeScheduler
 
 PROCEDURE_PATH_ENVIRONMENT_VARIABLE = "TACTUS_PROCEDURE_PATH"
 MEMORY_ID_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_MEMORY_ID"
 REGION_ENVIRONMENT_VARIABLE = "AWS_REGION"
+RUNTIME_ARN_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_RUNTIME_ARN"
+SCHEDULER_ROLE_ARN_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN"
+
+logger = logging.getLogger(__name__)
 
 
 class RuntimeAppConfigurationError(RuntimeError):
     pass
+
+
+def accept_child_invocation(
+    app: BedrockAgentCoreApp,
+    invocation_handler: ProcedureInvocationHandler,
+    payload: dict,
+    runtime_session_id: str,
+) -> dict:
+    task_identifier = app.add_async_task(f"child-{runtime_session_id}")
+
+    async def run_to_completion() -> None:
+        try:
+            await invocation_handler.invoke_async(payload, runtime_session_id)
+        except Exception:
+            logger.exception("child run failed")
+        finally:
+            app.complete_async_task(task_identifier)
+
+    asyncio.get_running_loop().create_task(run_to_completion())
+    return {"status": "ACCEPTED"}
 
 
 def build_runtime_app(
@@ -29,15 +64,28 @@ def build_runtime_app(
     *,
     memory_id: Optional[str] = None,
     region_name: Optional[str] = None,
+    runtime_arn: Optional[str] = None,
+    scheduler_role_arn: Optional[str] = None,
 ) -> BedrockAgentCoreApp:
-    invocation_handler = create_invocation_handler(
-        procedure_path, memory_id=memory_id, region_name=region_name
-    )
+    handler_options: dict = {"memory_id": memory_id, "region_name": region_name}
+    if runtime_arn:
+        handler_options["child_starter"] = AgentCoreRuntimeChildStarter(
+            runtime_arn, region_name=region_name
+        )
+        handler_options["parent_notifier"] = ParentNotifier(region_name=region_name)
+        if scheduler_role_arn:
+            handler_options["resume_scheduler"] = EventBridgeResumeScheduler(
+                runtime_arn, scheduler_role_arn, region_name=region_name
+            )
+    invocation_handler = create_invocation_handler(procedure_path, **handler_options)
     app = BedrockAgentCoreApp()
 
     @app.entrypoint
     async def entrypoint(payload: Any, context: Any) -> Any:
-        return await invocation_handler.invoke_async(payload or {}, context.session_id)
+        payload = payload or {}
+        if payload.get("parent") and not payload.get("resume"):
+            return accept_child_invocation(app, invocation_handler, payload, context.session_id)
+        return await invocation_handler.invoke_async(payload, context.session_id)
 
     return app
 
@@ -57,6 +105,8 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
         procedure_path,
         memory_id=environment.get(MEMORY_ID_ENVIRONMENT_VARIABLE),
         region_name=environment.get(REGION_ENVIRONMENT_VARIABLE),
+        runtime_arn=environment.get(RUNTIME_ARN_ENVIRONMENT_VARIABLE),
+        scheduler_role_arn=environment.get(SCHEDULER_ROLE_ARN_ENVIRONMENT_VARIABLE),
     )
 
 
