@@ -1,0 +1,62 @@
+{
+  "id": "tcts-a7d59f89-729d-4575-9951-2ccc7abe7ac6",
+  "title": "Programming Tactus: add reactive procedures and durable Lambda chapters",
+  "description": "Repository AnthusAI/Programming-Tactus. New chapters 27-reactive-procedures.qmd (Procedure mode, Inbox sources/dedupe/conflict, On.event with matchers and the function escape hatch with its caveats, On.timer, On.silence, Outbox and Outbox.send, serial handling, tests with Gherkin, inspecting rules with tactus inbox show/test) and 28-durable-lambda.qmd (the second execution context, how Human.*, Procedure.defer, await_children and sub-procedures map to callbacks, waits and invokes, keeping step results under 1 MB, deploy and teardown). Update chapter 11 (checkpointing: scoping replay per event), 12 (sub-procedures: child invocations on Lambda), 13 (HITL primitives: callback timeouts), 14 (omnichannel deployment: the three front doors), 19 (error handling: handler failures and the archive), 20 (deployment patterns: Lambda alongside containers), 15 (BDD reference: reactive steps) and 26 (policy: event.receive, timer.fire, outbox.send, pruning). Include one worked policy example with the three-per-24-hours send limit. Confirm the book builds and every snippet runs.\n\nReviewer reads: chapters 27 and 28.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a40d6b5c-0efa-40aa-8ebf-ca5da45265bb",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-7cb8b281-eb67-4398-9166-81d35058882e",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:43.999552Z",
+  "updated_at": "2026-12-09T11:22:10.116558Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}

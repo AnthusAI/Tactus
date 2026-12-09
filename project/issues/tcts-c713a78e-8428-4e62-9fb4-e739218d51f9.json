@@ -1,0 +1,62 @@
+{
+  "id": "tcts-c713a78e-8428-4e62-9fb4-e739218d51f9",
+  "title": "Tactus-web: publish durable Lambda and event-driven procedure pages",
+  "description": "Repository AnthusAI/Tactus-web. Add two pages to content/: durable-lambda.md (an unchanged procedure runs as a durable Lambda function; approval callbacks; what the limits are) and event-driven-procedures.md (procedures that keep running while events arrive: the refund desk, rules you can read and test, timers and silence rules, a paced outbox). Update content/features.md, human-in-the-loop.md (approval callback on Lambda), policy.md (rules that look back over a window, and that the runtime prunes history older than the longest window), guardrails.md and sandboxing.md (layer model on Lambda), index.md, getting-started.md, use-cases.md (add a support-desk use case), why-new-language.md and learn-more.md (links). Add a diagram component and story for the reactive loop (Start, Receive, Match, Handle, Archive, Timers, Outbox, Stop) following the existing diagrams pattern, and a second showing the forwarder Lambda, durable execution and queue from B7. Verify the site builds and the new pages are in navigation and search, and that site ingestion of Tactus-examples ignores deploy/.\n\nReviewer reads: the two new pages, rendered.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a40d6b5c-0efa-40aa-8ebf-ca5da45265bb",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-7cb8b281-eb67-4398-9166-81d35058882e",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:42.992162Z",
+  "updated_at": "2026-12-09T11:22:00.954240Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}
