@@ -39,6 +39,7 @@ class ReactiveSessionState:
     """State that outlives a single execution, so a paused handler can resume."""
 
     inbox: EventInbox
+    outbox_dispatcher: Optional[Any] = None
     accepted_sources: Optional[frozenset[str]] = None
     stop_requested: threading.Event = field(default_factory=threading.Event)
     loop_started: threading.Event = field(default_factory=threading.Event)
@@ -84,7 +85,7 @@ class ReactiveEventLoop:
         while not session_state.stop_requested.is_set():
             event = session_state.in_flight_event
             if event is None:
-                event = session_state.inbox.take_next_event(timeout_seconds=None)
+                event = session_state.inbox.next(timeout_seconds=None)
                 if event is None:
                     if session_state.inbox.is_closed():
                         return
@@ -110,7 +111,10 @@ class ReactiveEventLoop:
         self._finish_event()
 
     def _finish_event(self) -> None:
+        finished_event = self.session_state.in_flight_event
         self.session_state.in_flight_event = None
+        if finished_event is not None:
+            self.session_state.inbox.done(finished_event)
         self.clear_checkpoints_after_handler()
         self.clear_accumulators_after_handler()
 
