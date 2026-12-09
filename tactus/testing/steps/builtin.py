@@ -1117,17 +1117,22 @@ def register_event_rule_steps(registry: StepRegistry) -> None:
     """Register steps that assert a named On.event rule matches or misses a sample event."""
 
     registry.register(
-        r'the rule "(?P<rule>[^"]+)" should match the sample event (?P<event_json>\{.*\})\s*$',
+        r'the rule "(?P<rule>[^"]+)" should match the sample event (?P<event_json>\{.*\})',
         step_rule_matches_sample_event,
     )
 
     registry.register(
-        r'the rule "(?P<rule>[^"]+)" should (?:not match|miss) the sample event (?P<event_json>\{.*\})\s*$',
+        r'the rule "(?P<rule>[^"]+)" should not match the sample event (?P<event_json>\{.*\})',
         step_rule_misses_sample_event,
     )
 
     registry.register(
-        r'the rule "(?P<rule>[^"]+)" should explain that "(?P<leaf>[^"]+)" is (?P<verdict_word>true|false) for the sample event (?P<event_json>\{.*\})\s*$',
+        r'the rule "(?P<rule>[^"]+)" should miss the sample event (?P<event_json>\{.*\})',
+        step_rule_misses_sample_event,
+    )
+
+    registry.register(
+        r'the rule "(?P<rule>[^"]+)" should explain that "(?P<leaf>[^"]+)" is (?P<verdict_word>true|false) for the sample event (?P<event_json>\{.*\})',
         step_rule_explains_leaf_for_sample_event,
     )
 

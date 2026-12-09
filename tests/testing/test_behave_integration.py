@@ -125,3 +125,22 @@ def test_setup_behave_directory_creates_structure(tmp_path):
     assert (work_dir / "environment.py").exists()
     assert list(work_dir.glob("*.feature"))
     assert (work_dir / "steps").exists()
+
+
+def test_reactive_rule_steps_convert_to_parse_patterns_without_regex_leftovers():
+    from tactus.testing.behave_integration import BehaveStepsGenerator
+    from tactus.testing.steps.registry import StepRegistry
+    from tactus.testing.steps.builtin import register_event_rule_steps
+
+    generator = BehaveStepsGenerator()
+    registry = StepRegistry()
+    register_event_rule_steps(registry)
+    parse_patterns = [
+        generator._regex_to_parse_pattern(pattern.pattern) for pattern in registry._steps
+    ]
+    assert len(parse_patterns) == 4
+    for parse_pattern in parse_patterns:
+        assert "(?" not in parse_pattern
+        assert "$" not in parse_pattern
+        assert "\\" not in parse_pattern
+        assert parse_pattern.endswith("{event_json}")
