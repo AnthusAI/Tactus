@@ -42,8 +42,14 @@ def create_invocation_handler(
     source = procedure_path.read_text()
     procedure_name = procedure_path.stem
     storage_backend_by_session: Dict[str, Any] = {}
+    lock_by_session: Dict[str, asyncio.Lock] = {}
 
     async def invoke(payload: Dict[str, Any], runtime_session_id: str) -> Any:
+        session_lock = lock_by_session.setdefault(runtime_session_id, asyncio.Lock())
+        async with session_lock:
+            return await invoke_one_at_a_time(payload, runtime_session_id)
+
+    async def invoke_one_at_a_time(payload: Dict[str, Any], runtime_session_id: str) -> Any:
         storage_backend = storage_backend_by_session.get(runtime_session_id)
         if storage_backend is None:
             storage_backend = build_storage_backend(memory_id, region_name)

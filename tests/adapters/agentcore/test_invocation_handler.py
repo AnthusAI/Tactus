@@ -84,3 +84,17 @@ def test_status_marks_completed_and_failed(tmp_path, summing_procedure_path, mon
     with pytest.raises(ProcedureInvocationFailedError):
         create_invocation_handler(failing_path)({}, "bad-session")
     assert shared_storage.load_procedure_metadata("failing-bad-session").status == "FAILED"
+
+
+def test_concurrent_invocations_of_one_session_run_one_at_a_time(summing_procedure_path):
+    import asyncio
+
+    handler = create_invocation_handler(summing_procedure_path)
+
+    async def invoke_both():
+        return await asyncio.gather(
+            handler.invoke_async({"count": 3}, "session-four"),
+            handler.invoke_async({"count": 4}, "session-four"),
+        )
+
+    assert asyncio.run(invoke_both()) == [{"total": 6}, {"total": 10}]

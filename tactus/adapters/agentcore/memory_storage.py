@@ -3,7 +3,7 @@
 AgentCore Memory events are immutable and append-only, ordered per actor and session. A
 procedure maps onto one session. Two kinds of record are written:
 
-- Snapshots of the whole procedure metadata. A snapshot too large for one event is split
+- Snapshots of the whole procedure metadata, compressed. A snapshot too large for one event is split
   across several chunk events and becomes visible only when its commit event is written,
   so a reader never sees a half-written snapshot.
 - Policy events, one event each, so the Dogwood policy history is also an audit trail
@@ -14,11 +14,13 @@ bytes including its content wrapper, ListEvents returns newest events first, and
 cannot be updated.
 """
 
+import base64
 import hashlib
 import json
 import re
 import time
 import uuid
+import zlib
 from typing import Any, Dict, List, Optional
 
 from tactus.adapters.agentcore.metadata_codec import (
@@ -37,6 +39,8 @@ SNAPSHOT_RECORD_TYPE = "snapshot_chunk"
 SNAPSHOT_COMMIT_RECORD_TYPE = "snapshot_commit"
 POLICY_EVENT_RECORD_TYPE = "policy_event"
 SNAPSHOT_ID_METADATA_KEY = "snapshot_id"
+PLAIN_ENCODING = "json"
+COMPRESSED_ENCODING = "zlib+base64"
 
 
 class AgentCoreMemoryStorageError(RuntimeError):
@@ -55,7 +59,22 @@ def session_identifier_for_procedure(procedure_id: str) -> str:
 
 
 def split_text_into_chunks(text: str, character_budget: int) -> List[str]:
-    return [text[start : start + character_budget] for start in range(0, len(text), character_budget)] or [""]
+    return [
+        text[start : start + character_budget] for start in range(0, len(text), character_budget)
+    ] or [""]
+
+
+def encode_snapshot_text(document_text: str) -> str:
+    compressed_bytes = zlib.compress(document_text.encode("utf-8"), level=6)
+    return base64.b64encode(compressed_bytes).decode("ascii")
+
+
+def decode_snapshot_text(encoded_text: str, encoding: str) -> str:
+    if encoding == PLAIN_ENCODING:
+        return encoded_text
+    if encoding == COMPRESSED_ENCODING:
+        return zlib.decompress(base64.b64decode(encoded_text)).decode("utf-8")
+    raise AgentCoreMemoryStorageError(f"unknown snapshot encoding {encoding!r}")
 
 
 def _json_payload(content: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -85,6 +104,7 @@ class AgentCoreMemoryStorage:
         self._client = client
         self._last_event_timestamp_milliseconds = 0
         self._policy_event_sequence_by_session: Dict[str, int] = {}
+        self._last_saved_document_by_session: Dict[str, str] = {}
 
     def _next_event_timestamp(self) -> float:
         milliseconds = max(int(time.time() * 1000), self._last_event_timestamp_milliseconds + 1)
@@ -165,13 +185,19 @@ class AgentCoreMemoryStorage:
             raise AgentCoreMemoryStorageError(
                 f"snapshot {commit_content['snapshot_id']} of {procedure_id} is missing chunks"
             )
-        document_text = "".join(chunks_by_index[index] for index in range(expected_chunk_count))
+        encoded_text = "".join(chunks_by_index[index] for index in range(expected_chunk_count))
+        document_text = decode_snapshot_text(
+            encoded_text, commit_content.get("encoding", PLAIN_ENCODING)
+        )
         return decode_procedure_metadata(json.loads(document_text))
 
     def save_procedure_metadata(self, procedure_id: str, metadata: ProcedureMetadata) -> None:
         session_identifier = session_identifier_for_procedure(procedure_id)
         document_text = json.dumps(encode_procedure_metadata(metadata))
-        chunks = split_text_into_chunks(document_text, SNAPSHOT_CHUNK_CHARACTER_BUDGET)
+        if self._last_saved_document_by_session.get(session_identifier) == document_text:
+            return
+        encoded_text = encode_snapshot_text(document_text)
+        chunks = split_text_into_chunks(encoded_text, SNAPSHOT_CHUNK_CHARACTER_BUDGET)
         snapshot_id = uuid.uuid4().hex
         for chunk_index, chunk_text in enumerate(chunks):
             self._create_event(
@@ -184,9 +210,14 @@ class AgentCoreMemoryStorage:
             )
         self._create_event(
             session_identifier,
-            {"snapshot_id": snapshot_id, "chunk_count": len(chunks)},
+            {
+                "snapshot_id": snapshot_id,
+                "chunk_count": len(chunks),
+                "encoding": COMPRESSED_ENCODING,
+            },
             {RECORD_TYPE_METADATA_KEY: SNAPSHOT_COMMIT_RECORD_TYPE},
         )
+        self._last_saved_document_by_session[session_identifier] = document_text
 
     def update_procedure_status(
         self, procedure_id: str, status: str, waiting_on_message_id: Optional[str] = None
