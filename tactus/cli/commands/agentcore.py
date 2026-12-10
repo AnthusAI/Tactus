@@ -165,7 +165,11 @@ def update_command(
         exit_with_error(str(error))
     finally:
         record.save(record_path)
-    console.print(f"Updated {record.name}. New sessions run the new code.")
+    console.print(
+        f"Updated {record.name}. New sessions run the new code. A session that is still warm "
+        "keeps the old code (and the old policy) until it ends: run 'tactus agentcore "
+        "stop-session --session <id>' for each active session."
+    )
 
 
 @app.command("invoke")
