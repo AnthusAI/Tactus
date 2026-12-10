@@ -3,6 +3,9 @@
 Point the function handler at tactus.session.lambda_handler.handler and set:
   TACTUS_PROCEDURE_PATH     the procedure file packaged with the function
   TACTUS_SESSION_TABLE      a DynamoDB table with the string keys inbox_id and record_key
+  TACTUS_MODEL_KEY_SECRET_ID optional: a Secrets Manager secret whose plain-text value is the
+                            OpenAI API key. It is read once per cold start and placed in
+                            OPENAI_API_KEY, so the key never sits in the function configuration.
   TACTUS_CLOCK_INPUT_NAME   optional, default now_epoch: the procedure input that receives
                             the current time in seconds when the event does not carry one.
                             Set it to an empty string to turn that off.
@@ -31,6 +34,8 @@ SESSION_TABLE_ENVIRONMENT_VARIABLE = "TACTUS_SESSION_TABLE"
 CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
 DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
 LAMBDA_TASK_ROOT_ENVIRONMENT_VARIABLE = "LAMBDA_TASK_ROOT"
+MODEL_KEY_SECRET_ENVIRONMENT_VARIABLE = "TACTUS_MODEL_KEY_SECRET_ID"
+MODEL_KEY_ENVIRONMENT_VARIABLE = "OPENAI_API_KEY"
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,20 @@ def open_session_table(table_name: str) -> Any:
     import boto3
 
     return boto3.resource("dynamodb").Table(table_name)
+
+
+def read_secret_string(secret_id: str) -> str:
+    import boto3
+
+    return boto3.client("secretsmanager").get_secret_value(SecretId=secret_id)["SecretString"]
+
+
+def load_model_key_from_secret_when_configured(
+    environment: Dict[str, str], secret_reader: Callable[[str], str] = read_secret_string
+) -> None:
+    secret_id = environment.get(MODEL_KEY_SECRET_ENVIRONMENT_VARIABLE)
+    if secret_id and not environment.get(MODEL_KEY_ENVIRONMENT_VARIABLE):
+        environment[MODEL_KEY_ENVIRONMENT_VARIABLE] = secret_reader(secret_id)
 
 
 def build_handler(
@@ -110,6 +129,7 @@ def build_handler_from_environment(
     environment: Optional[Mapping[str, str]] = None, **host_options: Any
 ) -> Callable[[Any, Any], Dict[str, Any]]:
     environment = os.environ if environment is None else environment
+    load_model_key_from_secret_when_configured(environment)
     table_name = environment.get(SESSION_TABLE_ENVIRONMENT_VARIABLE)
     if not table_name:
         raise ShortRunHandlerConfigurationError(
