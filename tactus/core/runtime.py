@@ -324,6 +324,29 @@ class TactusRuntime:
             if agent_history is not None and not len(agent_history):
                 agent_history.extend_with_saved_messages(saved_messages)
 
+    def _prune_policy_history_after_short_run(self) -> None:
+        """Drop policy history older than every policy's longest window, so a session stays small."""
+        if not hasattr(self.policy_decision_point, "layer_decision_points"):
+            return
+        import time
+
+        from tactus.policy.policy_history_pruning import prune_policy_history
+
+        try:
+            prune_policy_history(self.policy_decision_point, int(time.time()))
+        except Exception as pruning_error:
+            logger.warning("Could not prune policy history after a short run: %s", pruning_error)
+
+    def _pause_short_run(self, waiting_status: str) -> None:
+        """Keep the checkpoints of a run that paused so that the next run resumes it."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        if self.storage_backend is None:
+            return
+        run_metadata = self.execution_context.metadata
+        run_metadata.status = waiting_status
+        self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
+
     def _finish_short_run(self, completed: bool) -> None:
         """End one short run: save the conversation and state, and leave no checkpoints behind."""
         if not self.short_run_session or self.execution_context is None:
@@ -341,6 +364,8 @@ class TactusRuntime:
                     run_metadata.agent_histories[agent_name] = trim_saved_messages(
                         _detach_lua_value(get_history()), self.saved_history_message_limit
                     )
+        if completed:
+            self._prune_policy_history_after_short_run()
         if self.state_primitive is not None:
             run_metadata.state = _detach_lua_value(self.state_primitive.all())
         run_metadata.execution_log.clear()
@@ -711,11 +736,14 @@ class TactusRuntime:
                         workflow_result = self._execute_reactive_workflow()
                     else:
                         workflow_result = self._execute_workflow()
-            except (
-                ProcedureWaitingForHuman,
-                ProcedureWaitingForChildren,
-                ProcedureWaitingForTime,
-            ):
+            except ProcedureWaitingForHuman:
+                self._pause_short_run("WAITING_FOR_HUMAN")
+                raise
+            except ProcedureWaitingForChildren:
+                self._pause_short_run("WAITING_FOR_CHILDREN")
+                raise
+            except ProcedureWaitingForTime:
+                self._pause_short_run("WAITING_FOR_TIME")
                 raise
             except BaseException:
                 self._finish_short_run(completed=False)
