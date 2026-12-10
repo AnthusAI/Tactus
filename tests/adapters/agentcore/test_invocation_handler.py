@@ -298,3 +298,18 @@ Procedure {{
     outcome = handler({}, "session-wide")
     assert outcome["status"] == "FAILED"
     assert "exceeds the limit of 20" in outcome["error"]
+
+
+REACTIVE_PROCEDURE = """
+Procedure { mode = "reactive" }
+Inbox { sources = {"orders"} }
+On.event "any order" { source = "orders", handle = function(event) end }
+"""
+
+
+def test_a_reactive_procedure_fails_at_once_instead_of_waiting_for_events(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "desk", REACTIVE_PROCEDURE))
+    outcome = handler({"input": {}}, "session-one")
+    assert outcome["status"] == "FAILED"
+    assert "--short-run-session" in outcome["error"]
+    assert "desk.tac" in outcome["error"]

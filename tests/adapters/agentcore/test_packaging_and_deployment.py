@@ -15,7 +15,7 @@ from tactus.adapters.agentcore.deployment import (
 
 def fake_install_that_writes(binary_name: str):
     def install(target_directory, architecture, python_version, requirements):
-        (target_directory / "tactus").mkdir()
+        (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
         (target_directory / "tactus" / "__init__.py").write_text("")
         (target_directory / "native").mkdir()
         (target_directory / "native" / binary_name).write_bytes(b"\x7fELF")
@@ -64,8 +64,10 @@ def test_package_installs_wheels_for_the_requested_platform(tmp_path, procedure_
 
     def install(target_directory, architecture, python_version, requirements):
         recorded.update(architecture=architecture, python=python_version, requirements=requirements)
+        (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
 
     monkeypatch.setattr(packaging, "install_wheels_for", install)
+    monkeypatch.setattr(packaging, "source_checkout_root", lambda: None)
     packaging.build_code_package(
         [procedure_file], tmp_path / "code.zip", architecture="x86_64", python_version="3.13"
     )
@@ -308,3 +310,119 @@ def test_destroy_treats_gone_deleting_and_shared_resources_as_deleted():
     )
     make_deployer(Gone(), SharedBucket()).destroy(record)
     make_deployer(Gone(), SharedBucket()).destroy(record)
+
+
+def test_package_from_a_checkout_builds_and_installs_a_wheel_of_it(
+    tmp_path, procedure_file, monkeypatch
+):
+    recorded = {}
+
+    def build_wheel(checkout_root, wheel_directory):
+        wheel = wheel_directory / "tactus-9.9.9-py3-none-any.whl"
+        wheel.write_bytes(b"")
+        return wheel
+
+    def install(target_directory, architecture, python_version, requirements):
+        recorded["requirements"] = requirements
+        (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
+
+    monkeypatch.setattr(packaging, "source_checkout_root", lambda: tmp_path)
+    monkeypatch.setattr(packaging, "wheel_from_checkout", build_wheel)
+    monkeypatch.setattr(packaging, "install_wheels_for", install)
+    packaging.build_code_package([procedure_file], tmp_path / "code.zip")
+    assert recorded["requirements"][0].startswith("tactus[agentcore] @ file://")
+    assert recorded["requirements"][0].endswith("tactus-9.9.9-py3-none-any.whl")
+
+
+def test_package_refuses_a_tactus_without_the_agentcore_adapter(
+    tmp_path, procedure_file, monkeypatch
+):
+    def install_old_release(target_directory, architecture, python_version, requirements):
+        (target_directory / "tactus").mkdir()
+
+    monkeypatch.setattr(packaging, "install_wheels_for", install_old_release)
+    with pytest.raises(packaging.PackagingError, match="no AgentCore adapter"):
+        packaging.build_code_package(
+            [procedure_file], tmp_path / "code.zip", tactus_requirement="tactus==0.1"
+        )
+
+
+def test_package_refuses_a_reactive_procedure(tmp_path):
+    reactive_file = tmp_path / "desk.tac"
+    reactive_file.write_text(
+        'Procedure { mode = "reactive" }\n'
+        'Inbox { sources = {"orders"} }\n'
+        'On.event "any" { source = "orders", handle = function(event) end }\n'
+    )
+    with pytest.raises(packaging.PackagingError, match="short-run-session"):
+        packaging.build_code_package([reactive_file], tmp_path / "code.zip")
+
+
+def test_wheels_install_with_uv_when_this_python_has_no_pip(tmp_path, monkeypatch):
+    monkeypatch.setattr(packaging, "pip_is_available", lambda: False)
+    monkeypatch.setattr(packaging.shutil, "which", lambda name: "/bin/uv")
+    command = packaging.wheel_install_command(tmp_path, "arm64", "3.12", ["tactus"])
+    assert command[:3] == ["/bin/uv", "pip", "install"]
+    assert command[command.index("--python-platform") + 1] == "aarch64-manylinux_2_17"
+    assert command[command.index("--only-binary") + 1] == ":all:"
+
+
+def test_destroy_skips_a_bucket_that_has_no_tags():
+    class UntaggedBucket(FakeStorage):
+        def get_bucket_tagging(self, **request):
+            raise CodedError("NoSuchTagSet")
+
+    storage = UntaggedBucket(bucket_exists=True)
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", bucket="b", code_key="k"
+    )
+    make_deployer(FakeControl(), storage).destroy(record)
+    assert "delete_bucket" not in [name for name, _ in storage.calls]
+
+
+def test_destroy_forgets_what_it_deleted_so_a_second_run_skips_it():
+    class MemoryRefuses(FakeControl):
+        def delete_memory(self, **request):
+            raise RuntimeError("throttled")
+
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", runtime_id="r", memory_id="m"
+    )
+    with pytest.raises(DeploymentError, match="delete memory"):
+        make_deployer(MemoryRefuses(), FakeStorage()).destroy(record)
+    assert record.runtime_id is None and record.memory_id == "m"
+
+    control = FakeControl()
+    make_deployer(control, FakeStorage()).destroy(record)
+    assert [name for name, _ in control.calls] == ["delete_memory"]
+
+
+def test_update_code_uploads_a_new_zip_and_keeps_role_and_environment(tmp_path):
+    class Running(FakeControl):
+        def get_agent_runtime(self, **request):
+            return {
+                "status": "READY",
+                "roleArn": "arn:role",
+                "environmentVariables": {"TACTUS_PROCEDURE_PATH": "procs/a.tac", "X": "1"},
+            }
+
+    control, storage = Running(), FakeStorage(bucket_exists=True)
+    record = DeploymentRecord(
+        region="us-east-2",
+        name="tactus_agentcore_a_1",
+        architecture="arm64",
+        bucket="b",
+        code_key="runtime/old.zip",
+        runtime_id="r",
+    )
+    package = tmp_path / "code.zip"
+    package.write_bytes(b"zip")
+    make_deployer(control, storage).update_code(record, package, "procs/b.tac")
+    update = dict(control.calls)["update_agent_runtime"]
+    assert update["roleArn"] == "arn:role"
+    assert update["environmentVariables"] == {"TACTUS_PROCEDURE_PATH": "procs/b.tac", "X": "1"}
+    assert record.code_key != "runtime/old.zip"
+    assert update["agentRuntimeArtifact"]["codeConfiguration"]["code"]["s3"]["prefix"] == (
+        record.code_key
+    )
+    assert ("delete_object", {"Bucket": "b", "Key": "runtime/old.zip"}) in storage.calls

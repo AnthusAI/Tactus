@@ -9,6 +9,7 @@ shipping a zip that cannot start.
 
 import re
 import shutil
+import importlib.util
 import subprocess
 import sys
 import tempfile
@@ -20,9 +21,18 @@ from typing import List, Optional, Sequence
 import tactus
 
 SUPPORTED_ARCHITECTURES = {
-    "arm64": {"platform_tag": "manylinux2014_aarch64", "binary_marker": "aarch64"},
-    "x86_64": {"platform_tag": "manylinux2014_x86_64", "binary_marker": "x86_64"},
+    "arm64": {
+        "platform_tag": "manylinux2014_aarch64",
+        "uv_platform": "aarch64-manylinux_2_17",
+        "binary_marker": "aarch64",
+    },
+    "x86_64": {
+        "platform_tag": "manylinux2014_x86_64",
+        "uv_platform": "x86_64-manylinux_2_17",
+        "binary_marker": "x86_64",
+    },
 }
+ADAPTER_DIRECTORY_IN_PACKAGE = Path("tactus") / "adapters" / "agentcore"
 SUPPORTED_PYTHON_VERSIONS = ("3.10", "3.11", "3.12", "3.13")
 PROCEDURES_DIRECTORY_NAME = "procs"
 MAIN_FILE_NAME = "main.py"
@@ -73,6 +83,57 @@ def compiled_binary_architectures(package_directory: Path) -> set:
     return architectures
 
 
+def pip_is_available() -> bool:
+    return importlib.util.find_spec("pip") is not None
+
+
+def wheel_install_command(
+    target_directory: Path, architecture: str, python_version: str, requirements: Sequence[str]
+) -> List[str]:
+    """pip when this Python has it, otherwise uv (a uv-made virtual environment has no pip)."""
+    if pip_is_available():
+        return [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--quiet",
+            "--target",
+            str(target_directory),
+            "--platform",
+            SUPPORTED_ARCHITECTURES[architecture]["platform_tag"],
+            "--python-version",
+            python_version,
+            "--implementation",
+            "cp",
+            "--only-binary=:all:",
+            *requirements,
+        ]
+    uv_executable = shutil.which("uv")
+    if uv_executable is None:
+        raise PackagingError(
+            "packaging needs pip or uv to download wheels, and this Python has neither. "
+            f"Install pip into it ({sys.executable} -m ensurepip) or install uv."
+        )
+    return [
+        uv_executable,
+        "pip",
+        "install",
+        "--quiet",
+        "--python",
+        sys.executable,
+        "--target",
+        str(target_directory),
+        "--python-platform",
+        SUPPORTED_ARCHITECTURES[architecture]["uv_platform"],
+        "--python-version",
+        python_version,
+        "--only-binary",
+        ":all:",
+        *requirements,
+    ]
+
+
 def install_wheels_for(
     target_directory: Path,
     architecture: str,
@@ -80,30 +141,63 @@ def install_wheels_for(
     requirements: Sequence[str],
 ) -> None:
     platform_tag = SUPPORTED_ARCHITECTURES[architecture]["platform_tag"]
-    command = [
-        sys.executable,
-        "-m",
-        "pip",
-        "install",
-        "--quiet",
-        "--target",
-        str(target_directory),
-        "--platform",
-        platform_tag,
-        "--python-version",
-        python_version,
-        "--implementation",
-        "cp",
-        "--only-binary=:all:",
-        *requirements,
-    ]
+    command = wheel_install_command(target_directory, architecture, python_version, requirements)
     completed = subprocess.run(command, capture_output=True, text=True)
     if completed.returncode != 0:
         raise PackagingError(
-            f"pip could not install wheels for {architecture} ({platform_tag}) and Python "
-            f"{python_version}. A dependency may have no wheel for this architecture.\n"
+            f"could not install wheels for {architecture} ({platform_tag}) and Python "
+            f"{python_version} with {Path(command[0]).name}. A dependency may have no wheel for "
+            f"this architecture; the installer said:\n{completed.stderr.strip()}"
+        )
+
+
+def source_checkout_root() -> Optional[Path]:
+    """The checkout Tactus is imported from, when it runs from source rather than a release."""
+    candidate = Path(tactus.__file__).resolve().parent.parent
+    if (candidate / "pyproject.toml").is_file() and (candidate / "tactus").is_dir():
+        return candidate
+    return None
+
+
+def wheel_from_checkout(checkout_root: Path, wheel_directory: Path) -> Path:
+    if pip_is_available():
+        command = [sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps", str(checkout_root)]
+        command += ["-w", str(wheel_directory)]
+    elif shutil.which("uv"):
+        command = [shutil.which("uv"), "build", "--wheel", "--quiet", "-o", str(wheel_directory)]
+        command.append(str(checkout_root))
+    else:
+        raise PackagingError("building a wheel from the Tactus checkout needs pip or uv")
+    completed = subprocess.run(command, capture_output=True, text=True)
+    wheels = sorted(wheel_directory.glob("tactus-*.whl"))
+    if completed.returncode != 0 or not wheels:
+        raise PackagingError(
+            f"could not build a wheel from the Tactus checkout {checkout_root}:\n"
             f"{completed.stderr.strip()}"
         )
+    return wheels[-1]
+
+
+def check_adapter_is_packaged(package_directory: Path, tactus_requirement: str) -> None:
+    if not (package_directory / ADAPTER_DIRECTORY_IN_PACKAGE).is_dir():
+        raise PackagingError(
+            f"the Tactus installed from {tactus_requirement!r} has no AgentCore adapter "
+            "(tactus/adapters/agentcore), so the runtime could not start. Pass --tactus with a "
+            "release or wheel that includes it."
+        )
+
+
+def reactive_procedure_problems(procedure_paths: Sequence[Path]) -> List[str]:
+    from tactus.adapters.agentcore.procedure_mode import reactive_procedure_refusal
+
+    problems = []
+    for procedure_path in procedure_paths:
+        refusal = reactive_procedure_refusal(
+            Path(procedure_path).read_text(encoding="utf-8"), Path(procedure_path).name
+        )
+        if refusal:
+            problems.append(refusal)
+    return problems
 
 
 def default_tactus_requirement() -> str:
@@ -132,12 +226,25 @@ def build_code_package(
         raise PackagingError(f"procedure files not found: {missing}")
     if not procedure_paths:
         raise PackagingError("at least one procedure file is required")
+    reactive_problems = reactive_procedure_problems(procedure_paths)
+    if reactive_problems:
+        raise PackagingError("\n".join(reactive_problems))
 
-    requirements = [tactus_requirement or default_tactus_requirement(), *extra_requirements]
     with tempfile.TemporaryDirectory(prefix="tactus-agentcore-package-") as working_directory:
+        if tactus_requirement is None:
+            checkout_root = source_checkout_root()
+            if checkout_root is not None:
+                wheel_directory = Path(working_directory) / "wheel"
+                wheel_directory.mkdir()
+                built_wheel = wheel_from_checkout(checkout_root, wheel_directory)
+                tactus_requirement = f"tactus[agentcore] @ {built_wheel.as_uri()}"
+            else:
+                tactus_requirement = default_tactus_requirement()
+        requirements = [tactus_requirement, *extra_requirements]
         package_directory = Path(working_directory) / "package"
         package_directory.mkdir()
         install_wheels_for(package_directory, architecture, python_version, requirements)
+        check_adapter_is_packaged(package_directory, tactus_requirement)
         found = compiled_binary_architectures(package_directory)
         wrong = found - {SUPPORTED_ARCHITECTURES[architecture]["binary_marker"]}
         if wrong:

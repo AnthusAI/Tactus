@@ -39,7 +39,7 @@ def package_command(
     tactus_requirement: Optional[str] = typer.Option(
         None,
         "--tactus",
-        help="pip requirement for Tactus, such as a wheel path. Default: the installed version.",
+        help="pip requirement for Tactus, such as a wheel path. Default: a wheel built from the checkout Tactus runs from, or the installed release.",
     ),
 ):
     """Build the direct-code zip for AgentCore Runtime."""
@@ -88,31 +88,75 @@ def deploy_command(
         "The session keeps its State, conversation history and policy history between "
         "invocations. See docs/REACTIVE_AGENTS.md.",
     ),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help="Label for the runtime and memory names (default: the procedure's file name). "
+        "Names always start with tactus_agentcore_, which the deployer IAM policy relies on.",
+    ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
 ):
-    """Create the memory and runtime for a package and wait until it is ready."""
+    """Create the memory and runtime for a package and wait until it is ready (5 to 9 minutes)."""
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer
 
-    missing = [name for name in environment_names if name not in os.environ]
+    missing = [variable for variable in environment_names if variable not in os.environ]
     if missing:
         exit_with_error(f"environment variables not set: {missing}")
-    record = AgentCoreDeployer(region).deploy(
-        package,
-        procedure,
-        architecture=architecture,
-        runtime_role_arn=runtime_role,
-        bucket=bucket,
-        label=Path(procedure).stem,
-        scheduler_role_arn=scheduler_role,
-        extra_environment={
-            **{name: os.environ[name] for name in environment_names},
-            **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
-        },
-    )
+    if record_path.exists():
+        exit_with_error(
+            f"{record_path} already exists and lists a deployment. Destroy it, use "
+            "`tactus agentcore update` to replace its code, or pass another --record."
+        )
+    from tactus.adapters.agentcore.deployment import DeploymentError
+
+    try:
+        record = AgentCoreDeployer(region, report=console.print).deploy(
+            package,
+            procedure,
+            architecture=architecture,
+            runtime_role_arn=runtime_role,
+            bucket=bucket,
+            label=name or Path(procedure).stem,
+            scheduler_role_arn=scheduler_role,
+            extra_environment={
+                **{variable: os.environ[variable] for variable in environment_names},
+                **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
+            },
+        )
+    except DeploymentError as error:
+        exit_with_error(f"deploy failed and what it had created was deleted: {error}")
     record.save(record_path)
     console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")
     console.print(f"  runtime: {record.runtime_arn}")
+
+
+@app.command("update")
+def update_command(
+    package: Path = typer.Argument(..., help="Zip built by `tactus agentcore package`"),
+    procedure: Optional[str] = typer.Option(
+        None, "--procedure", help="Path inside the zip to run instead (default: unchanged)"
+    ),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Replace a deployed runtime's code, keeping its memory, role and environment."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import (
+        AgentCoreDeployer,
+        DeploymentError,
+        DeploymentRecord,
+    )
+
+    record = DeploymentRecord.load(record_path)
+    try:
+        AgentCoreDeployer(record.region, report=console.print).update_code(
+            record, package, procedure
+        )
+    except DeploymentError as error:
+        exit_with_error(str(error))
+    finally:
+        record.save(record_path)
+    console.print(f"Updated {record.name}. New sessions run the new code.")
 
 
 @app.command("invoke")
@@ -142,7 +186,20 @@ def destroy_command(
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
 
+    from tactus.adapters.agentcore.deployment import DeploymentError
+
     record = DeploymentRecord.load(record_path)
-    AgentCoreDeployer(record.region).destroy(record)
+    try:
+        AgentCoreDeployer(record.region).destroy(record)
+    except DeploymentError as error:
+        record.save(record_path)
+        exit_with_error(
+            f"some resources were not deleted: {error}. {record_path} now lists only what is "
+            "left; run destroy again once the cause is fixed."
+        )
     record_path.unlink()
     console.print(f"Deleted {record.name}")
+    console.print(
+        "The runtime's log groups under /aws/bedrock-agentcore/runtimes/ are kept; "
+        "delete them yourself if you no longer need the logs."
+    )
