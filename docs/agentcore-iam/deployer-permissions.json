@@ -103,6 +103,7 @@
         "s3:CreateBucket",
         "s3:DeleteBucket",
         "s3:PutBucketTagging",
+        "s3:GetBucketTagging",
         "s3:ListBucket",
         "s3:PutObject",
         "s3:GetObject",
@@ -112,6 +113,21 @@
         "arn:aws:s3:::tactus-agentcore-code-${ACCOUNT_ID}",
         "arn:aws:s3:::tactus-agentcore-code-${ACCOUNT_ID}/*"
       ]
+    },
+    {
+      "Sid": "CleanUpResumeSchedules",
+      "Effect": "Allow",
+      "Action": [
+        "scheduler:GetSchedule",
+        "scheduler:DeleteSchedule"
+      ],
+      "Resource": "arn:aws:scheduler:${REGION}:${ACCOUNT_ID}:schedule/default/tactus-resume-*"
+    },
+    {
+      "Sid": "ListResumeSchedules",
+      "Effect": "Allow",
+      "Action": "scheduler:ListSchedules",
+      "Resource": "*"
     },
     {
       "Sid": "ReadRuntimeLogs",

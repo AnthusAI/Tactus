@@ -158,12 +158,29 @@ class FakeData:
         return {"response": io.BytesIO(json.dumps({"status": "COMPLETED"}).encode())}
 
 
-def make_deployer(control, storage, data=None):
+class FakeScheduler:
+    def __init__(self, schedules=None):
+        self.schedules = dict(schedules or {})
+        self.deleted = []
+
+    def list_schedules(self, **request):
+        return {"Schedules": [{"Name": name, "GroupName": "default"} for name in self.schedules]}
+
+    def get_schedule(self, Name, GroupName):
+        return {"Target": {"Input": self.schedules[Name]}}
+
+    def delete_schedule(self, Name, GroupName):
+        self.deleted.append(Name)
+        del self.schedules[Name]
+
+
+def make_deployer(control, storage, data=None, scheduler=None):
     return AgentCoreDeployer(
         "us-east-2",
         control_client=control,
         data_client=data or FakeData(),
         storage_client=storage,
+        scheduler_client=scheduler or FakeScheduler(),
         sleep=lambda seconds: None,
     )
 
@@ -508,3 +525,26 @@ def test_policy_history_prints_fingerprint_records_and_readable_times():
         {"kind": None, "timestamp": None, "action_group": "tool", "action_name": "x"}
     )
     assert "event" in outcome and "tool.x" in outcome
+
+
+def test_destroy_deletes_only_the_resume_schedules_that_target_the_destroyed_runtime(tmp_path):
+    control, storage = FakeControl(), FakeStorage()
+    scheduler = FakeScheduler(
+        {
+            "tactus-resume-a": '{"AgentRuntimeArn": "arn:runtime/mine"}',
+            "tactus-resume-b": '{"AgentRuntimeArn": "arn:runtime/other"}',
+        }
+    )
+    deployer = make_deployer(control, storage, scheduler=scheduler)
+    record = deployer.deploy(
+        tmp_path / "code.zip",
+        "procs/hello.tac",
+        architecture="arm64",
+        runtime_role_arn="arn:role",
+        bucket="tactus-agentcore-code-1",
+        label="hello",
+        scheduler_role_arn="arn:scheduler",
+    )
+    record.runtime_arn = "arn:runtime/mine"
+    deployer.destroy(record)
+    assert scheduler.deleted == ["tactus-resume-a"]

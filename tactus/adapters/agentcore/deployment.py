@@ -39,6 +39,7 @@ class DeploymentRecord:
     memory_id: Optional[str] = None
     runtime_id: Optional[str] = None
     runtime_arn: Optional[str] = None
+    resume_scheduling_enabled: bool = False
     procedure_path: Optional[str] = None
     created_schedule_names: List[str] = field(default_factory=list)
 
@@ -62,6 +63,7 @@ ALREADY_GONE_ERROR_CODES = (
     "NoSuchKey",
     "BucketNotEmpty",
 )
+RESUME_SCHEDULE_NAME_PREFIX = "tactus-resume-"
 ALREADY_DELETING_MESSAGE_MARKERS = ("Current status: DELETING", "transitional state DELETING")
 
 
@@ -80,6 +82,7 @@ class AgentCoreDeployer:
         control_client: Optional[Any] = None,
         data_client: Optional[Any] = None,
         storage_client: Optional[Any] = None,
+        scheduler_client: Optional[Any] = None,
         sleep=time.sleep,
         poll_seconds: float = 10.0,
         maximum_wait_seconds: float = 900.0,
@@ -105,6 +108,8 @@ class AgentCoreDeployer:
         self._control = control_client
         self._data = data_client
         self._storage = storage_client
+        self._scheduler = scheduler_client
+        self._session_for_lazy_clients = None
         self._sleep = sleep
         self._poll_seconds = poll_seconds
         self._maximum_wait_seconds = maximum_wait_seconds
@@ -154,6 +159,7 @@ class AgentCoreDeployer:
             self._wait_for_runtime(record.runtime_id)
             environment["TACTUS_AGENTCORE_RUNTIME_ARN"] = record.runtime_arn
             if scheduler_role_arn:
+                record.resume_scheduling_enabled = True
                 environment["TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN"] = scheduler_role_arn
             self._report("Giving the runtime its own ARN (usually 1 to 3 minutes)")
             self._control.update_agent_runtime(
@@ -276,6 +282,34 @@ class AgentCoreDeployer:
             return
         self._storage.delete_bucket(Bucket=bucket)
 
+    def _scheduler_client(self) -> Any:
+        if self._scheduler is None:
+            import boto3
+
+            self._scheduler = boto3.client("scheduler", region_name=self._region)
+        return self._scheduler
+
+    def _delete_resume_schedules(self, runtime_arn: str) -> None:
+        client = self._scheduler_client()
+        token: Optional[str] = None
+        while True:
+            arguments: Dict[str, Any] = {"NamePrefix": RESUME_SCHEDULE_NAME_PREFIX}
+            if token:
+                arguments["NextToken"] = token
+            page = client.list_schedules(**arguments)
+            for summary in page.get("Schedules", []):
+                name, group = summary["Name"], summary.get("GroupName", "default")
+                detail = client.get_schedule(Name=name, GroupName=group)
+                if runtime_arn in detail.get("Target", {}).get("Input", ""):
+                    try:
+                        client.delete_schedule(Name=name, GroupName=group)
+                    except Exception as error:
+                        if not needs_no_further_deleting(error):
+                            raise
+            token = page.get("NextToken")
+            if not token:
+                return
+
     def invoke(self, runtime_arn: str, session_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         response = self._data.invoke_agent_runtime(
             agentRuntimeArn=runtime_arn,
@@ -306,6 +340,15 @@ class AgentCoreDeployer:
         def delete_code() -> None:
             self._storage.delete_object(Bucket=record.bucket, Key=record.code_key)
 
+        if (
+            record.runtime_arn
+            and record.resume_scheduling_enabled
+            and not attempt(
+                "delete resume schedules",
+                lambda: self._delete_resume_schedules(record.runtime_arn),
+            )
+        ):
+            pass
         # Each resource is forgotten as soon as it is deleted, so a record saved after a
         # partial failure lists only what is left and a second destroy does not ask again.
         if record.runtime_id and attempt("delete runtime", delete_runtime):
