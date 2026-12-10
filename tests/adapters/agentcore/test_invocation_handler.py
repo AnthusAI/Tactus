@@ -493,3 +493,63 @@ def test_tool_calls_an_agent_turn_made_are_known_again_after_resume(tmp_path, mo
     )
     assert finished["status"] == "COMPLETED", finished
     assert finished["result"]["summary"] == "order A100 is a blue kettle"
+
+
+TWO_TURNS_AROUND_APPROVAL = """
+clerk = Agent {
+    model = "openai/gpt-6-luna",
+    system_prompt = "Help with refunds."
+}
+
+Mocks {
+    clerk = { message = "noted" }
+}
+
+Procedure {
+    function(input)
+        clerk({message = "Order A100 arrived broken; propose a refund."})
+        local approved = Human.approve({message = "Refund A100?"})
+        clerk({message = "Approved. Issue the refund you proposed."})
+        return { approved = approved }
+    end
+}
+"""
+
+
+def test_an_agent_resumed_after_approval_still_has_the_earlier_conversation(
+    tmp_path, monkeypatch
+):
+    from tactus.dspy.agent import DSPyAgentHandle
+
+    history_lengths_seen_by_real_turns = []
+    original_execute_turn = DSPyAgentHandle._execute_turn
+
+    def recording_execute_turn(self, opts):
+        history_lengths_seen_by_real_turns.append(len(self._history))
+        return original_execute_turn(self, opts)
+
+    monkeypatch.setattr(DSPyAgentHandle, "_execute_turn", recording_execute_turn)
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "refunds", TWO_TURNS_AROUND_APPROVAL)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN", waiting
+    history_lengths_seen_by_real_turns.clear()
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished["status"] == "COMPLETED", finished
+    # Only the turn after the approval ran for real, and it saw the first turn's messages.
+    assert len(history_lengths_seen_by_real_turns) == 1
+    assert history_lengths_seen_by_real_turns[0] >= 2

@@ -59,6 +59,20 @@ logger = logging.getLogger(__name__)
 
 AGENT_TURN_RESULT_KEY = "__tactus_agent_turn__"
 AGENT_TURN_TOOL_CALLS_KEY = "tool_calls"
+AGENT_TURN_HISTORY_KEY = "history_messages"
+
+
+def history_messages_saved_with_turn(messages: list) -> list:
+    """The conversation messages a turn added, as plain JSON, saved with the turn for replay."""
+    import json as _json
+
+    saved = []
+    for message in messages:
+        try:
+            saved.append(_json.loads(_json.dumps(dict(message), default=str)))
+        except Exception:
+            continue
+    return saved
 
 
 def tool_calls_saved_with_turn(tool_calls: list) -> list:
@@ -1863,20 +1877,32 @@ class DSPyAgentHandle:
             tool_primitive = getattr(self, "_tool_primitive", None)
             turn_ran_here = []
 
+            history_messages = getattr(getattr(self, "_history", None), "_messages", None)
+
             def checkpoint_fn():
                 turn_ran_here.append(True)
                 calls_before = len(getattr(tool_primitive, "_tool_calls", []) or [])
+                history_before = len(history_messages) if history_messages is not None else 0
                 turn_result = self._execute_turn(opts)
                 calls_in_turn = (getattr(tool_primitive, "_tool_calls", []) or [])[calls_before:]
+                added_messages = (
+                    history_messages[history_before:] if history_messages is not None else []
+                )
                 return {
                     AGENT_TURN_RESULT_KEY: turn_result,
                     AGENT_TURN_TOOL_CALLS_KEY: tool_calls_saved_with_turn(calls_in_turn),
+                    AGENT_TURN_HISTORY_KEY: history_messages_saved_with_turn(added_messages),
                 }
 
             saved_turn = self.execution_context.checkpoint(checkpoint_fn, f"agent_{self.name}_turn")
             result = saved_turn
             if isinstance(saved_turn, dict) and AGENT_TURN_RESULT_KEY in saved_turn:
                 result = saved_turn[AGENT_TURN_RESULT_KEY]
+                if not turn_ran_here and history_messages is not None:
+                    # A replayed turn did not talk to the model again: put back the
+                    # messages it added, so the next turn sees the whole conversation.
+                    history_messages.extend(saved_turn.get(AGENT_TURN_HISTORY_KEY) or [])
+                    self._turn_count = getattr(self, "_turn_count", 0) + 1
                 if not turn_ran_here and tool_primitive is not None:
                     # A replayed turn did not run its tools again: put back the calls it
                     # made, so Tool.called / last_call answer as they did the first time.
