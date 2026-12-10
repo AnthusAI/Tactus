@@ -1,0 +1,25 @@
+{
+  "id": "tcts-0d983b6d-a597-4dd5-8b04-d8090dd926a5",
+  "title": "Declared contracts are enforced",
+  "description": "Typed input and output are a selling point; today only a missing required field fails a run.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:06.809832Z",
+  "updated_at": "2026-12-10T19:45:06.810288Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

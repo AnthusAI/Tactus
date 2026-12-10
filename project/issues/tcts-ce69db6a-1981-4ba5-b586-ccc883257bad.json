@@ -1,0 +1,25 @@
+{
+  "id": "tcts-ce69db6a-1981-4ba5-b586-ccc883257bad",
+  "title": "Re-verify Tactus in a Nutshell against the current release and generate its tables from source",
+  "description": "Retry.with_backoff options, sandbox defaults, agents without system_prompt, the old toolset schema.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-6995ed9b-da3e-43db-8693-2e48127bf293",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:24.305107Z",
+  "updated_at": "2026-12-10T19:45:24.305501Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

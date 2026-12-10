@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "30fcbddf-4a94-422d-8fdb-edffebec317b",
+  "issue_id": "tcts-8c89b77c-c94e-4bb8-aaca-b204831d7ade",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T05:11:34.629Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Durable Lambda procedures await child invocations and preserve Dogwood policy history across pauses",
+    "description": "Intent: As an operator running governed multi-step procedures on AWS Lambda durable functions, I want child procedure waits and Dogwood temporal policy limits to survive durable suspensions without external database setup.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+    "labels": [],
+    "agent": {
+      "platform": "antigravity",
+      "model": "Gemini 4 Carbon (Medium)",
+      "name": "Antigravity"
+    }
+  }
+}

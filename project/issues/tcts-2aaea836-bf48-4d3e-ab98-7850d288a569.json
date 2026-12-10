@@ -1,0 +1,25 @@
+{
+  "id": "tcts-2aaea836-bf48-4d3e-ab98-7850d288a569",
+  "title": "A plain pip dev install does not reproduce CI",
+  "description": "ruff and pytest are unpinned: ruff 0.17 reports 3,455 errors because no rule set is selected, and pytest 9.2 gives 7 failures and 39 errors in tests/dspy (dspy.settings monkeypatching). Select rules explicitly, cap versions, fix the fixtures.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:05.492162Z",
+  "updated_at": "2026-12-10T19:45:05.492522Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

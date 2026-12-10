@@ -29,6 +29,9 @@ from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from tactus.cli.commands import models
+from tactus.cli.commands import agentcore as agentcore_commands
+from tactus.cli.commands import inbox as inbox_commands
+from tactus.cli.commands import durable as durable_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -569,6 +572,111 @@ def operator_policy_file_for_test_command(policy: Any) -> Optional[str]:
     return str(Path(policy).expanduser().absolute())
 
 
+def _nested_runtime_failure(result: Any) -> Optional[dict]:
+    inner_result = result.get("result") if isinstance(result, dict) else None
+    if (
+        isinstance(inner_result, dict)
+        and inner_result.get("success") is False
+        and "procedure_id" in inner_result
+        and inner_result.get("error")
+    ):
+        return inner_result
+    return None
+
+
+def _send_tactus_logs_to_standard_error() -> None:
+    standard_error_console = Console(stderr=True)
+    for log_handler in logging.getLogger("tactus").handlers:
+        if isinstance(log_handler, RichHandler):
+            log_handler.console = standard_error_console
+        elif isinstance(log_handler, _TerminalLogHandler):
+            log_handler._console = standard_error_console
+
+
+def _run_reactive_procedure_command(
+    workflow_file: Path,
+    storage: str,
+    storage_path: Optional[Path],
+    run_name: Optional[str],
+    events_source: Optional[str],
+    outbound_file: Optional[Path],
+    policy: Any = None,
+) -> int:
+    from tactus.policy.operator_policy_sources import (
+        operator_policy_file_for_command_line_run,
+        operator_policy_source_label,
+        read_operator_policy_file,
+    )
+    from tactus.reactive.command_line_runner import run_reactive_from_command_line
+
+    _send_tactus_logs_to_standard_error()
+    operator_policy_options: dict[str, Any] = {}
+    operator_policy_file = operator_policy_file_for_command_line_run(
+        workflow_file, policy if isinstance(policy, (str, Path)) else None
+    )
+    if operator_policy_file is not None:
+        try:
+            operator_policy_options["operator_policy_source"] = read_operator_policy_file(
+                operator_policy_file
+            )
+        except OSError as operator_policy_file_error:
+            console.print(
+                f"[red]Error:[/red] Operator policy file {operator_policy_file} could not be "
+                f"read: {operator_policy_file_error}. The run does not start without its policy."
+            )
+            return 1
+        operator_policy_options["operator_policy_source_label"] = operator_policy_source_label(
+            operator_policy_file
+        )
+        console.print(f"[blue]Operator policy:[/blue] {operator_policy_file}")
+
+    if not isinstance(run_name, str):
+        run_name = None
+    if not isinstance(events_source, str):
+        events_source = None
+    if not isinstance(outbound_file, Path):
+        outbound_file = None
+    use_file_storage = storage == "file" or run_name is not None
+    if use_file_storage:
+        storage_backend = (
+            FileStorage(storage_dir=str(storage_path)) if storage_path else FileStorage()
+        )
+    else:
+        storage_backend = MemoryStorage()
+    return run_reactive_from_command_line(
+        procedure_file=workflow_file,
+        storage_backend=storage_backend,
+        run_name=run_name,
+        events_source=events_source,
+        outbound_file=outbound_file,
+        **operator_policy_options,
+    )
+
+
+@app.command()
+def send(
+    run_name: str = typer.Argument(..., help="Name given to 'tactus run --reactive --name'"),
+    event_json: str = typer.Argument(..., help="The event as a JSON object"),
+):
+    """Deliver one event to a named reactive run listening on a local socket."""
+    import json as json_module
+
+    from tactus.reactive.unix_socket_front_door import (
+        NamedRunNotFoundError,
+        send_event_to_named_run,
+    )
+
+    try:
+        reply = send_event_to_named_run(run_name, event_json)
+    except (NamedRunNotFoundError, ValueError, OSError) as send_error:
+        console.print(f"[red]Error:[/red] {send_error}")
+        raise typer.Exit(1)
+    if "error" in reply:
+        console.print(f"[red]Error:[/red] {reply['error']}")
+        raise typer.Exit(1)
+    console.print(json_module.dumps(reply))
+
+
 @app.command()
 def run(
     workflow_file: Path = typer.Argument(..., help="Path to workflow file (.tac)"),
@@ -655,6 +763,43 @@ def run(
             "while it was paused."
         ),
     ),
+    reactive: bool = typer.Option(
+        False,
+        "--reactive",
+        help="Run a reactive procedure that stays up and handles events (needs --name or --events -).",
+    ),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help=(
+            "With --reactive: listen on a local socket under this name for 'tactus send'. "
+            "A named run keeps its state, inbox and outbox in file storage across restarts."
+        ),
+    ),
+    events: Optional[str] = typer.Option(
+        None,
+        "--events",
+        help="With --reactive: '-' reads one JSON event per line from standard input.",
+    ),
+    outbound_file: Optional[Path] = typer.Option(
+        None,
+        "--outbound-file",
+        help="With --reactive: also append every dispatched outbound message to this file.",
+    ),
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        help=(
+            "Run as one short run of a named session. Runs with the same session name share "
+            "State and each agent's saved conversation history, kept in file storage, and each "
+            "run starts with fresh checkpoints unless the previous run paused."
+        ),
+    ),
+    session_history_limit: int = typer.Option(
+        100,
+        "--session-history-limit",
+        help="With --session: the most recent messages saved per agent between runs.",
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -716,6 +861,13 @@ def run(
 
     load_dotenv_next_to_procedure(workflow_file)
 
+    if _coerce_bool(reactive):
+        raise typer.Exit(
+            _run_reactive_procedure_command(
+                workflow_file, storage, storage_path, name, events, outbound_file, policy
+            )
+        )
+
     if not isinstance(auto_deps, bool):
         auto_deps = False
     if not isinstance(no_deps, bool):
@@ -750,6 +902,10 @@ def run(
         param = None
     if not isinstance(task, str):
         task = None
+    if not isinstance(session, str):
+        session = None
+    if not isinstance(session_history_limit, int):
+        session_history_limit = 100
     param = [p for p in (param or []) if p]
     if task and "=" in task and not param:
         # Treat accidental task=value as a param if no explicit params were parsed
@@ -807,6 +963,9 @@ def run(
                 f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
             )
             context = _prompt_for_inputs(console, input_schema, context)
+
+    if session and storage == "memory":
+        storage = "file"
 
     # Setup storage backend
     if storage == "memory":
@@ -924,6 +1083,14 @@ def run(
     # Determine if we should use sandbox
     use_sandbox = sandbox_config.should_use_sandbox(docker_available)
 
+    if use_sandbox and session:
+        console.print(
+            "[red]Error:[/red] --session keeps the session on this machine, which the Docker "
+            "sandbox cannot reach, so every run would start with an empty session. "
+            "Add --no-sandbox to run a session."
+        )
+        raise typer.Exit(1)
+
     if not use_sandbox:
         if sandbox_config.is_explicitly_disabled():
             # User explicitly disabled sandbox - show notice
@@ -977,7 +1144,7 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = f"cli-{workflow_file.stem}"
+    procedure_id = session if session else f"cli-{workflow_file.stem}"
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
@@ -1037,6 +1204,8 @@ def run(
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
+        short_run_session=bool(session),
+        saved_history_message_limit=session_history_limit,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1129,7 +1298,15 @@ def run(
             )
 
             # Convert sandbox result to the expected format
-            if sandbox_result.status.value == "success":
+            inner_result = sandbox_result.result
+            inner_failed = isinstance(inner_result, dict) and inner_result.get("success") is False
+            if sandbox_result.status.value == "success" and inner_failed:
+                # The container ran, but the procedure inside it failed.
+                result = {
+                    "success": False,
+                    "error": inner_result.get("error") or "the procedure failed in the sandbox",
+                }
+            elif sandbox_result.status.value == "success":
                 result = {
                     "success": True,
                     "result": sandbox_result.result,
@@ -1222,6 +1399,10 @@ def run(
             _print_waiting_for_children(console, children=result.get("children"))
             return
 
+        nested_failure = _nested_runtime_failure(result)
+        if nested_failure is not None:
+            result = nested_failure
+
         if result["success"]:
             console.print("\n[green]✓ Procedure completed successfully[/green]\n")
 
@@ -1248,8 +1429,10 @@ def run(
                 state_table.add_column("Key", style="cyan")
                 state_table.add_column("Value", style="magenta")
 
+                from tactus.adapters.memory import _detach_lua_value
+
                 for key, value in result["state"].items():
-                    state_table.add_row(key, str(value))
+                    state_table.add_row(key, str(_detach_lua_value(value)))
 
                 console.print(state_table)
 
@@ -1265,6 +1448,8 @@ def run(
                 console.print(f"[red]Error: {result['error']}[/red]")
             raise typer.Exit(1)
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"\n[red]✗ Execution error: {e}[/red]")
         if verbose:
@@ -1297,6 +1482,9 @@ app.add_typer(sandbox_app, name="sandbox")
 # Models subcommand group
 app.add_typer(models.app, name="models")
 app.add_typer(policy_commands.app, name="policy")
+app.add_typer(agentcore_commands.app, name="agentcore")
+app.add_typer(inbox_commands.app, name="inbox")
+app.add_typer(durable_commands.app, name="durable")
 
 
 @sandbox_app.command("status")
@@ -1511,7 +1699,8 @@ def validate(
             config = ProcedureYAMLParser.parse(source_content)
 
         # Display validation results
-        console.print("\n[green]✓ YAML is valid[/green]\n")
+        valid_label = "YAML" if file_format == "yaml" else "Procedure"
+        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
 
         # Show config details
         info_table = Table(title="Workflow Info")
@@ -2067,12 +2256,20 @@ def _display_test_results(test_result):
                 f"Scenario: {scenario.name} ({scenario.duration:.2f}s){metrics_str}"
             )
 
-            if scenario.status == "failed":
+            if scenario.status not in ("passed", "skipped"):
                 for step in scenario.steps:
                     if step.status == "failed":
                         console.print(f"    [red]Failed:[/red] {step.keyword} {step.message}")
                         if step.error_message:
                             console.print(f"      {step.error_message}")
+                    elif step.status == "undefined":
+                        console.print(
+                            f"    [red]Undefined step:[/red] {step.keyword} {step.message}"
+                        )
+                        console.print(
+                            "      No step definition matches this wording. "
+                            "See the built-in steps in docs/BDD_TESTING.md."
+                        )
 
     # Summary
     console.print(
@@ -2372,8 +2569,8 @@ def eval(
 
     except ImportError as e:
         console.print(f"[red]✗ Error:[/red] {e}")
-        console.print("\n[yellow]Install pydantic-evals:[/yellow]")
-        console.print("  pip install pydantic-evals")
+        console.print("\n[yellow]Install the evaluations extra:[/yellow]")
+        console.print("  pip install 'tactus\\[evals]'")
         raise typer.Exit(1)
     except Exception as e:
         console.print(f"[red]✗ Error:[/red] {e}")

@@ -6,10 +6,12 @@ Stores procedure metadata and execution log as JSON files on disk.
 
 import json
 import os
+import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from datetime import datetime
 
+from tactus.adapters.memory import _detach_lua_value
 from tactus.protocols.models import (
     ProcedureMetadata,
     CheckpointEntry,
@@ -35,6 +37,7 @@ class FileStorage:
             storage_dir: Directory to store procedure files
         """
         self.storage_dir = Path(storage_dir).expanduser()
+        self._policy_event_file_lock = threading.Lock()
 
         # Try to create directories, but don't fail if we can't
         # This allows read-only testing and defers errors to write operations
@@ -139,6 +142,7 @@ class FileStorage:
             replay_index=data.get("replay_index", 0),
             state=data.get("state", {}),
             lua_state=data.get("lua_state", {}),
+            agent_histories=data.get("agent_histories", {}),
             status=data.get("status", "RUNNING"),
             waiting_on_message_id=data.get("waiting_on_message_id"),
         )
@@ -180,6 +184,7 @@ class FileStorage:
             "replay_index": metadata.replay_index,
             "state": metadata.state,
             "lua_state": metadata.lua_state,
+            "agent_histories": metadata.agent_histories,
             "status": metadata.status,
             "waiting_on_message_id": metadata.waiting_on_message_id,
         }
@@ -200,6 +205,12 @@ class FileStorage:
         procedure_metadata = self.load_procedure_metadata(procedure_id)
         return procedure_metadata.state
 
+    def state_set(self, procedure_id: str, key: str, value: Any) -> None:
+        """Set one state key while preserving the procedure's other state."""
+        procedure_metadata = self.load_procedure_metadata(procedure_id)
+        procedure_metadata.state[key] = _detach_lua_value(value)
+        self.save_procedure_metadata(procedure_id, procedure_metadata)
+
     def set_state(self, procedure_id: str, state: dict[str, Any]) -> None:
         """Set mutable state dictionary."""
         procedure_metadata = self.load_procedure_metadata(procedure_id)
@@ -212,14 +223,48 @@ class FileStorage:
     def append_policy_event(self, procedure_id: str, policy_event: dict[str, Any]) -> None:
         policy_event_file_path = self._policy_event_file_path(procedure_id)
         try:
-            with open(policy_event_file_path, "a") as file_handle:
-                file_handle.write(json.dumps(policy_event, default=str) + "\n")
-                file_handle.flush()
-                os.fsync(file_handle.fileno())
+            with self._policy_event_file_lock:
+                with open(policy_event_file_path, "a") as file_handle:
+                    file_handle.write(json.dumps(policy_event, default=str) + "\n")
+                    file_handle.flush()
+                    os.fsync(file_handle.fileno())
         except (IOError, OSError) as error:
             raise RuntimeError(
                 f"Failed to write policy event file {policy_event_file_path}: {error}"
             )
+
+    def compact_policy_events(
+        self, procedure_id: str, keep_policy_event: Callable[[dict[str, Any]], bool]
+    ) -> int:
+        """Atomically rewrite the policy event file keeping only the records the predicate keeps."""
+        policy_event_file_path = self._policy_event_file_path(procedure_id)
+        with self._policy_event_file_lock:
+            if not policy_event_file_path.exists():
+                return 0
+            all_policy_events = self.load_policy_events(procedure_id)
+            kept_policy_events = [
+                policy_event
+                for policy_event in all_policy_events
+                if keep_policy_event(policy_event)
+            ]
+            removed_count = len(all_policy_events) - len(kept_policy_events)
+            if removed_count == 0:
+                return 0
+            compacted_file_path = policy_event_file_path.with_name(
+                policy_event_file_path.name + ".compacting"
+            )
+            try:
+                with open(compacted_file_path, "w") as file_handle:
+                    for policy_event in kept_policy_events:
+                        file_handle.write(json.dumps(policy_event, default=str) + "\n")
+                    file_handle.flush()
+                    os.fsync(file_handle.fileno())
+                os.replace(compacted_file_path, policy_event_file_path)
+            except (IOError, OSError) as error:
+                raise RuntimeError(
+                    f"Failed to compact policy event file {policy_event_file_path}: {error}"
+                )
+            return removed_count
 
     def load_policy_events(self, procedure_id: str) -> list[dict[str, Any]]:
         policy_event_file_path = self._policy_event_file_path(procedure_id)

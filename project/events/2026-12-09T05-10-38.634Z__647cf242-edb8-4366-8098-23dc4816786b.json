@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "647cf242-edb8-4366-8098-23dc4816786b",
+  "issue_id": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:10:38.634Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "Make Tactus procedures run as AWS Lambda durable functions (Track A, any procedure), then add event-driven mode: one procedure that keeps running, receives events through an inbox, and sends messages through a policy-checked outbox (Track B). Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Make any Tactus procedure run unchanged as an AWS Lambda durable function (Track A: tcts-29b520), and introduce event-driven reactive procedures with a transport-neutral inbox, inspectable rule matchers, timers/silence rules, a paced policy-checked outbox, and bounded Dogwood policy history (Track B: tcts-b5d473).\n\nSource plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK (Dec 9, 2026)\n\nArchitecture & Coordination Rules:\n1. Two parallel tracks until B7:\n   - Track A (tcts-29b520, tasks A1-A5): Second ExecutionContext over aws-durable-execution-sdk-python DurableContext in optional extra tactus[aws-durable]. Zero AWS imports in Tactus core.\n   - Track B (tcts-b5d473, tasks B0-B7): Reactive mode (Procedure { mode = \"reactive\" }), Inbox, On.event, On.timer, On.silence, Outbox, inspectable matchers, and Dogwood within-window pruning. B0-B6 are 100% transport-neutral and can be built in parallel with Track A (in separate git worktrees); B7 converges on A5 + B2-B5.\n2. Core Tactus durability preserved locally:\n   - Tactus core already provides checkpoint/suspend/resume (BaseExecutionContext) and disk persistence (FileStorage: {procedure_id}.json + {procedure_id}.policy-events.jsonl). Local reactive runs keep BaseExecutionContext checkpointing active during each handler execution (so mid-handler Human.approve / pause-and-resume works locally) and discard the handler checkpoint log only when the handler completes, pairing MemoryStorage with in-memory inbox/outbox and FileStorage with file-backed local inbox/outbox + compacted policy journal.\n3. Delivery & PR cadence:\n   - Follow Outside-In BDD (CONTRIBUTING_AGENT.md): failing executable Gherkin specs precede production code on every slice.\n   - Land cohesive milestone/wave PRs into develop (never commit directly to develop or main); CDK stacks and AWS Lambda forwarder/demo infra live in AnthusAI/Tactus-examples under deploy/aws-cdk/ (with event-driven .tac learning examples under 08-event-driven/).\n4. Out of scope:\n   - Automatic successor rollover past Lambda's 30,000-operation / 100 MB / 1,000-pause hard limits (documented future work, not in A5 or B7).\n   - Per-rule concurrent handler execution in v1 (handlers run serially one event at a time in arrival order).\n   - Chatticus and Pi-durable."
+      }
+    }
+  }
+}

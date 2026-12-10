@@ -20,7 +20,6 @@ try:
         Evaluator,
         EvaluatorContext,
         Contains,
-        EqualsExpected,
         IsInstance,
         LLMJudge,
     )
@@ -87,6 +86,65 @@ class TraceAwareEvaluator:
         return ctx.output
 
 
+def unwrap_procedure_output(evaluated_output: Any) -> Any:
+    """Return the procedure's own output from the output-plus-trace wrapper the eval runner produces."""
+    if isinstance(evaluated_output, dict) and "__output__" in evaluated_output:
+        return evaluated_output["__output__"]
+    return evaluated_output
+
+
+@dataclass
+class ProcedureOutputUnwrappingEvaluator(Evaluator):
+    """
+    Lets an output evaluator judge the procedure's own output.
+
+    The eval runner hands every evaluator ``{"__output__": ..., "__trace__": ...}`` so that
+    trace-aware evaluators can read the trace. Output evaluators were written against the bare
+    output, so this adapter removes the wrapper before delegating to them.
+    """
+
+    output_evaluator: Any
+
+    def get_default_evaluation_name(self) -> str:
+        return self.output_evaluator.get_default_evaluation_name()
+
+    def evaluate(self, ctx: EvaluatorContext) -> Any:
+        from dataclasses import replace
+
+        context_with_bare_output = replace(ctx, output=unwrap_procedure_output(ctx.output))
+        return self.output_evaluator.evaluate(context_with_bare_output)
+
+
+def judge_bare_procedure_output(evaluator: Evaluator) -> Evaluator:
+    """Wrap output evaluators so they see the bare output; trace-aware evaluators are left alone."""
+    if isinstance(evaluator, TraceAwareEvaluator):
+        return evaluator
+    return ProcedureOutputUnwrappingEvaluator(output_evaluator=evaluator)
+
+
+@dataclass
+class ExpectedFieldsMatch(Evaluator):
+    """
+    Check the output against the expected output.
+
+    When both are tables, every field named in the expected output must match and extra output
+    fields are ignored, so a dataset can state only the fields it cares about. Otherwise the two
+    values must be equal.
+    """
+
+    evaluation_name: str = "EqualsExpected"
+
+    def evaluate(self, ctx: EvaluatorContext) -> bool:
+        if ctx.expected_output is None:
+            return True
+        if isinstance(ctx.expected_output, dict) and isinstance(ctx.output, dict):
+            return all(
+                ctx.output.get(expected_field_name) == expected_field_value
+                for expected_field_name, expected_field_value in ctx.expected_output.items()
+            )
+        return ctx.output == ctx.expected_output
+
+
 def create_evaluator(config: EvaluatorConfig) -> Evaluator:
     """
     Create a Pydantic Evals evaluator from Tactus config.
@@ -102,7 +160,7 @@ def create_evaluator(config: EvaluatorConfig) -> Evaluator:
         ImportError: If pydantic_evals is not installed
     """
     if not PYDANTIC_EVALS_AVAILABLE:
-        raise ImportError("pydantic_evals is required. Install with: pip install pydantic-evals")
+        raise ImportError("pydantic_evals is required. Install with: pip install 'tactus[evals]'")
 
     evaluator_type = config.type.lower()
 
@@ -266,8 +324,8 @@ def _create_equals_expected_evaluator(config: EvaluatorConfig) -> Evaluator:
 
         return FieldEquals(field=config.field)
 
-    # Otherwise use standard EqualsExpected (compares entire output)
-    return EqualsExpected()
+    # Otherwise compare the output with the expected output as a whole
+    return ExpectedFieldsMatch()
 
 
 def _create_is_instance_evaluator(config: EvaluatorConfig) -> Evaluator:

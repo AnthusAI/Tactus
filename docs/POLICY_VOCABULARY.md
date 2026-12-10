@@ -14,6 +14,9 @@ Everything lives in the Dogwood namespace `Tactus`.
 | `Tactus::Action::"Procedure"` | sub-procedure calls | 3 |
 | `Tactus::Action::"Human"` | human interactions | 3 |
 | `Tactus::Action::"File"`, `"Web"`, `"Host"` | file, web and host access | later |
+| `Tactus::Action::"Event"` | `event.receive`, an event entering a reactive procedure's handling | reactive |
+| `Tactus::Action::"Timer"` | `timer.fire`, a timer or silence rule about to fire | reactive |
+| `Tactus::Action::"Outbox"` | `outbox.send`, a message about to be dispatched | reactive |
 
 The group names are reserved now so they do not change when the actions arrive.
 
@@ -28,6 +31,20 @@ The group names are reserved now so they do not change when the actions arrive.
 Dogwood's default event schema is used unchanged. `request` is the only kind that is decided; `response` (the tool returned) and `error` (the tool failed) are history. A request is history too once decided, whether it was allowed or denied, so rules that count attempts see denied attempts.
 
 No tool output is logged. Tactus tools do not declare output schemas, so the action schema declares none and a `response` carries only the input. Checked with dogwood-aws 1.2.0: a `response` with no output against an action with no declared output is accepted.
+
+## Reactive actions
+
+| Action | Group | `context.input` | Recorded as |
+| --- | --- | --- | --- |
+| `event.receive` | `Event` | `source`, `kind`, `id` (empty string when the event has none) | `request` then `response`, never decided |
+| `timer.fire` | `Timer` | `name`, `kind` (`"timer"` or `"silence"`) | `request` decided before the handler; `response` recorded when allowed |
+| `outbox.send` | `Outbox` | `channel`, `id`, `to`, `subject`, `body_length` | `request` decided at dispatch; `response` recorded after delivery |
+
+The body of a message is never recorded, only its length. These actions are declared in every action schema, so a policy may name them in any procedure.
+
+## Window pruning
+
+`tactus/policy/temporal_window_analysis.py` reads the longest `within` window of each layer's policy text (`formerly`, `previous`, `since`, and the `count_within` macro; `count` and `sum` contain a `formerly within`). A temporal rule whose operators have no readable window makes that layer unbounded, and no pruning happens anywhere. Dogwood 1.2.0 rejects a `within` longer than 24 hours and requires a window on every operator, so unbounded rules are a guard for other Dogwood versions. Events older than the longest window plus 60 seconds are dropped from each layer's authorizer and from the stored history of the run. Fingerprint records and other runs' records are never compacted.
 
 ## Timestamps
 

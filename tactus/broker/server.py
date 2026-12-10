@@ -110,6 +110,22 @@ class OpenAIChatBackend:
         if api_key:
             os.environ[self._config.api_key_env] = api_key
 
+        from tactus.model_params import uses_responses_api_by_default
+
+        if uses_responses_api_by_default(model):
+            # The GPT-6 family takes tools (and its output limit) only on the Responses API,
+            # so the broker sends these models there, as the unsandboxed runtime does.
+            return await self._chat_through_responses_api(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                num_retries=num_retries,
+                stream=stream,
+                tools=tools,
+                tool_choice=tool_choice,
+            )
+
         kwargs: dict[str, Any] = {"model": model, "messages": messages, "stream": stream}
         if temperature is not None:
             kwargs["temperature"] = temperature
@@ -149,6 +165,71 @@ class OpenAIChatBackend:
                 logger.info("[LITELLM_BACKEND] LiteLLM returned NO tool calls")
 
         return result
+
+    async def _chat_through_responses_api(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        temperature: Optional[float],
+        max_tokens: Optional[int],
+        num_retries: Optional[int],
+        stream: bool,
+        tools: Optional[list[dict[str, Any]]],
+        tool_choice: Optional[str],
+    ):
+        import litellm
+
+        from tactus.dspy.responses_lm import (
+            chat_completion_from_response,
+            responses_request_from_chat_request,
+        )
+
+        chat_request: dict[str, Any] = {}
+        if temperature is not None:
+            chat_request["temperature"] = temperature
+        if max_tokens is not None:
+            chat_request["max_tokens"] = max_tokens
+        if tools is not None:
+            chat_request["tools"] = tools
+        if tool_choice is not None:
+            chat_request["tool_choice"] = tool_choice
+        request = responses_request_from_chat_request(model, messages, chat_request)
+        if num_retries is not None:
+            request["num_retries"] = num_retries
+        response = await litellm.aresponses(**request)
+        completion = chat_completion_from_response(response, model)
+        if stream:
+            return _one_chunk_stream(completion)
+        return completion
+
+
+async def _one_chunk_stream(completion: Any):
+    """A finished chat completion as a stream of one chunk, for callers that asked to stream."""
+    from types import SimpleNamespace
+
+    message = completion.choices[0].message if completion.choices else None
+    tool_call_deltas = [
+        SimpleNamespace(
+            index=index,
+            id=tool_call.id,
+            type="function",
+            function=SimpleNamespace(
+                name=tool_call.function.name, arguments=tool_call.function.arguments
+            ),
+        )
+        for index, tool_call in enumerate(getattr(message, "tool_calls", None) or [])
+    ]
+    yield SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                delta=SimpleNamespace(
+                    content=getattr(message, "content", None),
+                    tool_calls=tool_call_deltas or None,
+                )
+            )
+        ]
+    )
 
 
 class HostToolRegistry:

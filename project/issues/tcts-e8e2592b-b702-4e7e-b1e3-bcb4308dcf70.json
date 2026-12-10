@@ -1,0 +1,45 @@
+{
+  "id": "tcts-e8e2592b-b702-4e7e-b1e3-bcb4308dcf70",
+  "title": "A running procedure handles events as they arrive",
+  "description": "Intent: As a procedure author, I want a running reactive procedure to match incoming events against On.event rules in order, run handlers that queue replies through a policy-checked Outbox, honor Stop, and archive unmatched events.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "e0c76259-f083-4623-8acb-632021c061aa",
+      "author": "unknown",
+      "text": "Feature: Event-driven reactive procedures\n  Scenario: A refund email is handled and a reply is queued\n    Given a reactive procedure with an On.event rule for refund requests and an outbox\n    When an email with the subject Refund please is sent into the running procedure\n    Then the rule matches, the handler runs, and one reply is checked by policy and sent from the outbox\n  Scenario: An event no rule matches is archived\n    Given a reactive procedure with an On.event rule for refund requests\n    When an email about something else is sent in\n    Then no handler runs and the event appears in Inbox.archived",
+      "created_at": "2026-12-09T02:11:21.244598Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "37aaafa2-475b-44f2-b79d-1700d87f8a61",
+      "author": "home",
+      "text": "Feature: Reactive event loop ordering, Stop control, and unmatched archiving\n\n  Scenario: Events are handled serially in arrival order and Stop halts later rules\n    Given a reactive procedure with two matching On.event rules where the first handler returns Stop\n    When two events are sent into the running procedure\n    Then events are processed one at a time in arrival order\n    And only the first matching rule runs for each event because it returned Stop\n\n  Scenario: Procedure { mode = \"reactive\" } does not require a dummy body function\n    Given a .tac file declaring Inbox, On.event, and Procedure { mode = \"reactive\" } without an inline function body\n    When tactus validate and tactus run execute the file\n    Then validation succeeds and the procedure enters reactive event-handling mode\n",
+      "created_at": "2026-12-09T05:13:26.507784Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T02:11:20.874137Z",
+  "updated_at": "2026-12-09T12:22:54.473778Z",
+  "closed_at": "2026-12-09T12:22:54.473364Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

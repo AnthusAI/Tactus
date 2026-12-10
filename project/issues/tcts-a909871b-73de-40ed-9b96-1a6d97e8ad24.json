@@ -1,0 +1,54 @@
+{
+  "id": "tcts-a909871b-73de-40ed-9b96-1a6d97e8ad24",
+  "title": "Tactus repo: carry durable Lambda and reactive procedures into the integration docs",
+  "description": "Repository AnthusAI/Tactus. docs/DURABLE_LAMBDA.md (A1) and docs/REACTIVE_PROCEDURES.md (B0) already exist by the time this starts; do not rewrite them. Update everything around them so a reader arriving from anywhere finds the same model.\n\nPages and sections to update:\n- docs/DURABILITY.md: add a section on running the same checkpoints on AWS durable execution (what maps to a callback, a wait, a child invoke) and a section on reactive procedures keeping checkpoint/suspend/resume active during each handler; link to both usage pages.\n- docs/POLICY.md: add the new action names and what each carries (event.receive, timer.fire, outbox.send), the within-window pruning rule and the statement that unbounded temporal rules cannot be pruned, and the Lambda policy-history behavior from A4 (history survives a durable pause). Reuse the existing section style (one section per milestone).\n- docs/CONFIGURATION.md: the aws-durable extra, any new config keys, and where reactive inbox/outbox storage is chosen (MemoryStorage vs FileStorage).\n- docs/SANDBOXING.md: one paragraph saying reactive and durable-Lambda runs sit inside the same layer model, and which layers apply on Lambda.\n- docs/TOOLS.md: say that direct tool calls such as send_email keep working unchanged next to Outbox.send, and when to prefer each.\n- docs/README.md index entries for both new pages (confirm the A1/B0 entries exist).\n- README.md: a short \"Runs forever, runs on Lambda\" feature section with the two commands that matter, linking to the usage pages. Do not call Tactus alpha.\n- SPECIFICATION.md: the Procedure mode field, Inbox, On.event, On.timer, On.silence, Outbox, Outbox.send, the matcher helpers, and the Gherkin steps added by Track B.\n- llms.txt: entries for both usage pages and the new primitives.\n- CLI reference (wherever the repo documents `tactus run` and friends): --reactive, --name, --events -, `tactus send`, `tactus inbox show`, `tactus inbox test` (alias --dry-run), with real output pasted from a run.\n- CHANGELOG.md entry per shipped milestone, written when each lands.\n- Editor tooling help text: hover/completion text in tactus-lsp-server and the VS Code and web IDE grammars for the new primitives, so the in-editor docs match the pages.\n\nReviewer reads: docs/DURABLE_LAMBDA.md and docs/REACTIVE_PROCEDURES.md first, then the new sections in docs/POLICY.md and docs/DURABILITY.md.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-10c0cd48-e782-4d75-82ef-b3ef6be17a47",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-6d7925b2-9bfd-4b7e-848e-56130e7391a7",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:41.337698Z",
+  "updated_at": "2026-12-09T11:21:53.351624Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}

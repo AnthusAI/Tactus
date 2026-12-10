@@ -1,0 +1,25 @@
+{
+  "id": "tcts-ca9c573a-bc74-4485-b057-dc16f0f632fe",
+  "title": "Tool results and logs can be redacted before they reach the provider or the log",
+  "description": "Also rename PRIMUS_DEBUG_LLM to a TACTUS_ name and document it.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:14.245437Z",
+  "updated_at": "2026-12-10T19:45:14.245785Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

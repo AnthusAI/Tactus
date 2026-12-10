@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "15604d3e-6444-4db3-a12e-c06ad9c7eef7",
+  "issue_id": "tcts-b513a736-4df4-4556-9fb7-e405f75761a9",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-09T05:13:26.853Z",
+  "actor_id": "home",
+  "payload": {
+    "comment_id": "34de6b78-679e-41c1-aa25-d4fda4ce68cc",
+    "comment_author": "home",
+    "agent": {
+      "platform": "antigravity",
+      "model": "Gemini 4 Carbon (Medium)",
+      "name": "Antigravity"
+    }
+  }
+}

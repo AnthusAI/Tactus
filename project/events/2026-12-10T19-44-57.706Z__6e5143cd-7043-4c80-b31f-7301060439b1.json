@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6e5143cd-7043-4c80-b31f-7301060439b1",
+  "issue_id": "tcts-f97b84ed-5381-4bfa-a53b-14987af8a024",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:57.706Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "cli. and plugin. tools need the operator's permit whether or not the procedure has a policy",
+    "description": "With no Policy block and no operator policy these tools run freely. Require an operator permit always, after a deprecation period with a warning.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

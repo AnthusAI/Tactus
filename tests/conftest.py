@@ -6,9 +6,54 @@ Provides global fixtures and configuration for all tests.
 
 import os
 import logging
+import sys
 from pathlib import Path
 
 import pytest
+
+# The AWS durable execution SDK and its testing companion only install on
+# Python 3.11 and later, so the durable Lambda host is not available on 3.10.
+DURABLE_LAMBDA_HOST_SUPPORTS_THIS_PYTHON = sys.version_info >= (3, 11)
+
+TEST_MODULES_THAT_NEED_THE_DURABLE_LAMBDA_HOST = [
+    "adapters/aws_durable/test_approval_channel_execution_arn.py",
+    "adapters/aws_durable/test_callbacks.py",
+    "adapters/aws_durable/test_child_waits.py",
+    "adapters/aws_durable/test_lambda_handler.py",
+    "adapters/aws_durable/test_reactive_digest_and_archive.py",
+    "adapters/aws_durable/test_reactive_front_door_and_sinks.py",
+    "adapters/aws_durable/test_reactive_handlers.py",
+    "adapters/aws_durable/test_reactive_idle_wait.py",
+    "adapters/aws_durable/test_reactive_refund_desk.py",
+    "adapters/aws_durable/test_reactive_stores.py",
+    "adapters/aws_durable/test_reactive_timers_and_races.py",
+    "adapters/aws_durable/test_scheduled_waits.py",
+    "cli/test_durable_commands.py",
+]
+
+collect_ignore = (
+    []
+    if DURABLE_LAMBDA_HOST_SUPPORTS_THIS_PYTHON
+    else TEST_MODULES_THAT_NEED_THE_DURABLE_LAMBDA_HOST
+)
+
+
+@pytest.fixture(autouse=True)
+def isolate_mock_mode_environment_variable():
+    """
+    Keep TACTUS_MOCK_MODE from leaking between tests.
+
+    Some commands and test harness helpers set it on the real process environment,
+    and a leaked value makes every later runtime build a mock manager.
+    """
+    mock_mode_before_the_test = os.environ.get("TACTUS_MOCK_MODE")
+
+    yield
+
+    if mock_mode_before_the_test is None:
+        os.environ.pop("TACTUS_MOCK_MODE", None)
+    else:
+        os.environ["TACTUS_MOCK_MODE"] = mock_mode_before_the_test
 
 
 @pytest.fixture(autouse=True)
@@ -260,3 +305,13 @@ def example_test_data(tmp_path):
     tsv_file.write_text("id\tname\tvalue\n1\tItem1\t100\n2\tItem2\t200\n3\tItem3\t300\n")
 
     return {"csv": csv_file, "json": json_file, "text": text_file, "tsv": tsv_file, "dir": tmp_path}
+
+
+@pytest.fixture(autouse=True)
+def _hosts_warn_once_only_where_a_test_asks():
+    """Host entry points switch the absent-tools warning to once per process; tests start fresh."""
+    from tactus.policy import runtime_installation
+
+    runtime_installation.log_absent_tools_warning_once_per_process = False
+    runtime_installation._absent_tools_warnings_already_logged.clear()
+    yield

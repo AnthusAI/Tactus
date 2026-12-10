@@ -181,3 +181,79 @@ def test_trace_helpers_get_trace_from_metadata():
 def test_create_evaluator_unknown_type():
     with pytest.raises(ValueError):
         evaluators.create_evaluator(EvaluatorConfig(type="nope"))
+
+
+def test_output_evaluators_judge_the_bare_output_inside_the_trace_wrapper():
+    pytest.importorskip("pydantic_evals")
+    from types import SimpleNamespace
+
+    from tactus.testing.eval_models import EvaluatorConfig
+    from tactus.testing.evaluators import (
+        ProcedureOutputUnwrappingEvaluator,
+        create_evaluator,
+        judge_bare_procedure_output,
+        unwrap_procedure_output,
+    )
+
+    wrapped_output = {"__output__": {"greeting": "Hello, Alice!"}, "__trace__": {"tool_calls": []}}
+    assert unwrap_procedure_output(wrapped_output) == {"greeting": "Hello, Alice!"}
+    assert unwrap_procedure_output("plain text") == "plain text"
+
+    contains_hello = judge_bare_procedure_output(
+        create_evaluator(EvaluatorConfig(type="contains", field="greeting", value="Hello"))
+    )
+    assert isinstance(contains_hello, ProcedureOutputUnwrappingEvaluator)
+
+    tool_called = create_evaluator(EvaluatorConfig(type="tool_called", value="search"))
+    assert judge_bare_procedure_output(tool_called) is tool_called
+
+    seen_outputs = []
+
+    class RecordingEvaluator:
+        def get_default_evaluation_name(self):
+            return "Recording"
+
+        def evaluate(self, ctx):
+            seen_outputs.append(ctx.output)
+            return True
+
+    from pydantic_evals.evaluators import EvaluatorContext
+
+    evaluator_context = EvaluatorContext(
+        name="case",
+        inputs={},
+        metadata=None,
+        expected_output=None,
+        output=wrapped_output,
+        duration=0.0,
+        _span_tree=SimpleNamespace(),
+        attributes={},
+        metrics={},
+    )
+    adapter = ProcedureOutputUnwrappingEvaluator(output_evaluator=RecordingEvaluator())
+    assert adapter.evaluate(evaluator_context) is True
+    assert adapter.get_default_evaluation_name() == "Recording"
+    assert seen_outputs == [{"greeting": "Hello, Alice!"}]
+
+
+def test_equals_expected_checks_only_the_fields_the_dataset_names():
+    pytest.importorskip("pydantic_evals")
+    from types import SimpleNamespace
+
+    from tactus.testing.eval_models import EvaluatorConfig
+    from tactus.testing.evaluators import create_evaluator
+
+    equals_expected = create_evaluator(EvaluatorConfig(type="equals_expected"))
+
+    def context_for(output, expected_output):
+        return SimpleNamespace(output=output, expected_output=expected_output)
+
+    assert equals_expected.evaluate(
+        context_for({"greeting": "Hello, Alice!", "length": 13}, {"greeting": "Hello, Alice!"})
+    )
+    assert not equals_expected.evaluate(
+        context_for({"greeting": "Hello, Bob!", "length": 11}, {"greeting": "Hello, Alice!"})
+    )
+    assert equals_expected.evaluate(context_for("same", "same"))
+    assert not equals_expected.evaluate(context_for("one", "other"))
+    assert equals_expected.evaluate(context_for({"anything": 1}, None))

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "98a14a24-27da-4e10-8db4-ee6dd5e56bd4",
+  "issue_id": "tcts-c713a78e-8428-4e62-9fb4-e739218d51f9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:42.992Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus-web: publish durable Lambda and event-driven procedure pages",
+    "description": "Repository AnthusAI/Tactus-web. Add two pages to content/: durable-lambda.md (an unchanged procedure runs as a durable Lambda function; approval callbacks; what the limits are) and event-driven-procedures.md (procedures that keep running while events arrive: the refund desk, rules you can read and test, timers and silence rules, a paced outbox). Update content/features.md, human-in-the-loop.md (approval callback on Lambda), policy.md (rules that look back over a window, and that the runtime prunes history older than the longest window), guardrails.md and sandboxing.md (layer model on Lambda), index.md, getting-started.md, use-cases.md (add a support-desk use case), why-new-language.md and learn-more.md (links). Add a diagram component and story for the reactive loop (Start, Receive, Match, Handle, Archive, Timers, Outbox, Stop) following the existing diagrams pattern, and a second showing the forwarder Lambda, durable execution and queue from B7. Verify the site builds and the new pages are in navigation and search, and that site ingestion of Tactus-examples ignores deploy/.\n\nReviewer reads: the two new pages, rendered.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "eda02983-224a-41c9-be47-63bc73297a4d",
+  "issue_id": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:11:34.729Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "title": {
+        "from": "A1: Usage page and long-running example for durable Lambda",
+        "to": "A1: Usage page and example 85 for durable Lambda"
+      },
+      "description": {
+        "from": "Write the usage page and a plain long-running example with an approval and a timed wait, plus deploy steps, before any code. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Author-first specification of durable Lambda execution before writing any runtime adapter code, proving the .tac authoring and deployment experience reads cleanly.\n\nImplements specs in: tcts-2f7935\n\nDeliverables:\n1. Canonical usage doc (e.g. docs/DURABLE_LAMBDA.md, linked from docs/DURABILITY.md and docs/README.md) explaining:\n   - How an unchanged .tac procedure runs as an AWS Lambda durable function via tactus[aws-durable].\n   - How checkpoints, Human.* callbacks, Procedure.defer waits, Procedure.await_children invokes, sub-procedures, and Dogwood policy history behave across durable pauses.\n   - Hard AWS quotas (30,000 durable ops, 100 MB persisted data, 1 MB per step result, 1,000 pause/resume requests) and how authors keep saved step results under 1 MB.\n   - Step-by-step deploy, invoke, approve-callback, and teardown commands.\n2. Runnable plain long-running example: examples/85-durable-long-running.tac (NOTE: examples/84-policy-procedure-code.tac already exists on develop, so use 85, not 84).\n   - Combines an agent step, a Human.approve call with timeout, and a Procedure.defer timed wait.\n   - Includes inline Specifications([[ ... ]]) that run and pass locally via tactus test examples/85-durable-long-running.tac --mock.\n\nGuardrails & Out of Scope:\n- No AWS SDK code or runtime changes in A1; the .tac file itself uses zero AWS-specific DSL primitives."
+      }
+    }
+  }
+}

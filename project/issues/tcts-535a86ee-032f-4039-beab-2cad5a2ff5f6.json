@@ -1,0 +1,40 @@
+{
+  "id": "tcts-535a86ee-032f-4039-beab-2cad5a2ff5f6",
+  "title": "README and docs use tactus.done, which fails on line 1",
+  "description": "done = tactus.done raises 'attempt to index a nil value (global tactus)'. It appears 22 times across README.md, docs/BDD_TESTING.md, docs/TOOLS.md, docs/DURABILITY.md and docs/IMPLEMENTATION.md. Replace with require(\"tactus.tools.done\") or restore the global.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "closed",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "34436619-0c19-446c-b401-59dd2e3c09ad",
+      "author": "unknown",
+      "text": "Fixed on branch claude/project-thread-5wg0z6: all 22 occurrences replaced with local done = require(\"tactus.tools.done\"). The README first procedure also used the undefined step 'should be called exactly once'; added 'exactly once' and 'at least once' steps and a mocked-agent Given line so tactus test hello.tac --mock passes without a key.",
+      "created_at": "2026-12-10T21:21:07.304802Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8c596d6d-3427-463c-a0a2-07ae396e3b03",
+      "author": "unknown",
+      "text": "Fixed in PR 155, merged into develop as 570f736.",
+      "created_at": "2026-12-10T22:26:29.817765Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T19:45:01.271782Z",
+  "updated_at": "2026-12-10T22:26:29.881429Z",
+  "closed_at": "2026-12-10T22:26:29.881120Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

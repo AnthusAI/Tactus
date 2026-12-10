@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6c7635d6-b8e0-48d7-a292-1182287dcfeb",
+  "issue_id": "tcts-11395588-5705-485c-8214-8dcca9b48ce5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:26.803Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Shorten the home page to about a quarter and fill or remove empty right-hand columns",
+    "description": "22,154 px tall on desktop.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f5da5dae-4e3a-46ef-8a2d-316b09a397e5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

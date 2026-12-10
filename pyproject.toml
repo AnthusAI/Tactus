@@ -59,6 +59,13 @@ dependencies = [
 aws = [
     "boto3>=1.28.0",
 ]
+agentcore = [
+    "boto3>=1.40.0",
+    "bedrock-agentcore>=1.30.0",
+]
+aws-durable = [
+    "aws-durable-execution-sdk-python>=3.1.0,<4; python_version >= '3.11'",
+]
 cli = [
     "typer>=0.20,<0.21",
     # Allow current Kanbus CLI releases (0.18.x requires click 8.3.1).
@@ -101,12 +108,17 @@ dev = [
     "antlr4-tools>=0.2.1",
     "pydantic-evals==1.56.0",
     "moto>=5.0",
+    "aws-durable-execution-sdk-python-testing>=1.5.0,<2; python_version >= '3.11'",
     "mlflow>=2.16",
     # kanbus requires Python >=3.11
     "kanbus>=0.18.3; python_version >= '3.11'",
 ]
 docs = [
     "markdown>=3.0",
+]
+evals = [
+    # Must match the pydantic-ai-slim pin above; a newer pydantic-evals upgrades it and breaks the install.
+    "pydantic-evals==1.56.0",
 ]
 files = [
     "pyarrow>=14.0",
@@ -182,6 +194,7 @@ markers = [
     "bdd: Behavior-driven (Gherkin) tests",
     "examples: Example procedure tests",
     "docker: Requires a running Docker daemon (opt-in; see TACTUS_RUN_DOCKER_TESTS)",
+    "real_aws: Deploys to real AWS (opt-in; see tests/acceptance/agentcore/conftest.py)",
     "xdist_group: pytest-xdist grouping marker",
 ]
 filterwarnings = [

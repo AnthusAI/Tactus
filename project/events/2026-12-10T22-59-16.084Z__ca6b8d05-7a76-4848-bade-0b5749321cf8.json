@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ca6b8d05-7a76-4848-bade-0b5749321cf8",
+  "issue_id": "tcts-deb0e7bd-0187-4f08-838e-2e4481989cd3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T22:59:16.084Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Fix the findings from red-team exercises 1 to 3",
+    "description": "The 2026-12-10 run found that the policy engine and the Lua sandbox held, and that rules written the way our examples and docs show can be sidestepped: through arguments a rule does not constrain, through how actions are counted, through how file paths are compared, and through a few file reads that are not decided. Details are held privately by the maintainers because the repository is public. Fix each, add a regression spec for each, correct the examples and policy docs, then publish the details in the threat model.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

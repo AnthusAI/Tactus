@@ -6,6 +6,9 @@ canonical, current syntax (including the Model primitive call pattern), see:
 - `docs/model-primitive.md`
 - `llms.txt`
 
+To run a procedure as an AWS Lambda durable function, see
+[Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
+
 ## Overview
 
 Tactus provides durable execution for agentic workflows through automatic checkpointing and replay. Unlike graph-based systems that require explicit node definitions, Tactus allows developers to write natural imperative Lua code while automatically handling persistence, interruption, and resumption.
@@ -339,7 +342,7 @@ output {
     result = field.string{required = true}
 }
 
-done = tactus.done
+local done = require("tactus.tools.done")
 
 worker = Agent {
     provider = "openai",

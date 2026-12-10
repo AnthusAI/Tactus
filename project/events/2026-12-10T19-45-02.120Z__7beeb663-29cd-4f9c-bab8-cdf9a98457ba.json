@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "7beeb663-29cd-4f9c-bab8-cdf9a98457ba",
+  "issue_id": "tcts-ad41de2f-8647-4623-bd23-a3fc7d4ddcfe",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:02.120Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A human prompt on closed stdin hangs, ignores timeout and default, and ignores Ctrl-C",
+    "description": "tactus run file.tac --no-sandbox </dev/null hangs at the approval prompt. Human.approve{timeout=3, default=false} also hangs. SIGINT is ignored in this state.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

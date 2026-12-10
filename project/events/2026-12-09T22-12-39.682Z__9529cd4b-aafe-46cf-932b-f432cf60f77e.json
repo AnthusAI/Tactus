@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "9529cd4b-aafe-46cf-932b-f432cf60f77e",
+  "issue_id": "tcts-6c7e3d39-fcb3-4e36-9544-27805b1aa0ea",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T22:12:39.682Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Move the host contract into Tactus core with a conformance suite",
+    "description": "Provider-neutral outcome document, resume events and host record log under a neutral name; conformance .tac files with expected outcomes that every host (local, durable Lambda, AgentCore) must pass. Decision 2026-12-09: AgentCore is a first-class host, optional install (tactus[agentcore]).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+    "labels": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "6fbb12e1-16ad-4dd3-84dc-5b8fbde841f2",
+  "issue_id": "tcts-6e7b0cf4-e4b9-4364-a262-32d4350fabbb",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-09T05:14:06.182Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "description": {
+        "from": "mode reactive, running.send, per-handler checkpoint log discarded when the handler ends, test with 10000 events at flat memory. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+        "to": "Intent: Prove the core reactive event loop, serial ordered handling, core checkpoint integration during in-flight handlers, and flat memory across 10,000 events.\n\nImplements specs in: tcts-e8e259, tcts-ef7b89\n\nDeliverables:\n1. Reactive mode entry in DSL & validator:\n   - Support `Procedure { mode = \"reactive\" }` in tactus/core/dsl_stubs.py, tactus/core/registry.py, tactus/validation/semantic_visitor.py, and tactus/core/runtime.py.\n   - Make the inline `function(input) end` body OPTIONAL when `mode = \"reactive\"` (allow an optional startup setup body if supplied, or omit it cleanly).\n2. Serial reactive event loop & `running.send`:\n   - In-process running handle (`running.send(event)`, `running.stop()`), serial FIFO handling one event at a time, `return Stop` terminating remaining rules for that event.\n3. Core checkpointing during a handler + discard on handler completion:\n   - Keep BaseExecutionContext checkpointing active WHILE a handler is executing (so mid-handler Human.approve / defer / await_children pause-and-resume works using Tactus's built-in core durability).\n   - Call `checkpoint_clear_all()` (resetting the handler execution log) ONLY when a handler finishes cleanly.\n4. 10,000-event flat-memory verification test:\n   - Feed 10,000 events through a reactive procedure and assert bounded RSS / heap object growth (`tracemalloc`).\n\nCritical Inversion Guardrails:\n- Audit ALL per-run accumulators in TactusRuntime, not just BaseExecutionContext.metadata.execution_log! Specifically check and bound/clear per-handler:\n  * ToolPrimitive call logs (`tools_used` / per-tool call history on ToolHandle)\n  * Agent MessageHistoryManager conversation buffers (unless explicitly opted into persistent session state)\n  * ChatRecorder / TraceManager / LogHandler in-memory event lists"
+      }
+    }
+  }
+}

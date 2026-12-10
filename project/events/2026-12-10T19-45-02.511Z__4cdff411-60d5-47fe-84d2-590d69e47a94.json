@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "4cdff411-60d5-47fe-84d2-590d69e47a94",
+  "issue_id": "tcts-ea0ade8d-b872-46cb-ab5f-3413e472140d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:02.511Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "tactus ide crashes on a base install with No module named 'flask'",
+    "description": "Give a clear message naming the extra, and ship the built frontend in the wheel or a separate package.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

@@ -30,6 +30,11 @@ from tactus.core.exceptions import (
 logger = logging.getLogger(__name__)
 
 
+ExecutionContextFactory = Callable[..., "BaseExecutionContext"]
+"""Callable accepting the keyword arguments procedure_id, storage_backend, hitl_handler,
+child_wait_resolver, strict_determinism and log_handler, returning an execution context."""
+
+
 class ExecutionContext(ABC):
     """
     Abstract execution context for procedure workflows.

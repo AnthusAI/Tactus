@@ -1,0 +1,25 @@
+{
+  "id": "tcts-143432a0-8501-47e8-9253-69c4d17998af",
+  "title": "The missing-key error says to open Settings (Cmd+,) in a terminal",
+  "description": "It should suggest --mock or setting the key.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:17.350098Z",
+  "updated_at": "2026-12-10T19:45:17.350664Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

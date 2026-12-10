@@ -108,6 +108,9 @@ class AgentHandle:
             result = worker({message = "Process this task"})
             print(result.response)
         """
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"Calling agent '{self.name}'")
         logger.debug(
             "[CHECKPOINT] AgentHandle '%s'.__call__ invoked, _primitive=%s, "
             "_execution_context=%s",

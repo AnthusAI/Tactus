@@ -1,0 +1,45 @@
+{
+  "id": "tcts-2f7935ce-69e1-4ffe-9c27-97105f9112ae",
+  "title": "A plain long-running procedure runs as a durable Lambda function",
+  "description": "Intent: As a procedure author, I want a plain long-running Tactus procedure with checkpointed agent/tool steps, Human.* interactions, and Procedure.defer waits to run unchanged as a durable Lambda function, so completed steps replay from saved state and pauses incur no compute charge.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "a9ddead0-aea1-4a17-9032-450b37fcb9b9",
+      "author": "unknown",
+      "text": "Feature: Durable Lambda support for any procedure\n  Scenario: A procedure waits for approval and finishes\n    Given a Tactus procedure with an agent step, a Human.approve and a timed wait is deployed as a durable Lambda function\n    When it is started and a person approves the request through the callback\n    Then the procedure completes with its result and no compute is billed while it waits",
+      "created_at": "2026-12-09T02:11:20.474752Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "329ee9f7-c78f-422c-a90c-bd0432261b6c",
+      "author": "home",
+      "text": "Feature: Durable Lambda support for plain long-running procedures\n\n  Scenario: Completed agent and tool steps are not re-executed on replay after a callback pause\n    Given a Tactus procedure with a checkpointed agent turn, a Human.approve request with timeout, and a post-approval step\n    When the durable Lambda handler runs until Human.approve\n    Then it dispatches the generated callback_id to the approval channel and suspends cleanly\n    When the callback succeeds with an approval payload\n    Then the durable Lambda handler replays without re-running the pre-approval agent turn and returns the completed procedure output\n\n  Scenario: A scheduled continuation suspends as a durable wait until resume_at\n    Given a Tactus procedure that calls Procedure.defer with a stable key, ISO-8601 UTC resume_at, and reason\n    When the durable Lambda handler runs before resume_at\n    Then it records a durable wait for the remaining duration until resume_at and completes once the wait elapses\n\n  Scenario: Replaying a scheduled continuation with a mutated request fails closed\n    Given a durable execution that previously checkpointed Procedure.defer with key \"cooldown\"\n    When replay reaches that position with a different key or resume_at\n    Then execution fails closed with a scheduled continuation conflict error\n",
+      "created_at": "2026-12-09T05:11:34.586201Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T02:11:20.117254Z",
+  "updated_at": "2026-12-10T12:48:59.158027Z",
+  "closed_at": "2026-12-10T12:48:59.156648Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

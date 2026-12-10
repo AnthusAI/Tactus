@@ -161,6 +161,10 @@ class ProcedurePrimitive:
             ProcedureRecursionError: If recursion depth exceeded
             ProcedureExecutionError: If procedure execution fails
         """
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"Running procedure '{name}'")
+
         # Check recursion depth
         if self.current_depth >= self.max_depth:
             raise ProcedureRecursionError(f"Maximum recursion depth ({self.max_depth}) exceeded")
@@ -206,12 +210,12 @@ class ProcedurePrimitive:
 
                 if has_running_loop:
                     result_holder: dict[str, Any] = {}
-                    error_holder: dict[str, Exception] = {}
+                    error_holder: dict[str, BaseException] = {}
 
                     def run_in_thread():
                         try:
                             result_holder["result"] = asyncio.run(run_subprocedure())
-                        except Exception as error:
+                        except BaseException as error:
                             error_holder["error"] = error
 
                     worker_thread = threading.Thread(target=run_in_thread, daemon=True)
@@ -346,6 +350,10 @@ class ProcedurePrimitive:
         Raises:
             ProcedureRecursionError: If recursion depth exceeded
         """
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"Spawning procedure '{name}'")
+
         # Check recursion depth
         if self.current_depth >= self.max_depth:
             raise ProcedureRecursionError(f"Maximum recursion depth ({self.max_depth}) exceeded")

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5f3acafd-2673-4d0c-a583-d7e534de0ab6",
+  "issue_id": "tcts-a909871b-73de-40ed-9b96-1a6d97e8ad24",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:41.338Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus repo: carry durable Lambda and reactive procedures into the integration docs",
+    "description": "Repository AnthusAI/Tactus. docs/DURABLE_LAMBDA.md (A1) and docs/REACTIVE_PROCEDURES.md (B0) already exist by the time this starts; do not rewrite them. Update everything around them so a reader arriving from anywhere finds the same model.\n\nPages and sections to update:\n- docs/DURABILITY.md: add a section on running the same checkpoints on AWS durable execution (what maps to a callback, a wait, a child invoke) and a section on reactive procedures keeping checkpoint/suspend/resume active during each handler; link to both usage pages.\n- docs/POLICY.md: add the new action names and what each carries (event.receive, timer.fire, outbox.send), the within-window pruning rule and the statement that unbounded temporal rules cannot be pruned, and the Lambda policy-history behavior from A4 (history survives a durable pause). Reuse the existing section style (one section per milestone).\n- docs/CONFIGURATION.md: the aws-durable extra, any new config keys, and where reactive inbox/outbox storage is chosen (MemoryStorage vs FileStorage).\n- docs/SANDBOXING.md: one paragraph saying reactive and durable-Lambda runs sit inside the same layer model, and which layers apply on Lambda.\n- docs/TOOLS.md: say that direct tool calls such as send_email keep working unchanged next to Outbox.send, and when to prefer each.\n- docs/README.md index entries for both new pages (confirm the A1/B0 entries exist).\n- README.md: a short \"Runs forever, runs on Lambda\" feature section with the two commands that matter, linking to the usage pages. Do not call Tactus alpha.\n- SPECIFICATION.md: the Procedure mode field, Inbox, On.event, On.timer, On.silence, Outbox, Outbox.send, the matcher helpers, and the Gherkin steps added by Track B.\n- llms.txt: entries for both usage pages and the new primitives.\n- CLI reference (wherever the repo documents `tactus run` and friends): --reactive, --name, --events -, `tactus send`, `tactus inbox show`, `tactus inbox test` (alias --dry-run), with real output pasted from a run.\n- CHANGELOG.md entry per shipped milestone, written when each lands.\n- Editor tooling help text: hover/completion text in tactus-lsp-server and the VS Code and web IDE grammars for the new primitives, so the in-editor docs match the pages.\n\nReviewer reads: docs/DURABLE_LAMBDA.md and docs/REACTIVE_PROCEDURES.md first, then the new sections in docs/POLICY.md and docs/DURABILITY.md.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

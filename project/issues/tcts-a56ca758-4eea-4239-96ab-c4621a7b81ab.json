@@ -1,0 +1,58 @@
+{
+  "id": "tcts-a56ca758-4eea-4239-96ab-c4621a7b81ab",
+  "title": "Verify the docs against shipped behavior and sweep for drift",
+  "description": "Last task in the epic. After the runtime milestones and the other documentation tasks land: run every command and snippet in the new pages and chapters against the shipped code (local, mock mode, and the CDK demo against a real AWS account where Ryan allows it), fix each mismatch in the page that is wrong, and grep every repository for stale statements: anything calling these features planned or a preview after they shipped, any mention of Pi-durable or Chatticus, any use of \"conversation\" or \"work item\" for events, any limit stated in different words than docs/RUNNING_LONG.md, and any place Tactus is called alpha. Record the commands run and their results as a comment on the epic.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-a909871b-73de-40ed-9b96-1a6d97e8ad24",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-7cb8b281-eb67-4398-9166-81d35058882e",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-e6e67a71-b890-447e-9a59-f783079217c8",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-c713a78e-8428-4e62-9fb4-e739218d51f9",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-02e17d26-ab96-4d46-8f0f-2428109abec0",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-a7d59f89-729d-4575-9951-2ccc7abe7ac6",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-e40aac52-8668-451b-a78a-9c39eacf18d8",
+      "type": "blocked-by"
+    },
+    {
+      "target": "tcts-4d6746de-e1af-4ddf-87a1-984448e3a658",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [],
+  "created_at": "2026-12-09T11:21:45.025898Z",
+  "updated_at": "2026-12-09T11:22:18.681720Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude",
+    "model": "claude-sonnet-5-5",
+    "name": "claude-code"
+  }
+}

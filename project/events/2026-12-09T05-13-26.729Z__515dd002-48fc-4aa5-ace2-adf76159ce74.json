@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "515dd002-48fc-4aa5-ace2-adf76159ce74",
+  "issue_id": "tcts-564dd71c-20d6-4fe4-bf78-78970a87a48f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T05:13:26.729Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Reactive procedures act on recurring timers and missing-event silence rules",
+    "description": "Intent: As a procedure author, I want On.timer and On.silence rules driven by the procedure's clock so an agent can send scheduled digests and react when expected events fail to arrive.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "antigravity",
+      "model": "Gemini 4 Carbon (Medium)",
+      "name": "Antigravity"
+    }
+  }
+}

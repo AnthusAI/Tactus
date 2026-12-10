@@ -1,0 +1,38 @@
+{
+  "id": "tcts-ccecf1e9-17c7-4643-b0b9-73e7ea0ab120",
+  "title": "A3: Map suspend points to callbacks, waits and invokes",
+  "description": "Intent: Map all Tactus suspension primitives onto native zero-compute AWS Lambda durable operations so existing procedures suspend and resume unchanged on Lambda.\n\nImplements specs in: tcts-2f7935, tcts-8c89b7\n\nDeliverables:\n1. Human.* -> Durable Callbacks:\n   - Map wait_for_human (approve, input, review, select, escalate, multiple, custom) onto DurableContext callback operations (wait_for_callback / create_callback).\n   - Dispatch callback_id plus Tactus action metadata (action_key, message, options, response_schema, expires_at) to the configured notification/approval channel; propagate timeout_seconds to callback timeout and apply default_value/timeout semantics cleanly; validate returned callback payload against response_schema.\n2. Procedure.defer -> Durable Waits:\n   - Map defer({ key, resume_at, reason }) onto DurableContext.wait(...) for the remaining duration until resume_at (skipping wait if already past due).\n   - Preserve fail-closed conflict detection if replayed with a mutated key, resume_at, or reason.\n3. Procedure.await_children -> Durable Invokes / Child Callbacks:\n   - Support awaiting external durable children in both mode = \"all\" and mode = \"any\" via DurableContext.invoke(...) or child-completed callbacks, returning normalized child terminal snapshots matching BaseExecutionContext._normalize_child_wait_resolution.\n4. Local DurableFunctionTestRunner specs covering callback success, callback timeout, scheduled waits, continuation conflict errors, and all/any child waits.\n\nCritical Inversion Guardrails:\n- Avoid nested step+callback bug: In tactus/primitives/human.py, HumanPrimitive currently wraps execution_context.wait_for_human(...) inside execution_context.checkpoint(..., \"hitl_*\"). In aws-durable-execution-sdk-python, wait_for_callback and step are peer operations on DurableContext \u2014 NEVER execute wait_for_callback inside a @durable_step! Either have wait_for_human own its durable operation (like defer and await_children) or pass hitl_* through DurableExecutionContext.checkpoint directly to wait_for_human.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-6ff48a88-c580-4143-ab3a-fdd9230c3100",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "31f169da-54fe-438f-936b-9f0e11752982",
+      "author": "unknown",
+      "text": "A3 decisions. 1) hitl_* strategy (human_callbacks.py): a capture hook swaps wait_for_human on the instance to learn request_type/message/timeout/default/options/metadata, then calls DurableContext.wait_for_callback at the top level as a peer op (never inside a step); the SDK's own submitter step dispatches an ApprovalNotice to ApprovalDispatcher (logs + handler hooks, approval_channel.py). timeout_seconds -> CallbackConfig timeout; CallbackTimeoutError -> HITLResponse(default_value, timed_out=True). Payload JSON: answer itself, {value:..}, or {approved:..} for approvals; response_schema validated in-adapter (DurableCallbackResponseInvalidError). responded_at is payload responded_at or now (not replay-stable, unused by Human.*). 2) scheduled_continuation: a step '<name>_request' records the request and wait_seconds once, so replay is deterministic (wait/skip decided at first run) and a differing key/resume_at/reason raises ScheduledContinuationConflictError; wait uses ceil seconds min 1, past-due skips. 3) external_children_wait: request captured via a temporary child_wait_resolver, recorded in a step (conflict -> ExternalChildWaitConflictError), children invoked concurrently through DurableContext.parallel with context.invoke per branch (all_completed for all, first_successful for any), snapshots {id, terminal, status, result|error} normalized by BaseExecutionContext._normalize_child_wait_resolution. Child ref: id (function name unless function_name), optional payload. Failed invoke = terminal failed snapshot. 4) Test runner note: callback timeouts use real scheduler time (SkipClock only skips waits), so timeout tests use a 2 second timeout. Tests replaced A2 test-only registries with real mappings.",
+      "created_at": "2026-12-09T12:10:07.465384Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T02:11:08.485318Z",
+  "updated_at": "2026-12-09T12:10:08.203290Z",
+  "closed_at": "2026-12-09T12:10:08.202924Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
+  "title": "B5: Dogwood: window pruning, event.receive, timer.fire, outbox.send",
+  "description": "Intent: Govern reactive events, timer firings, and dispatch-time outbox sends in Dogwood, and keep Dogwood policy history bounded over months via validated temporal window pruning.\n\nImplements specs in: tcts-b513a7\n\nDeliverables:\n1. New built-in Dogwood policy actions (`tactus/policy/vocabulary.py`, `docs/POLICY_VOCABULARY.md`, `docs/POLICY.md`):\n   - `event.receive` (context input: `source`, `kind`, `id`) recorded in history as each event enters handling.\n   - `timer.fire` (context input: `name`, `kind` = `\"timer\"`|`\"silence\"`) recorded when a timer/silence rule fires.\n   - `outbox.send` (context input: `channel`, `id`, `to`, message attributes) evaluated **at paced dispatch time**, never at `Outbox.send` enqueue time.\n2. Denied outbound message handling:\n   - When Dogwood denies `outbox.send`, do not send; archive the denied message with deciding rule IDs + layer explanation, and enqueue an internal event with `source = \"outbox\"` (`kind = \"send_denied\"`) so a rule or operator notification can react.\n3. Window-based Dogwood history pruning (`tactus/policy/dogwood_decision_point.py`, `tactus/policy/durable_policy_history.py`):\n   - Inspect compiled/source policies across BOTH `author` and `operator` layers to extract the maximum temporal `within` window.\n   - If any active rule contains an unbounded temporal operator (no `within` window), emit a clear startup warning in reactive mode and disable pruning so verdicts remain 100% sound.\n   - Otherwise, periodically prune recorded events older than `max_within_window + safety_margin` (e.g. 60s), rebuild `DogwoodAuthorizer` via `.reset()` + replay under lock, and atomically compact `FileStorage` `{procedure_id}.policy-events.jsonl` on disk.\n4. Pruned-vs-full equivalence test suite:\n   - Add randomized multi-thousand-event equivalence tests comparing pruned vs. unpruned `DogwoodAuthorizer` verdicts across EVERY temporal operator/form `dogwood-aws` supports (`formerly within`, `once within`, `historically within`, `count ... where`, etc.).",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [
+    {
+      "target": "tcts-a76b3d9e-cd4d-427e-8071-051e0dfd4e17",
+      "type": "blocked-by"
+    }
+  ],
+  "comments": [
+    {
+      "id": "f13f56a7-f1da-4c28-a1a5-7f24e707b6d9",
+      "author": "unknown",
+      "text": "B5 implemented in worktree branch claude/track-b-b5. Design: ReactivePolicyGate (tactus/reactive/policy_gate.py) records event.receive in the event loop, exposes authorize_timer_firing(name, kind) for B4's scheduler, and authorizes outbox.send at dispatch via the existing authorize hook plus an on_dispatched_send hook to record the response. Pruning: temporal_window_analysis reads max within window per layer (dogwood-aws 1.2.0 requires a window on every operator and caps it at 24h, so unbounded is a guard); PolicyHistoryPruner prunes authorizers and compacts FileStorage/MemoryStorage policy events. Denied-send event kind reconciled to send_denied. Equivalence tests: 3000-event randomized runs per form, plus a negative control.",
+      "created_at": "2026-12-09T12:12:25.447970Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T02:11:11.817332Z",
+  "updated_at": "2026-12-09T12:12:30.933208Z",
+  "closed_at": "2026-12-09T12:12:30.932888Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-sonnet-5-5",
+    "name": "Claude"
+  }
+}

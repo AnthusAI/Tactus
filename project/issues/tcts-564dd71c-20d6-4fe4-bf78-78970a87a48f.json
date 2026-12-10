@@ -1,0 +1,38 @@
+{
+  "id": "tcts-564dd71c-20d6-4fe4-bf78-78970a87a48f",
+  "title": "Reactive procedures act on recurring timers and missing-event silence rules",
+  "description": "Intent: As a procedure author, I want On.timer and On.silence rules driven by the procedure's clock so an agent can send scheduled digests and react when expected events fail to arrive.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "49c7b205-b0ee-4fd3-9304-421309c24d9e",
+      "author": "home",
+      "text": "Feature: On.timer and On.silence rules on the procedure clock\n\n  Scenario: On.timer fires at the scheduled local time and exposes last_fired for archive digests\n    Given a reactive procedure with unmatched archived events and an On.timer rule configured with every = \"1d\", at = \"08:00\", timezone = \"America/Los_Angeles\"\n    When the procedure clock reaches 08:00 America/Los_Angeles\n    Then the timer handler fires with timer.last_fired and reads Inbox.archived({ since = timer.last_fired })\n\n  Scenario: On.silence fires when no matching event arrives within the window and resets on arrival\n    Given a reactive procedure with an On.silence rule for source \"heartbeat\" after \"15m\"\n    When matching \"heartbeat\" events arrive every 10 minutes\n    Then the silence handler does not fire\n    When 15 minutes pass on the procedure clock without a matching \"heartbeat\" event\n    Then the silence handler fires once\n",
+      "created_at": "2026-12-09T05:13:26.771639Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "antigravity",
+        "model": "Gemini 4 Carbon (Medium)",
+        "name": "Antigravity"
+      }
+    }
+  ],
+  "created_at": "2026-12-09T05:13:26.729552Z",
+  "updated_at": "2026-12-09T12:22:53.669262Z",
+  "closed_at": "2026-12-09T12:22:53.668734Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "antigravity",
+    "model": "Gemini 4 Carbon (Medium)",
+    "name": "Antigravity"
+  }
+}

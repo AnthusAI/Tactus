@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2ab7c4d7-8440-4697-ba2f-251ebd108c0e",
+  "issue_id": "tcts-fc5bad54-d0ea-401c-a7fb-bb1360d3e9c5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:10.978Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "B3: DSL rules and inspectable matchers",
+    "description": "Inbox, On.event, all_of, any_of, never and the ignoring-case helpers, plain-function escape hatch, tactus inbox show, --dry-run, Specifications steps that test a rule against a sample event. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b5d473a8-8349-4993-a626-4147e9a31e3f",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}

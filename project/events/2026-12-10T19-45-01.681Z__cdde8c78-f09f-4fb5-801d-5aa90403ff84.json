@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "cdde8c78-f09f-4fb5-801d-5aa90403ff84",
+  "issue_id": "tcts-845f801b-50b1-4c5b-b6d2-ccfb6c744894",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:01.681Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An agent with no mock loops forever under tactus test --mock",
+    "description": "The README first procedure and the BDD_TESTING complete mocking example both hang: a mocked agent with no mock steps never calls done and there is no iteration cap. Fail fast with a message that names the missing mock. Check whether tcts-374b77 covers this.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

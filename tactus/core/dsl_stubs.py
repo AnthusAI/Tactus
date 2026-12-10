@@ -241,7 +241,13 @@ def create_dsl_stubs(
         if run_function is None:
             run_function = config_dict.pop("run", None)
 
-        if run_function is None:
+        procedure_mode = config_dict.get("mode")
+        if procedure_mode is not None:
+            if name != "main":
+                raise TypeError(f"Procedure '{name}': mode is only supported on the main Procedure")
+            builder.register_procedure_mode(procedure_mode)
+
+        if run_function is None and procedure_mode != "reactive":
             raise TypeError(
                 f"Procedure '{name}' requires a function. "
                 f"Use: Procedure {{ input = {{...}}, function() ... end }}"
@@ -411,6 +417,163 @@ def create_dsl_stubs(
             return _curried
 
         return None
+
+    _reactive_lua_binding = _runtime_context.get("reactive_lua_binding")
+
+    def _declare_inbox(inbox_config=None):
+        if inbox_config is None or not hasattr(inbox_config, "items"):
+            raise TypeError("Inbox requires a configuration table: Inbox { sources = {...} }")
+        inbox_settings = lua_table_to_dict(inbox_config)
+        if isinstance(inbox_settings, list):
+            inbox_settings = {}
+        sources = inbox_settings.get("sources")
+        if isinstance(sources, dict):
+            sources = list(sources.values())
+        inbox_settings["sources"] = sources
+        builder.register_reactive_inbox(inbox_settings)
+
+    class InboxNamespace:
+        """Inbox { ... } declares the inbox; Inbox.archived({since = ...}) reads the archive."""
+
+        lua_readable_attribute_names = frozenset({"archived"})
+
+        def __call__(self, inbox_config=None):
+            return _declare_inbox(inbox_config)
+
+        def archived(self, query=None):
+            since = None
+            source = None
+            if query is not None and hasattr(query, "items"):
+                since = query["since"]
+                source = query["source"]
+            if _reactive_lua_binding is None:
+                raise RuntimeError("Inbox.archived is only available in a reactive procedure")
+            return _reactive_lua_binding.archived_events_for_lua(since, source)
+
+    def _declare_outbox(outbox_config=None):
+        if outbox_config is None or not hasattr(outbox_config, "items"):
+            raise TypeError("Outbox requires a configuration table: Outbox { channels = {...} }")
+        outbox_settings = lua_table_to_dict(outbox_config)
+        if isinstance(outbox_settings, list):
+            outbox_settings = {}
+        channels = outbox_settings.get("channels")
+        if isinstance(channels, list):
+            channels = {}
+        outbox_settings["channels"] = channels
+        builder.register_reactive_outbox(outbox_settings)
+
+    class OutboxNamespace:
+        """Outbox { channels = ... } declares channels; Outbox.send { ... } queues a message."""
+
+        lua_readable_attribute_names = frozenset({"send"})
+
+        def __call__(self, outbox_config=None):
+            return _declare_outbox(outbox_config)
+
+        def send(self, message=None):
+            if message is None or not hasattr(message, "items"):
+                raise TypeError("Outbox.send requires a table: Outbox.send { channel = ... }")
+            if _reactive_lua_binding is None:
+                raise RuntimeError("Outbox.send is only available in a reactive procedure")
+            return _reactive_lua_binding.send_outbound_message(lua_table_to_dict(message))
+
+    from tactus.reactive.rule_matchers import FieldRef, matcher_stub_functions
+
+    _rule_condition_factories: list = []
+
+    def _rule_condition_factory():
+        if not _rule_condition_factories:
+            from tactus.reactive.rule_conditions import RuleConditionFactory
+
+            _rule_condition_factories.append(RuleConditionFactory(_runtime_context["sandbox"]))
+        return _rule_condition_factories[0]
+
+    class ReactiveRuleNamespace:
+        """The On namespace: On.event "name" { source = ..., when = ..., handle = ... }."""
+
+        lua_readable_attribute_names = frozenset({"event", "timer", "silence"})
+
+        def event(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.event requires a rule name: On.event "name" { ... }')
+
+            def register_event_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.event "{rule_name}" requires a configuration table')
+                rule_source = rule_config["source"]
+                rule_handler = rule_config["handle"]
+                rule_condition = rule_config["when"]
+                if not isinstance(rule_source, str):
+                    raise TypeError(f'On.event "{rule_name}" requires a string source')
+                if not callable(rule_handler):
+                    raise TypeError(f'On.event "{rule_name}" requires a handle function')
+                condition_callable, condition_kind = _rule_condition_factory().build_condition(
+                    rule_name, rule_condition
+                )
+                builder.register_reactive_event_rule(
+                    {
+                        "name": rule_name,
+                        "source": rule_source,
+                        "when": condition_callable,
+                        "handle": rule_handler,
+                        "condition_kind": condition_kind,
+                        "matcher": getattr(condition_callable, "matcher", None),
+                    }
+                )
+
+            return register_event_rule
+
+        def timer(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.timer requires a rule name: On.timer "name" { ... }')
+
+            def register_timer_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.timer "{rule_name}" requires a configuration table')
+                rule_handler = rule_config["handle"]
+                if not callable(rule_handler):
+                    raise TypeError(f'On.timer "{rule_name}" requires a handle function')
+                builder.register_reactive_timer_rule(
+                    {
+                        "name": rule_name,
+                        "configuration": {
+                            field_name: rule_config[field_name]
+                            for field_name in ("every", "at", "timezone")
+                            if rule_config[field_name] is not None
+                        },
+                        "handle": rule_handler,
+                    }
+                )
+
+            return register_timer_rule
+
+        def silence(self, rule_name=None):
+            if not isinstance(rule_name, str) or not rule_name:
+                raise TypeError('On.silence requires a rule name: On.silence "name" { ... }')
+
+            def register_silence_rule(rule_config=None):
+                if rule_config is None or not hasattr(rule_config, "items"):
+                    raise TypeError(f'On.silence "{rule_name}" requires a configuration table')
+                rule_handler = rule_config["handle"]
+                rule_condition = rule_config["when"]
+                if not callable(rule_handler):
+                    raise TypeError(f'On.silence "{rule_name}" requires a handle function')
+                if rule_condition is not None and not callable(rule_condition):
+                    raise TypeError(
+                        f'On.silence "{rule_name}": a Lua boolean was passed where a matcher or '
+                        "function is expected. Use when = function(event) ... end."
+                    )
+                builder.register_reactive_silence_rule(
+                    {
+                        "name": rule_name,
+                        "source": rule_config["source"],
+                        "after": rule_config["after"],
+                        "when": rule_condition,
+                        "handle": rule_handler,
+                    }
+                )
+
+            return register_silence_rule
 
     def _task(name_or_config=None, config=None):
         """
@@ -838,8 +1001,12 @@ def create_dsl_stubs(
         """Matcher: contains value."""
         return ("contains", value)
 
-    def _equals(value: Any) -> tuple:
-        """Matcher: equals value."""
+    def _equals(value: Any, *event_rule_arguments: Any) -> Any:
+        """Spec matcher equals(value); with a value to compare, the event rule matcher."""
+        if event_rule_arguments:
+            from tactus.reactive.rule_matchers import build_leaf_matcher
+
+            return build_leaf_matcher("equals", value, *event_rule_arguments)
         return ("equals", value)
 
     def _matches(pattern: str) -> tuple:
@@ -2559,6 +2726,11 @@ def create_dsl_stubs(
         "Agent": _new_agent,  # NEW syntax - assignment based
         "Model": HybridModel(_model, _Model),
         "Procedure": _procedure,
+        "Inbox": InboxNamespace(),
+        "Outbox": OutboxNamespace(),
+        "On": ReactiveRuleNamespace(),
+        "event": FieldRef(()),
+        **matcher_stub_functions(),
         "Task": _task,
         "IncludeTasks": _include_tasks,
         "Prompt": _prompt,

@@ -174,17 +174,32 @@ end)
 
 ### Security
 
-All file operations are restricted to the current working directory:
-- Absolute paths outside the working directory are blocked
-- Path traversal (`../`) attempts are blocked
-- Only relative paths within the working directory are allowed
+What is refused depends on which interface you use:
+
+| Path | `File.read`, `File.write`, `File.exists`, `File.size` | `tactus.io.*` modules (`require("tactus.io.csv")` and the rest) |
+| --- | --- | --- |
+| Relative path inside the procedure's folder | Allowed | Allowed |
+| Path that leaves the folder with `../` | Refused | Refused |
+| Absolute path | **Allowed** | Refused |
 
 ```lua
--- These will fail with PermissionError:
-File.read("/etc/passwd")           -- Absolute path outside cwd
-File.read("../../../etc/passwd")   -- Path traversal
-Csv.read("../../data.csv")         -- Escaping working directory
+local csv = require("tactus.io.csv")
+
+File.read("../../../etc/passwd")   -- refused: path traversal
+csv.read("../../data.csv")         -- refused: path outside the working directory
+csv.read("/data/input.csv")        -- refused: path outside the working directory
+File.read("/etc/hostname")         -- allowed: File accepts absolute paths
 ```
+
+Because `File` accepts absolute paths, a procedure that runs without the Docker sandbox can read or write any file your user can. In the Docker sandbox it sees only the container and the mounted workspace. To confine file access without a container, add a policy rule, ideally in the operator's policy file:
+
+```
+@id("files_stay_in_the_project")
+forbid (principal, action in [Tactus::Action::"file.read", Tactus::Action::"file.write"], resource)
+when { context.input.path like "/*" };
+```
+
+See the [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) for the full picture. Confining `File` by default is planned (risk R1 in the [threat model](THREAT_MODEL.md#risk-register)).
 
 ## Example
 

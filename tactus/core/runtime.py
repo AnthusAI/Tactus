@@ -24,7 +24,7 @@ from tactus.model_params import default_temperature_for_model, validate_gpt5_con
 from tactus.core.message_history_manager import MessageHistoryManager
 from tactus.core.lua_sandbox import LuaSandbox, LuaSandboxError, validate_python_module_name
 from tactus.core.output_validator import OutputValidator, OutputValidationError
-from tactus.core.execution_context import BaseExecutionContext
+from tactus.core.execution_context import BaseExecutionContext, ExecutionContextFactory
 from tactus.core.exceptions import (
     ProcedureWaitingForChildren,
     ProcedureWaitingForHuman,
@@ -102,12 +102,17 @@ class TactusRuntime:
         temperature: Optional[float] = None,
         reset_state_on_execute: bool = False,
         child_wait_resolver=None,
+        execution_context_factory: Optional[ExecutionContextFactory] = None,
         model_attempt_authority=None,
         operator_policy_file: Optional[Union[str, Path]] = None,
         operator_policy_source: Optional[str] = None,
         operator_policy_source_label: Optional[str] = None,
         caller_policy_decision_point: Optional[Any] = None,
         accept_changed_policy: bool = False,
+        reactive_session_state: Optional[Any] = None,
+        retain_message_history_across_handlers: bool = False,
+        short_run_session: bool = False,
+        saved_history_message_limit: int = 100,
     ):
         """
         Initialize the Tactus runtime.
@@ -117,6 +122,10 @@ class TactusRuntime:
             storage_backend: Storage backend for checkpoints and state
             hitl_handler: Handler for human-in-the-loop interactions
             child_wait_resolver: Host callback resolving durable external-child snapshots
+            execution_context_factory: Optional callable building the execution context
+                from procedure_id, storage_backend, hitl_handler, child_wait_resolver,
+                strict_determinism and log_handler keyword arguments; defaults to
+                BaseExecutionContext. Sub-procedure runtimes inherit it.
             chat_recorder: Optional chat recorder for conversation logging
             mcp_server: DEPRECATED - use mcp_servers instead
             mcp_servers: Optional dict of MCP server configs {name: {command, args, env}}
@@ -141,7 +150,19 @@ class TactusRuntime:
             operator_policy_source_label: Optional name for operator_policy_source in errors.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            reactive_session_state: Inbox and loop state for a reactive procedure.
+            retain_message_history_across_handlers: Keep agent conversation history between
+                reactive handlers instead of clearing it after each one.
         """
+        self.reactive_session_state = reactive_session_state
+        from tactus.reactive.lua_binding import ReactiveLuaBinding
+
+        self.reactive_lua_binding = ReactiveLuaBinding()
+        self.retain_message_history_across_handlers = retain_message_history_across_handlers
+        self.short_run_session = short_run_session
+        self.saved_history_message_limit = saved_history_message_limit
+        self.reactive_cost_total = 0.0
+        self.reactive_token_total = 0
         if operator_policy_file is not None and operator_policy_source is not None:
             raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
         validate_gpt5_controls(reasoning_effort=reasoning_effort, verbosity=verbosity)
@@ -160,6 +181,7 @@ class TactusRuntime:
         self.procedure_id = procedure_id
         self.storage_backend = storage_backend
         self.child_wait_resolver = child_wait_resolver
+        self.execution_context_factory = execution_context_factory
         self.model_attempt_authority = model_attempt_authority
 
         # Initialize HITL handler - use new ControlLoopHandler by default
@@ -263,8 +285,16 @@ class TactusRuntime:
         self.user_dependencies: dict[str, Any] = {}
         self.dependency_manager: Optional[Any] = None  # ResourceManager for cleanup
 
-        # Mock manager for testing
+        # Mock manager for testing. A host started with TACTUS_MOCK_MODE=1 (a deployed
+        # AgentCore runtime or Lambda function used for a smoke test without a model key)
+        # honours the procedure's Mocks {} block, as `tactus run` does.
         self.mock_manager: Optional[Any] = None  # MockManager instance
+        import os as _os
+
+        if _os.environ.get("TACTUS_MOCK_MODE") == "1":
+            from tactus.core.mocking import MockManager
+
+            self.mock_manager = MockManager()
         self.external_agent_mocks: Optional[Dict[str, List[Dict[str, Any]]]] = None
         self.mock_all_agents: bool = False
 
@@ -286,6 +316,85 @@ class TactusRuntime:
         self.python_modules[name] = module
         if self.lua_sandbox is not None:
             self.lua_sandbox.register_python_module(name, module)
+
+    def _policy_changes_are_between_runs(self) -> bool:
+        """True for a short-run session whose previous run finished: nothing is resuming."""
+        if not self.short_run_session or self.execution_context is None:
+            return False
+        status = getattr(self.execution_context.metadata, "status", "") or ""
+        return not status.startswith("WAITING")
+
+    def _accepts_changed_policy(self) -> bool:
+        """A changed policy is refused only for a run that resumes from a pause.
+
+        A short-run session whose previous run finished is not paused: its next run starts
+        fresh, so it runs under the policy deployed now (the history still counts).
+        """
+        return self.accept_changed_policy or self._policy_changes_are_between_runs()
+
+    def _begin_short_run(self) -> None:
+        """Start one short run of a session: fresh checkpoints, saved conversation restored."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        run_metadata = self.execution_context.metadata
+        previous_run_is_paused = run_metadata.status.startswith("WAITING")
+        if not previous_run_is_paused and run_metadata.execution_log:
+            self.execution_context.checkpoint_clear_all()
+        run_metadata.status = "RUNNING"
+        for agent_name, saved_messages in run_metadata.agent_histories.items():
+            agent_primitive = self.agents.get(agent_name)
+            agent_history = getattr(agent_primitive, "history", None)
+            if agent_history is not None and not len(agent_history):
+                agent_history.extend_with_saved_messages(saved_messages)
+
+    def _prune_policy_history_after_short_run(self) -> None:
+        """Drop policy history older than every policy's longest window, so a session stays small."""
+        if not hasattr(self.policy_decision_point, "layer_decision_points"):
+            return
+        import time
+
+        from tactus.policy.policy_history_pruning import prune_policy_history
+
+        try:
+            prune_policy_history(self.policy_decision_point, int(time.time()))
+        except Exception as pruning_error:
+            logger.warning("Could not prune policy history after a short run: %s", pruning_error)
+
+    def _pause_short_run(self, waiting_status: str) -> None:
+        """Keep the checkpoints of a run that paused so that the next run resumes it."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        if self.storage_backend is None:
+            return
+        run_metadata = self.execution_context.metadata
+        run_metadata.status = waiting_status
+        self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
+
+    def _finish_short_run(self, completed: bool) -> None:
+        """End one short run: save the conversation and state, and leave no checkpoints behind."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        if self.storage_backend is None:
+            return
+        from tactus.adapters.memory import _detach_lua_value
+        from tactus.dspy.history import trim_saved_messages
+
+        run_metadata = self.execution_context.metadata
+        if completed:
+            for agent_name, agent_primitive in self.agents.items():
+                get_history = getattr(agent_primitive, "get_history", None)
+                if callable(get_history):
+                    run_metadata.agent_histories[agent_name] = trim_saved_messages(
+                        _detach_lua_value(get_history()), self.saved_history_message_limit
+                    )
+        if completed:
+            self._prune_policy_history_after_short_run()
+        if self.state_primitive is not None:
+            run_metadata.state = _detach_lua_value(self.state_primitive.all())
+        run_metadata.execution_log.clear()
+        run_metadata.replay_index = 0
+        run_metadata.status = "COMPLETED" if completed else "FAILED"
+        self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
 
     def _reset_persisted_state(self) -> None:
         """Clear persisted mutable state for this procedure when requested."""
@@ -642,9 +751,31 @@ class TactusRuntime:
             # 10. Execute workflow (may raise ProcedureWaitingForHuman)
             logger.info("Step 10: Executing Lua workflow")
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
+            from tactus.primitives.tool_handle import direct_tool_calls_checkpointed_in
 
-            with procedure_code_governed_by(self.policy_decision_point):
-                workflow_result = self._execute_workflow()
+            self._begin_short_run()
+            try:
+                with (
+                    procedure_code_governed_by(self.policy_decision_point),
+                    direct_tool_calls_checkpointed_in(self.execution_context),
+                ):
+                    if getattr(self.registry, "procedure_mode", "standard") == "reactive":
+                        workflow_result = self._execute_reactive_workflow()
+                    else:
+                        workflow_result = self._execute_workflow()
+            except ProcedureWaitingForHuman:
+                self._pause_short_run("WAITING_FOR_HUMAN")
+                raise
+            except ProcedureWaitingForChildren:
+                self._pause_short_run("WAITING_FOR_CHILDREN")
+                raise
+            except ProcedureWaitingForTime:
+                self._pause_short_run("WAITING_FOR_TIME")
+                raise
+            except BaseException:
+                self._finish_short_run(completed=False)
+                raise
+            self._finish_short_run(completed=True)
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):
@@ -1149,7 +1280,8 @@ class TactusRuntime:
                 storage_backend=self.storage_backend,
                 procedure_identifier_for_history=self.procedure_id,
                 run_identifier_for_history=self.run_id,
-                accept_changed_policy=self.accept_changed_policy,
+                accept_changed_policy=self._accepts_changed_policy(),
+                policy_changes_are_between_runs=self._policy_changes_are_between_runs(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
             )
@@ -1185,7 +1317,8 @@ class TactusRuntime:
         return sandbox_base_path
 
     def _create_execution_context(self, strict_determinism: bool) -> BaseExecutionContext:
-        return BaseExecutionContext(
+        context_factory = self.execution_context_factory or BaseExecutionContext
+        return context_factory(
             procedure_id=self.procedure_id,
             storage_backend=self.storage_backend,
             hitl_handler=self.hitl_handler,
@@ -1256,6 +1389,12 @@ class TactusRuntime:
             _proc_id = self.procedure_id
 
             def _on_set(key: str, value: Any) -> None:
+                # A Lua table (for example a list kept in State) is stored as plain data;
+                # storage backends that serialize the value cannot handle the Lua object.
+                if "lupa" in type(value).__module__:
+                    from tactus.core.dsl_stubs import lua_table_to_dict
+
+                    value = lua_table_to_dict(value)
                 _storage.state_set(_proc_id, key, value)
 
         self.state_primitive = StatePrimitive(state_schema=state_schema, on_set=_on_set)
@@ -1873,6 +2012,8 @@ class TactusRuntime:
         from tactus.primitives.procedure_callable import ProcedureCallable
 
         for procedure_name, procedure_definition in self.registry.named_procedures.items():
+            if procedure_definition["function"] is None:
+                continue
             try:
                 logger.debug(
                     "Processing named procedure '%s': function=%s, type=%s",
@@ -3199,6 +3340,156 @@ class TactusRuntime:
 
         logger.debug("All primitives injected into Lua sandbox")
 
+    def _execute_reactive_workflow(self) -> Any:
+        """Run the optional startup body, then handle events until stopped."""
+        from tactus.reactive import MemoryInbox
+        from tactus.reactive.event_loop import (
+            ReactiveEventLoop,
+            ReactiveEventRule,
+            ReactiveSessionState,
+        )
+
+        inbox_config = self.registry.reactive_inbox_config
+        if self.reactive_session_state is None:
+            self.reactive_session_state = ReactiveSessionState(inbox=MemoryInbox())
+        session_state = self.reactive_session_state
+        session_state.accepted_sources = frozenset(inbox_config.get("sources", []))
+        session_state.inbox.configure(dedupe_by=inbox_config.get("dedupe_by"))
+        self._bind_reactive_outbox(session_state)
+        session_state.policy_gate.attach(
+            self.policy_decision_point
+            if hasattr(self.policy_decision_point, "layer_decision_points")
+            else None
+        )
+
+        main_declaration = self.registry.named_procedures.get("main")
+        if main_declaration is not None and main_declaration["function"] is not None:
+            if session_state.handled_event_count == 0 and session_state.in_flight_event is None:
+                self._execute_workflow()
+
+        event_rules = [
+            ReactiveEventRule(
+                name=rule["name"],
+                source=rule["source"],
+                handle=rule["handle"],
+                when=rule["when"],
+                condition_kind=rule.get("condition_kind", "always"),
+                matcher=rule.get("matcher"),
+            )
+            for rule in self.registry.reactive_event_rules
+        ]
+        session_state.event_rules = event_rules
+        session_state.convert_event_for_lua = self._convert_python_value_to_lua
+        if self.state_primitive is not None:
+            from tactus.adapters.memory import _detach_lua_value
+
+            state_primitive = self.state_primitive
+
+            def read_state_snapshot() -> dict[str, Any]:
+                return _detach_lua_value(state_primitive.all())
+
+            def restore_state_snapshot(snapshot: dict[str, Any]) -> None:
+                state_primitive._state_values.clear()
+                state_primitive._state_values.update(snapshot)
+
+            session_state.read_state_snapshot = read_state_snapshot
+            session_state.restore_state_snapshot = restore_state_snapshot
+        event_loop_class = session_state.event_loop_factory or ReactiveEventLoop
+        event_loop = event_loop_class(
+            rules=event_rules,
+            session_state=session_state,
+            convert_event_for_lua=self._convert_python_value_to_lua,
+            is_stop_signal=lambda handler_result: handler_result is self.stop_primitive,
+            clear_checkpoints_after_handler=self.execution_context.checkpoint_clear_all,
+            clear_accumulators_after_handler=self._clear_per_handler_accumulators,
+            when_nothing_matches=inbox_config.get("when_nothing_matches", "archive"),
+            run_conflict=inbox_config.get("conflict", "all"),
+            scheduler=self._build_reactive_scheduler(session_state),
+        )
+        try:
+            event_loop.run_until_stopped()
+        finally:
+            session_state.policy_gate.stop_pruning()
+        return {
+            "fired_timer_count": session_state.fired_timer_count,
+            "fired_silence_count": session_state.fired_silence_count,
+            "denied_timer_fire_count": session_state.denied_timer_fire_count,
+            "handled_event_count": session_state.handled_event_count,
+            "unmatched_event_count": session_state.unmatched_event_count,
+            "failed_handler_count": session_state.failed_handler_count,
+        }
+
+    def _build_reactive_scheduler(self, session_state: Any) -> Any:
+        from tactus.reactive.reactive_scheduler import (
+            ReactiveScheduler,
+            silence_rule_from_registered,
+            timer_rule_from_registered,
+        )
+        from tactus.reactive.timer_cursor_store import MemoryTimerCursorStore
+
+        if session_state.timer_cursor_store is None:
+            session_state.timer_cursor_store = MemoryTimerCursorStore()
+        scheduler = ReactiveScheduler(
+            timer_rules=[
+                timer_rule_from_registered(rule) for rule in self.registry.reactive_timer_rules
+            ],
+            silence_rules=[
+                silence_rule_from_registered(rule) for rule in self.registry.reactive_silence_rules
+            ],
+            clock=session_state.procedure_clock,
+            cursor_store=session_state.timer_cursor_store,
+        )
+        return scheduler if scheduler.has_rules else None
+
+    def _bind_reactive_outbox(self, session_state: Any) -> None:
+        from tactus.reactive.outbox_dispatcher import OutboxDispatcher
+
+        if session_state.outbox_dispatcher is None:
+            session_state.outbox_dispatcher = OutboxDispatcher(
+                authorize_before_dispatch=session_state.policy_gate.authorize_outbox_dispatch,
+                on_dispatched_send=session_state.policy_gate.record_outbox_dispatched,
+            )
+            session_state.outbox_dispatcher.start()
+        session_state.outbox_dispatcher.configure_channels(
+            self.registry.reactive_outbox_config.get("channels", {})
+        )
+        self.reactive_lua_binding.session_state = session_state
+        self.reactive_lua_binding.convert_to_lua = self._convert_python_value_to_lua
+
+    def _convert_python_value_to_lua(self, value: Any) -> Any:
+        if isinstance(value, dict):
+            lua_table = self.lua_sandbox.lua.table()
+            for key, item in value.items():
+                lua_table[key] = self._convert_python_value_to_lua(item)
+            return lua_table
+        if isinstance(value, (list, tuple)):
+            lua_table = self.lua_sandbox.lua.table()
+            for index, item in enumerate(value, 1):
+                lua_table[index] = self._convert_python_value_to_lua(item)
+            return lua_table
+        return value
+
+    def _clear_per_handler_accumulators(self) -> None:
+        """Drop everything a finished handler accumulated so a long-running loop stays flat."""
+        if self.tool_primitive is not None:
+            self.tool_primitive.reset()
+        if self.message_history_manager is not None and not (
+            self.retain_message_history_across_handlers
+        ):
+            self.message_history_manager.histories.clear()
+            self.message_history_manager.shared_history.clear()
+            self.message_history_manager._checkpoints.clear()
+            for agent_primitive in self.agents.values():
+                clear_agent_history = getattr(agent_primitive, "clear_history", None)
+                if callable(clear_agent_history):
+                    clear_agent_history()
+        cost_events = getattr(self.log_handler, "cost_events", None)
+        if isinstance(cost_events, list):
+            for cost_event in cost_events:
+                self.reactive_cost_total += cost_event.total_cost
+                self.reactive_token_total += cost_event.total_tokens
+            cost_events.clear()
+
     def _execute_workflow(self) -> Any:
         """
         Execute the Lua procedure code.
@@ -4122,6 +4413,7 @@ class TactusRuntime:
             "max_tokens": getattr(self, "max_tokens", None),
             "temperature": getattr(self, "temperature", None),
             "_created_agents": {},  # Will be populated during parsing
+            "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
         }
 
@@ -4472,6 +4764,7 @@ class TactusRuntime:
             storage_backend=self.storage_backend,
             hitl_handler=self.hitl_handler,
             child_wait_resolver=self.child_wait_resolver,
+            execution_context_factory=self.execution_context_factory,
             model_attempt_authority=self.model_attempt_authority,
             chat_recorder=self.chat_recorder,
             mcp_server=self.mcp_server,
@@ -4484,7 +4777,7 @@ class TactusRuntime:
             operator_policy_source=self.operator_policy_source,
             operator_policy_source_label=self.operator_policy_source_label,
             caller_policy_decision_point=self.policy_decision_point,
-            accept_changed_policy=self.accept_changed_policy,
+            accept_changed_policy=self._accepts_changed_policy(),
         )
         runtime.procedure_name_for_policy = Path(procedure_name).stem
         runtime.host_policy_message_sender = self.host_policy_message_sender

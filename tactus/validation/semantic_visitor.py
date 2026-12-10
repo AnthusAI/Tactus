@@ -16,6 +16,9 @@ from tactus.core.registry import RegistryBuilder, ValidationMessage
 logger = logging.getLogger(__name__)
 
 
+EVALUATOR_BUILDER_NAMES = frozenset({"equals_expected", "min_length", "contains"})
+
+
 class TactusDSLVisitor(LuaParserVisitor):
     """
     Walks ANTLR parse tree and recognizes DSL patterns.
@@ -29,6 +32,8 @@ class TactusDSLVisitor(LuaParserVisitor):
         "Agent",  # CamelCase
         "Model",  # CamelCase
         "Procedure",  # CamelCase
+        "Inbox",  # CamelCase - reactive procedure event inbox
+        "Outbox",  # CamelCase - reactive procedure outbox channels
         "Task",  # CamelCase
         "IncludeTasks",  # CamelCase
         "Prompt",  # CamelCase
@@ -339,6 +344,13 @@ class TactusDSLVisitor(LuaParserVisitor):
             # Check for deprecated method calls like .turn() or .run()
             self._check_deprecated_method_calls(context)
 
+            if self._is_reactive_event_rule_call(context):
+                self._register_reactive_event_rule(context)
+                return self.visitChildren(context)
+            if self._is_reactive_schedule_rule_call(context):
+                self._register_reactive_schedule_rule(context)
+                return self.visitChildren(context)
+
             function_name = self._extract_function_name(context)
 
             # Check if this is a method call (e.g., Tool.called()) vs a direct call (e.g., Tool())
@@ -371,6 +383,101 @@ class TactusDSLVisitor(LuaParserVisitor):
             logger.debug("Error in visitFunctioncall: %s", visit_exception)
 
         return self.visitChildren(context)
+
+    def _is_reactive_event_rule_call(self, function_call_context) -> bool:
+        name_tokens = getattr(function_call_context, "NAME", None)
+        if not callable(name_tokens):
+            return False
+        return [token.getText() for token in name_tokens()][:2] == ["On", "event"]
+
+    def _register_reactive_event_rule(self, function_call_context) -> None:
+        argument_lists = function_call_context.args()
+        call_arguments = self._extract_arguments(function_call_context)
+        rule_name = call_arguments[0] if call_arguments else None
+        rule_config = call_arguments[1] if len(call_arguments) > 1 else None
+        if not isinstance(rule_name, str) or not rule_name:
+            self._record_error(
+                'On.event requires a rule name and a table: On.event "name" { ... }.',
+                declaration="On.event",
+            )
+            return
+        if not isinstance(rule_config, dict) or len(argument_lists) < 2:
+            self._record_error(
+                f'On.event "{rule_name}" requires a configuration table after its name.',
+                declaration="On.event",
+            )
+            return
+        table_context = argument_lists[1].tableconstructor()
+        if not self._validate_reactive_rule_fields(rule_name, rule_config, table_context):
+            return
+        from tactus.validation.rule_expression_reader import RuleExpressionReader
+
+        when_expression = self._table_field_expression(table_context, "when")
+        static_condition = RuleExpressionReader(self._parse_expression).read_when_expression(
+            when_expression, rule_name
+        )
+        for problem in static_condition.problems:
+            self._record_error(problem, declaration="On.event")
+        if static_condition.problems:
+            return
+        self.builder.register_reactive_event_rule(
+            {
+                "name": rule_name,
+                "source": rule_config["source"],
+                "when": None,
+                "handle": None,
+                "condition_kind": static_condition.condition_kind,
+                "matcher": static_condition.matcher,
+            }
+        )
+
+    REACTIVE_RULE_FIELD_NAMES = frozenset({"source", "when", "handle"})
+
+    def _validate_reactive_rule_fields(self, rule_name, rule_config, table_context) -> bool:
+        declaration = "On.event"
+        if not isinstance(rule_config.get("source"), str):
+            self._record_error(f'On.event "{rule_name}" requires a string source.', declaration)
+            return False
+        unknown_names = sorted(set(rule_config) - self.REACTIVE_RULE_FIELD_NAMES)
+        if unknown_names:
+            self._record_error(
+                f'On.event "{rule_name}" has unknown field(s): {", ".join(map(str, unknown_names))}. '
+                "Allowed fields are source, when and handle.",
+                declaration,
+            )
+            return False
+        handle_expression = self._table_field_expression(table_context, "handle")
+        if handle_expression is None or handle_expression.functiondef() is None:
+            self._record_error(
+                f'On.event "{rule_name}" requires handle = function(event) ... end.', declaration
+            )
+            return False
+        return True
+
+    def _table_field_expression(self, table_context, field_name: str):
+        if table_context is None or table_context.fieldlist() is None:
+            return None
+        for field_context in table_context.fieldlist().field():
+            if field_context.NAME() is not None and field_context.NAME().getText() == field_name:
+                return field_context.exp(0)
+        return None
+
+    def _is_reactive_schedule_rule_call(self, function_call_context) -> bool:
+        get_text = getattr(function_call_context, "getText", None)
+        if not callable(get_text):
+            return False
+        return get_text().startswith(("On.timer", "On.silence"))
+
+    def _register_reactive_schedule_rule(self, function_call_context) -> None:
+        from tactus.reactive.schedule_rule_validation import register_schedule_rule_declaration
+
+        declaration_name = (
+            "On.timer" if function_call_context.getText().startswith("On.timer") else "On.silence"
+        )
+        call_arguments = self._extract_arguments(function_call_context)
+        register_schedule_rule_declaration(
+            declaration_name, call_arguments, self.builder, self._record_error
+        )
 
     def _register_task_declaration(
         self,
@@ -780,6 +887,16 @@ class TactusDSLVisitor(LuaParserVisitor):
                 elif isinstance(argument_values[0], str):
                     # Just a name, register with empty config
                     self.builder.register_model(argument_values[0], {})
+        elif function_name == "Inbox":
+            if argument_values and isinstance(argument_values[0], dict):
+                self.builder.register_reactive_inbox(argument_values[0])
+            else:
+                self._record_error("Inbox requires a table.", declaration="Inbox")
+        elif function_name == "Outbox":
+            if argument_values and isinstance(argument_values[0], dict):
+                self.builder.register_reactive_outbox(argument_values[0])
+            else:
+                self._record_error("Outbox requires a table.", declaration="Outbox")
         elif function_name == "Procedure":  # CamelCase only
             # Supports multiple syntax variants:
             # 1. Unnamed (new): Procedure { config with function }
@@ -821,6 +938,9 @@ class TactusDSLVisitor(LuaParserVisitor):
                     {},  # Output schema extracted below
                     {},  # State schema extracted below
                 )
+
+                if proc_name == "main" and isinstance(config, dict) and "mode" in config:
+                    self.builder.register_procedure_mode(config["mode"])
 
                 # Extract schemas from config if available
                 if config is not None and isinstance(config, dict):
@@ -1057,6 +1177,20 @@ class TactusDSLVisitor(LuaParserVisitor):
             # field.string{required = true, ...}
             if len(function_name_tokens) >= 2 and function_name_tokens[0] == "field":
                 field_type = function_name_tokens[-1]
+
+                # field.contains{...}, field.min_length{...} and field.equals_expected{} are
+                # evaluator builders, not schema fields: keep every option they were given.
+                if field_type in EVALUATOR_BUILDER_NAMES:
+                    evaluator_definition = {"type": field_type}
+                    if function_call_context.args():
+                        evaluator_arguments = function_call_context.args(0)
+                        if evaluator_arguments.tableconstructor():
+                            evaluator_options = self._parse_table_constructor(
+                                evaluator_arguments.tableconstructor()
+                            )
+                            if isinstance(evaluator_options, dict):
+                                evaluator_definition.update(evaluator_options)
+                    return evaluator_definition
 
                 # Default field definition
                 field_def = {"type": field_type, "required": False}

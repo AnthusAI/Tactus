@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "aeaf4887-3639-4c51-85cb-95d0d497d3cc",
+  "issue_id": "tcts-3a20a498-6c3e-49df-94de-887d8116985f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:17.791Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Add tactus doctor: install, extras, Docker state, keys found, storage in use",
+    "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "71e24d49-bab5-4c58-9b47-314423ecbf4e",
+  "issue_id": "tcts-02c9608c-1480-4280-8133-d54825902bbe",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T02:11:07.608Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A1: Usage page and long-running example for durable Lambda",
+    "description": "Write the usage page and a plain long-running example with an approval and a timed wait, plus deploy steps, before any code. Plan: https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-29b520a1-e0cc-486e-9070-3f6a0d67501d",
+    "labels": [],
+    "agent": {
+      "platform": "claude_code",
+      "model": "claude-sonnet-5-5",
+      "name": "Claude"
+    }
+  }
+}
