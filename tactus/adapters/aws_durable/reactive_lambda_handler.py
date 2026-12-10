@@ -28,9 +28,7 @@ from tactus.adapters.aws_durable.lambda_handler import (
     resolve_approval_handler,
     resolve_procedure_path,
 )
-from tactus.adapters.aws_durable.operations import build_default_operation_registry
 from tactus.adapters.aws_durable.reactive_dynamodb_store import DynamoDbReactiveStore
-from tactus.adapters.aws_durable.reactive_handler import create_reactive_durable_handler
 from tactus.adapters.aws_durable.reactive_outbound_sinks import SqsOutboundSink
 
 TABLE_NAME_ENVIRONMENT_VARIABLE = "TACTUS_REACTIVE_TABLE_NAME"
@@ -58,6 +56,9 @@ def build_reactive_handler_from_environment(
     `table` and `sqs_client` replace the boto3 objects the handler would otherwise create,
     which keeps tests off the network and keeps boto3 out of every other import.
     """
+    from tactus.adapters.aws_durable.operations import build_default_operation_registry
+    from tactus.adapters.aws_durable.reactive_handler import create_reactive_durable_handler
+
     environment = os.environ if environment is None else environment
     procedure_path = resolve_procedure_path(environment)
     table_name = required_environment_value(environment, TABLE_NAME_ENVIRONMENT_VARIABLE)
@@ -89,10 +90,13 @@ def build_reactive_handler_from_environment(
 _cached_handler: Optional[Callable[[Any, Any], Any]] = None
 
 
-def __getattr__(attribute_name: str) -> Any:
+def environment_configured_reactive_handler() -> Callable[[Any, Any], Any]:
     global _cached_handler
-    if attribute_name == "handler":
-        if _cached_handler is None:
-            _cached_handler = build_reactive_handler_from_environment()
-        return _cached_handler
-    raise AttributeError(f"module {__name__!r} has no attribute {attribute_name!r}")
+    if _cached_handler is None:
+        _cached_handler = build_reactive_handler_from_environment()
+    return _cached_handler
+
+
+def handler(event: Any, context: Any) -> Any:
+    """Lambda entry point. Tactus loads on the first invocation, not during Lambda's init phase."""
+    return environment_configured_reactive_handler()(event, context)

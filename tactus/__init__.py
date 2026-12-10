@@ -7,26 +7,46 @@ backends for storage, HITL, and chat recording.
 
 __version__ = "0.54.1"
 
-# Core exports
-from tactus.core.runtime import TactusRuntime
-from tactus.core.exceptions import (
-    TactusRuntimeError,
-    ProcedureWaitingForChildren,
-    ProcedureWaitingForHuman,
-    ProcedureWaitingForTime,
-    ProcedureConfigError,
-    LuaSandboxError,
-    OutputValidationError,
-)
+import importlib
+from typing import Any
 
-from tactus.reactive.running_procedure import RunningReactiveProcedure, start
+_MODULE_BY_EXPORTED_NAME = {
+    "TactusRuntime": "tactus.core.runtime",
+    "TactusRuntimeError": "tactus.core.exceptions",
+    "ProcedureWaitingForChildren": "tactus.core.exceptions",
+    "ProcedureWaitingForHuman": "tactus.core.exceptions",
+    "ProcedureWaitingForTime": "tactus.core.exceptions",
+    "ProcedureConfigError": "tactus.core.exceptions",
+    "LuaSandboxError": "tactus.core.exceptions",
+    "OutputValidationError": "tactus.core.exceptions",
+    "RunningReactiveProcedure": "tactus.reactive.running_procedure",
+    "start": "tactus.reactive.running_procedure",
+    "StorageBackend": "tactus.protocols.storage",
+    "ProcedureMetadata": "tactus.protocols.storage",
+    "CheckpointEntry": "tactus.protocols.models",
+    "MessageClassification": "tactus.protocols.models",
+    "HITLHandler": "tactus.protocols.hitl",
+    "HITLRequest": "tactus.protocols.hitl",
+    "HITLResponse": "tactus.protocols.hitl",
+    "ChatRecorder": "tactus.protocols.chat_recorder",
+    "ChatMessage": "tactus.protocols.chat_recorder",
+    "TactusConfig": "tactus.protocols.config",
+    "ProcedureConfig": "tactus.protocols.config",
+}
 
-# Protocol exports
-from tactus.protocols.storage import StorageBackend, ProcedureMetadata
-from tactus.protocols.models import CheckpointEntry, MessageClassification
-from tactus.protocols.hitl import HITLHandler, HITLRequest, HITLResponse
-from tactus.protocols.chat_recorder import ChatRecorder, ChatMessage
-from tactus.protocols.config import TactusConfig, ProcedureConfig
+
+def __getattr__(exported_name: str) -> Any:
+    module_name = _MODULE_BY_EXPORTED_NAME.get(exported_name)
+    if module_name is None:
+        raise AttributeError(f"module 'tactus' has no attribute {exported_name!r}")
+    exported_value = getattr(importlib.import_module(module_name), exported_name)
+    globals()[exported_name] = exported_value
+    return exported_value
+
+
+def __dir__() -> list:
+    return sorted(set(globals()) | set(_MODULE_BY_EXPORTED_NAME))
+
 
 __all__ = [
     # Version

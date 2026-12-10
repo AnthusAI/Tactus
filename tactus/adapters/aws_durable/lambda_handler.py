@@ -14,8 +14,6 @@ from typing import Any, Callable, Mapping, Optional
 
 from tactus.adapters.aws_durable.approval_channel import ApprovalDispatcher, ApprovalNotice
 from tactus.adapters.aws_durable.errors import DurableAdapterError
-from tactus.adapters.aws_durable.handler import create_durable_handler
-from tactus.adapters.aws_durable.operations import build_default_operation_registry
 
 PROCEDURE_PATH_ENVIRONMENT_VARIABLE = "TACTUS_PROCEDURE_PATH"
 APPROVAL_HANDLER_ENVIRONMENT_VARIABLE = "TACTUS_APPROVAL_HANDLER"
@@ -72,6 +70,9 @@ def build_handler_from_environment(
     approval_handlers: Optional[list] = None,
     **run_options: Any,
 ) -> Callable[[Any, Any], Any]:
+    from tactus.adapters.aws_durable.handler import create_durable_handler
+    from tactus.adapters.aws_durable.operations import build_default_operation_registry
+
     environment = os.environ if environment is None else environment
     procedure_path = resolve_procedure_path(environment)
     notice_handlers = list(approval_handlers or [])
@@ -88,10 +89,13 @@ def build_handler_from_environment(
 _cached_handler: Optional[Callable[[Any, Any], Any]] = None
 
 
-def __getattr__(attribute_name: str) -> Any:
+def environment_configured_handler() -> Callable[[Any, Any], Any]:
     global _cached_handler
-    if attribute_name == "handler":
-        if _cached_handler is None:
-            _cached_handler = build_handler_from_environment()
-        return _cached_handler
-    raise AttributeError(f"module {__name__!r} has no attribute {attribute_name!r}")
+    if _cached_handler is None:
+        _cached_handler = build_handler_from_environment()
+    return _cached_handler
+
+
+def handler(event: Any, context: Any) -> Any:
+    """Lambda entry point. Tactus loads on the first invocation, not during Lambda's init phase."""
+    return environment_configured_handler()(event, context)
