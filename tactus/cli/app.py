@@ -578,8 +578,34 @@ def _run_reactive_procedure_command(
     run_name: Optional[str],
     events_source: Optional[str],
     outbound_file: Optional[Path],
+    policy: Any = None,
 ) -> int:
+    from tactus.policy.operator_policy_sources import (
+        operator_policy_file_for_command_line_run,
+        operator_policy_source_label,
+        read_operator_policy_file,
+    )
     from tactus.reactive.command_line_runner import run_reactive_from_command_line
+
+    operator_policy_options: dict[str, Any] = {}
+    operator_policy_file = operator_policy_file_for_command_line_run(
+        workflow_file, policy if isinstance(policy, (str, Path)) else None
+    )
+    if operator_policy_file is not None:
+        try:
+            operator_policy_options["operator_policy_source"] = read_operator_policy_file(
+                operator_policy_file
+            )
+        except OSError as operator_policy_file_error:
+            console.print(
+                f"[red]Error:[/red] Operator policy file {operator_policy_file} could not be "
+                f"read: {operator_policy_file_error}. The run does not start without its policy."
+            )
+            return 1
+        operator_policy_options["operator_policy_source_label"] = operator_policy_source_label(
+            operator_policy_file
+        )
+        console.print(f"[blue]Operator policy:[/blue] {operator_policy_file}")
 
     if not isinstance(run_name, str):
         run_name = None
@@ -600,6 +626,7 @@ def _run_reactive_procedure_command(
         run_name=run_name,
         events_source=events_source,
         outbound_file=outbound_file,
+        **operator_policy_options,
     )
 
 
@@ -814,7 +841,7 @@ def run(
     if _coerce_bool(reactive):
         raise typer.Exit(
             _run_reactive_procedure_command(
-                workflow_file, storage, storage_path, name, events, outbound_file
+                workflow_file, storage, storage_path, name, events, outbound_file, policy
             )
         )
 

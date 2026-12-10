@@ -176,6 +176,8 @@ A callback id is used for exactly one idle wait and is never reused. The first s
 | `TACTUS_REACTIVE_OUTBOUND_QUEUE_URL` | The SQS queue for policy-approved messages. |
 | `TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO` | `"true"` if that queue is FIFO. Message id becomes the deduplication id and the channel the message group. |
 | `TACTUS_APPROVAL_HANDLER` | Optional, as for the one-shot entry point. |
+| `TACTUS_OPERATOR_POLICY_PATH` | Optional. An operator policy (`.dw`) packaged with the function, relative to `LAMBDA_TASK_ROOT`. |
+| `OPENAI_API_KEY` (or your provider's variable) | Needed when a handler calls an agent. The example event-driven stack does not set it; resolve it from Secrets Manager as the durable stack does with `openai_secret_id`. |
 
 The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.handler`. The invocation event is ignored. The execution role needs `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` and `Query` on the table, `sqs:SendMessage` on the outbound queue, and the durable execution permissions. The forwarder role needs the same table permissions and `lambda:SendDurableExecutionCallbackSuccess`.
 
@@ -183,7 +185,21 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 
 **Outbound message.** The SQS message body is the `Outbox.send` table as JSON (`channel`, `id`, `to`, `body`, plus any extra fields). Message attributes `channel` and `message_id` are set.
 
-**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+**Where denials are.** A denied send is logged by the reactive function as `[POLICY] deny outbox.send ...` and `[POLICY] Outbox send denied: channel=... id=... to=... rule=...`, archived in the table as an `outbound_archive#` item with `"status": "denied"` and the `denying_rule_id`, and raised to the procedure as an `outbox` event of kind `send_denied`, which an `On.event` rule can handle.
+
+**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). There is no `tactus` command for this yet; a short script does it:
+
+```python
+from tactus.adapters.aws_durable.reactive_dynamodb_store import DynamoDbReactiveStore
+from tactus.adapters.aws_durable.reactive_forwarder import InboxForwarder, lambda_callback_completer
+import boto3
+
+table = boto3.resource("dynamodb", region_name="us-east-2").Table("<table name>")
+store = DynamoDbReactiveStore(table, "<inbox id>")
+InboxForwarder(store, lambda_callback_completer(boto3.client("lambda", region_name="us-east-2"))).request_stop()
+```
+
+Pass the region explicitly: boto3 reads `AWS_DEFAULT_REGION` or the profile's region, not `AWS_REGION`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
 
 ### What is saved where
 
