@@ -187,19 +187,16 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 
 **Where denials are.** A denied send is logged by the reactive function as `[POLICY] deny outbox.send ...` and `[POLICY] Outbox send denied: channel=... id=... to=... rule=...`, archived in the table as an `outbound_archive#` item with `"status": "denied"` and the `denying_rule_id`, and raised to the procedure as an `outbox` event of kind `send_denied`, which an `On.event` rule can handle.
 
-**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). There is no `tactus` command for this yet; a short script does it:
+**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). The `tactus durable` commands do this from your machine (install `tactus[aws-durable]`; they need the table permissions and `lambda:SendDurableExecutionCallbackSuccess`):
 
-```python
-from tactus.adapters.aws_durable.reactive_dynamodb_store import DynamoDbReactiveStore
-from tactus.adapters.aws_durable.reactive_forwarder import InboxForwarder, lambda_callback_completer
-import boto3
-
-table = boto3.resource("dynamodb", region_name="us-east-2").Table("<table name>")
-store = DynamoDbReactiveStore(table, "<inbox id>")
-InboxForwarder(store, lambda_callback_completer(boto3.client("lambda", region_name="us-east-2"))).request_stop()
+```bash
+tactus durable status --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable stop --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable clear-stop --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable outbox --table <table> --inbox-id <inbox id> --region us-east-2 --denied
 ```
 
-Pass the region explicitly: boto3 reads `AWS_DEFAULT_REGION` or the profile's region, not `AWS_REGION`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+`status` says whether the execution is idle, how many events and outbound messages wait, and whether a stop is pending. `outbox` lists settled messages, and with `--denied` only the ones a policy denied, each with its `denying_rule_id`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
 
 ### What is saved where
 

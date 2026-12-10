@@ -472,3 +472,22 @@ def test_destroy_keeps_a_bucket_this_deployment_did_not_create():
     )
     make_deployer(FakeControl(), storage).destroy(record)
     assert "delete_bucket" not in [name for name, _ in storage.calls]
+
+
+def test_policy_history_lines_name_the_action_the_verdicts_and_the_arguments():
+    from tactus.cli.commands.agentcore import describe_policy_event, runtime_log_group_name
+
+    line = describe_policy_event(
+        {
+            "timestamp": 10,
+            "kind": "request",
+            "action_group": "tool",
+            "action_name": "refund",
+            "agent_name": "desk",
+            "input": {"amount": 400},
+            "verdicts_by_layer": {"operator": "allow", "author": "deny"},
+        }
+    )
+    assert "deny" in line and "tool.refund by desk" in line and '"amount": 400' in line
+    assert "author: deny" in line
+    assert runtime_log_group_name("rt-1") == "/aws/bedrock-agentcore/runtimes/rt-1-DEFAULT"

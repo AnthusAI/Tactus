@@ -215,3 +215,98 @@ def destroy_command(
         "The runtime's log groups under /aws/bedrock-agentcore/runtimes/ are kept; "
         "delete them yourself if you no longer need the logs."
     )
+
+
+def runtime_log_group_name(runtime_id: str) -> str:
+    return f"/aws/bedrock-agentcore/runtimes/{runtime_id}-DEFAULT"
+
+
+def describe_policy_event(policy_event: dict) -> str:
+    verdicts = policy_event.get("verdicts_by_layer") or {}
+    combined = "deny" if "deny" in verdicts.values() else "allow"
+    layers = ", ".join(f"{layer}: {verdict}" for layer, verdict in verdicts.items())
+    kind = policy_event.get("kind")
+    action = f"{policy_event.get('action_group')}.{policy_event.get('action_name')}"
+    who = policy_event.get("agent_name") or "procedure code"
+    arguments = json.dumps(policy_event.get("input") or {}, default=str)
+    if kind == "request":
+        return f"{policy_event.get('timestamp')}  {combined:5}  {action} by {who} {arguments} ({layers})"
+    return f"{policy_event.get('timestamp')}  {kind:5}  {action} by {who}"
+
+
+@app.command("policy-history")
+def policy_history_command(
+    session: str = typer.Option(..., "--session", help="The runtimeSessionId you invoked with"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    procedure: Optional[str] = typer.Option(
+        None, "--procedure", help="Procedure file in the zip, if not the deployed default"
+    ),
+    denied_only: bool = typer.Option(False, "--denied", help="Only actions a policy denied"),
+):
+    """Print a session's policy history from AgentCore Memory: every decision and outcome."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+    from tactus.adapters.agentcore.invocation_handler import procedure_identifier_for_session
+    from tactus.adapters.agentcore.memory_storage import AgentCoreMemoryStorage
+
+    record = DeploymentRecord.load(record_path)
+    if not record.memory_id:
+        exit_with_error(f"{record_path} names no memory")
+    procedure_name = Path(procedure or record.procedure_path or "").stem
+    storage = AgentCoreMemoryStorage(record.memory_id, region_name=record.region)
+    events = storage.load_policy_events(procedure_identifier_for_session(procedure_name, session))
+    if denied_only:
+        events = [
+            event
+            for event in events
+            if event.get("kind") == "request"
+            and "deny" in (event.get("verdicts_by_layer") or {}).values()
+        ]
+    if not events:
+        console.print("No policy events for this session.")
+        return
+    for policy_event in events:
+        console.print(describe_policy_event(policy_event), markup=False)
+
+
+@app.command("logs")
+def logs_command(
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    since_minutes: int = typer.Option(60, "--since", help="How many minutes back to read"),
+    policy_only: bool = typer.Option(False, "--policy", help="Only [POLICY] lines"),
+    session: Optional[str] = typer.Option(None, "--session", help="Only this session's lines"),
+):
+    """Print the runtime's CloudWatch log lines, optionally only policy decisions."""
+    adapter_or_exit()
+    import time
+
+    import boto3
+
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+
+    record = DeploymentRecord.load(record_path)
+    if not record.runtime_id:
+        exit_with_error(f"{record_path} names no runtime")
+    logs = boto3.client("logs", region_name=record.region)
+    request = {
+        "logGroupName": runtime_log_group_name(record.runtime_id),
+        "startTime": int((time.time() - since_minutes * 60) * 1000),
+    }
+    if policy_only:
+        request["filterPattern"] = '"[POLICY]"'
+    paginator = logs.get_paginator("filter_log_events")
+    printed = 0
+    try:
+        for page in paginator.paginate(**request):
+            for log_event in page.get("events", []):
+                message = log_event.get("message", "").rstrip()
+                if session and session not in message and session not in log_event.get(
+                    "logStreamName", ""
+                ):
+                    continue
+                console.print(message, markup=False, highlight=False)
+                printed += 1
+    except logs.exceptions.ResourceNotFoundException:
+        exit_with_error(f"log group {request['logGroupName']} does not exist yet")
+    if not printed:
+        console.print("No matching log lines.")
