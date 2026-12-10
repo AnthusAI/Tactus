@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6104631f-1c35-4f89-96f8-4f6fd58cb03f",
+  "issue_id": "tcts-b13926a8-7292-4562-ad6a-71aed518493c",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:20.488Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Cut the README to about 250 lines and fix its stale instructions",
+    "description": "It tells users to run python app.py and pytest --cov, neither of which works.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

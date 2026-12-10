@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9785f3cc-ff39-40f5-8231-25351e2a6c7c",
+  "issue_id": "tcts-e060e2e3-19fb-4fd8-8e68-39e53d392012",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:15.093Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "tactus validate reports unknown blocks, unknown field types, unknown keys and undefined names",
+    "description": "Dry-load the file against recording stubs. Proceduer {, field.strng, inputs = and an undefined tool all pass today.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

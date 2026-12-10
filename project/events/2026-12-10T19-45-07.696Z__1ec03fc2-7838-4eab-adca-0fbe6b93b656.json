@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "1ec03fc2-7838-4eab-adca-0fbe6b93b656",
+  "issue_id": "tcts-6f808073-ccfd-42ef-9638-af9811b560df",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:07.696Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "An output type mismatch logs an error and exits 0 with 'completed successfully'",
+    "description": "Make it fail the run.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-0d983b6d-a597-4dd5-8b04-d8090dd926a5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

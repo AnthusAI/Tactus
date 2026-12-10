@@ -1,0 +1,25 @@
+{
+  "id": "tcts-275f53b7-3215-4ecf-afe1-2e6da945a8c8",
+  "title": "Trace docs use --checkpoint; the CLI flag is --position",
+  "description": "Tactus in a Nutshell chapters 14 and 15.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:13.417763Z",
+  "updated_at": "2026-12-10T19:45:13.418139Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

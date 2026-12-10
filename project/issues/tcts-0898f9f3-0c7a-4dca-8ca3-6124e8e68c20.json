@@ -1,0 +1,25 @@
+{
+  "id": "tcts-0898f9f3-0c7a-4dca-8ca3-6124e8e68c20",
+  "title": "Finish Learning Tactus: the two Part V examples, a durability exercise, 'just enough Lua', code shown in every chapter",
+  "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-6995ed9b-da3e-43db-8693-2e48127bf293",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:23.450477Z",
+  "updated_at": "2026-12-10T19:45:23.450870Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

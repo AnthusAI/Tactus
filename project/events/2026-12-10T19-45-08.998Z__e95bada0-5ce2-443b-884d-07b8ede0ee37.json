@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e95bada0-5ce2-443b-884d-07b8ede0ee37",
+  "issue_id": "tcts-9d9c5b1f-b2d4-405a-b992-f9010b9b126b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:08.998Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Mocks { tool = { returns } } is ignored for Lua tools",
+    "description": "A direct call runs the real function, and a mocked agent turn records {tool, status='ok'} instead of the mock value.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-0d983b6d-a597-4dd5-8b04-d8090dd926a5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

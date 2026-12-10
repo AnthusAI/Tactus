@@ -1,0 +1,25 @@
+{
+  "id": "tcts-16ca233c-ca01-4914-a53c-78b4578c0c91",
+  "title": "Replace Quarto instructions with Papyrus in the book READMEs and remove stray files",
+  "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-6995ed9b-da3e-43db-8693-2e48127bf293",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:24.662780Z",
+  "updated_at": "2026-12-10T19:45:24.663101Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

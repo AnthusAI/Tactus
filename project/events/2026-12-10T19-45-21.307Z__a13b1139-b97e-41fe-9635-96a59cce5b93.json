@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "a13b1139-b97e-41fe-9635-96a59cce5b93",
+  "issue_id": "tcts-aeb39289-0227-431f-9631-20bc4b0fb229",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:21.307Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "docs/FILE_IO.md uses a global Csv that does not exist",
+    "description": "The working form is require(\"tactus.io.csv\"). The security section was corrected on 2026-12-10; the rest of the page still needs it.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

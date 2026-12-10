@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f9095d41-9f04-4359-b470-6b43e91ff611",
+  "issue_id": "tcts-d4aa2edb-3ec2-409c-95bf-a34d827bf5ff",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:31.901Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Add a type checker to CI and break up the largest functions",
+    "description": "create_dsl_stubs is 2,498 lines; ide/server.py:create_app is 2,416.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-a58c8a50-d4b5-41ec-9e7a-05ee8f75607b",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

@@ -17,6 +17,10 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/BDD_TESTING.md` (Gherkin specs, mock mode, deterministic CI)
 - Tools:
   - `docs/TOOLS.md` (tooling + MCP integration)
+- Deciding whether and how to use Tactus:
+  - `docs/WHEN_TO_USE_TACTUS.md` (what Tactus is good at, when another tool is a better fit)
+  - `docs/TRUST_MODEL.md` (who is trusted, what procedure code can reach with and without Docker, what each layer promises)
+  - `docs/THREAT_MODEL.md` (threats, controls, the risk register and the red-team exercise list)
 - Policy:
   - `docs/POLICY.md` (Dogwood policy on every agent-caused action, author and operator layers)
   - `docs/POLICY_VOCABULARY.md` (design note: the names policies are written against)

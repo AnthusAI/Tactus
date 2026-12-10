@@ -1,0 +1,25 @@
+{
+  "id": "tcts-b36fb586-994c-4f21-b83c-c3476e4cb1f6",
+  "title": "Nothing writes traces, so trace commands always report none",
+  "description": "TraceManager is only constructed by the CLI readers. Make tactus run --storage file write a trace and print the run id, or remove the commands until it does.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:12.982998Z",
+  "updated_at": "2026-12-10T19:45:12.983388Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9aa07ce2-f74e-4553-8add-db0944b54249",
+  "issue_id": "tcts-709e13bc-70e2-4171-9939-414fa8db01e2",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:10.760Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A user can list runs, resume one by id and start fresh from the command line",
+    "description": "Every run gets an id that is printed at the end. Add tactus runs, tactus resume <id> and --fresh.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-8cfab723-f61f-478d-b03e-4a91693aa0fc",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

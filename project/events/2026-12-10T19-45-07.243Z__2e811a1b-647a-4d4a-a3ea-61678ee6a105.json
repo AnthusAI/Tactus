@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2e811a1b-647a-4d4a-a3ea-61678ee6a105",
+  "issue_id": "tcts-48b20c82-5d7d-469c-9487-a2bcaf4da561",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:07.243Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "tactus run does not validate or coerce inputs against the schema",
+    "description": "Bad enum, integer, array and boolean values and unknown parameters all pass. Validate before the first line runs and report the field name.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-0d983b6d-a597-4dd5-8b04-d8090dd926a5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

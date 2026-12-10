@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "edec80ec-ac2a-47a0-82f9-d0990bace921",
+  "issue_id": "tcts-6995ed9b-da3e-43db-8693-2e48127bf293",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:22.605Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "The books are true and finished",
+    "description": "Learning Tactus is unfinished, Programming Tactus is mostly an outline, Tactus in a Nutshell is stale.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}
