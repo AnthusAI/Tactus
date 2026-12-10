@@ -2224,12 +2224,20 @@ def _display_test_results(test_result):
                 f"Scenario: {scenario.name} ({scenario.duration:.2f}s){metrics_str}"
             )
 
-            if scenario.status == "failed":
+            if scenario.status not in ("passed", "skipped"):
                 for step in scenario.steps:
                     if step.status == "failed":
                         console.print(f"    [red]Failed:[/red] {step.keyword} {step.message}")
                         if step.error_message:
                             console.print(f"      {step.error_message}")
+                    elif step.status == "undefined":
+                        console.print(
+                            f"    [red]Undefined step:[/red] {step.keyword} {step.message}"
+                        )
+                        console.print(
+                            "      No step definition matches this wording. "
+                            "See the built-in steps in docs/BDD_TESTING.md."
+                        )
 
     # Summary
     console.print(
