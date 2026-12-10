@@ -20,7 +20,7 @@ The design on this page is the contract. The runtime adapter that makes it work 
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
 | The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5) and run on real AWS (us-east-2, 9 December 2026): deploy, invoke through the `live` alias, approval through the endpoint, the timed wait, and the callback timeout all worked. The drafting agent step with a real model also ran once and was not repeated on replay. Not yet run on AWS: executions that last for days. See the stack's README for the exact list. |
 | `tactus.adapters.aws_durable.lambda_handler`, the ready-made Lambda entry point | Done (task A5). |
-| Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stacks that deploy it are the other half of B7 and have not run against a real AWS account. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
+| Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stack that deploys it (`TactusEventDrivenDesk` in Tactus-examples) is the other half of B7; it was run on real AWS on 9 and 10 December 2026, including policy denials at dispatch time. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
 
 ## What stays the same
 
@@ -183,7 +183,7 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 
 **Outbound message.** The SQS message body is the `Outbox.send` table as JSON (`channel`, `id`, `to`, `body`, plus any extra fields). Message attributes `channel` and `message_id` are set.
 
-**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()` or `store.request_stop()`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
 
 ### What is saved where
 
@@ -194,6 +194,7 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 | Outbound queue, pacing times, settled messages | The store. |
 | Dogwood policy history | The execution's saved steps, by the mechanism described under [Policy across pauses](#policy-across-pauses). Every handler, timer firing and outbox drain saves the policy events it recorded, and a replay puts them back. A denial at dispatch time therefore counts sends made hours earlier, in an earlier invocation. |
 | Silence countdowns | Rebuilt on every replay from the saved observations. They are not stored for a successor execution. |
+| The procedure's `State` | The execution's saved steps. Each handler's saved summary carries the `State` it left, and a replay puts it back, so a handler in a later invocation sees what earlier handlers set, as it does locally. It is not stored for a successor execution, and it counts toward the size of each handler's saved result, so keep it small. |
 
 ### Design choices and trade-offs
 

@@ -192,3 +192,76 @@ def test_a_failed_sink_delivery_keeps_the_message_queued_and_retries_at_the_next
     assert result.status.value == "SUCCEEDED", result.error
     assert [message["id"] for message in harness.sink.delivered] == ["reply-m-1"]
     assert harness.store.queued_outbound_count() == 0
+
+
+COUNTING_DESK = """
+Inbox { sources = {"email"}, dedupe_by = "id" }
+Outbox { channels = { email = {} } }
+
+On.event "count" {
+    source = "email",
+    handle = function(event)
+        local seen = (State.get("seen") or 0) + 1
+        State.set("seen", seen)
+        Outbox.send { channel = "email", id = "reply-" .. event.id, to = event.from,
+                      body = "message #" .. seen }
+    end
+}
+
+Procedure { mode = "reactive" }
+"""
+
+
+def test_state_set_by_a_handler_survives_suspension_and_replay():
+    with ReactiveHarness(COUNTING_DESK) as harness:
+        harness.start()
+        harness.wait_until_idle()
+        for index in range(3):
+            harness.forwarder.forward(email(f"m-{index}", subject="hello"))
+            harness.wait_until_idle()
+        harness.forwarder.request_stop()
+        result = harness.finish()
+
+    assert result.status.value == "SUCCEEDED", result.error
+    assert [message["body"] for message in harness.sink.delivered] == [
+        "message #1",
+        "message #2",
+        "message #3",
+    ]
+
+
+def test_a_replayed_handler_puts_back_the_state_it_left_without_running_again():
+    from types import SimpleNamespace
+
+    from tactus.adapters.aws_durable.reactive_event_loop import DurableReactiveEventLoop
+    from tactus.reactive import MemoryInbox
+    from tactus.reactive.event_loop import ReactiveSessionState
+
+    procedure_state = {"seen": 0}
+    session_state = ReactiveSessionState(inbox=MemoryInbox())
+    session_state.read_state_snapshot = lambda: dict(procedure_state)
+    session_state.restore_state_snapshot = lambda snapshot: (
+        procedure_state.clear(),
+        procedure_state.update(snapshot),
+    )
+    saved_summary = {
+        "matched_rule_count": 1,
+        "failure": None,
+        "outbound_queued": False,
+        "state": {"seen": 2},
+    }
+    replaying_context = SimpleNamespace(checkpoint=lambda function, kind: saved_summary)
+    durable_session = SimpleNamespace(execution_context=replaying_context)
+    loop = DurableReactiveEventLoop(
+        rules=[],
+        session_state=session_state,
+        convert_event_for_lua=lambda value: value,
+        is_stop_signal=lambda result: False,
+        clear_checkpoints_after_handler=lambda: None,
+        clear_accumulators_after_handler=lambda: None,
+        durable_session=durable_session,
+    )
+    loop._handle_event_durably({"event": {"source": "email", "id": "m-2"}, "sequence": 2}, 0.0)
+
+    assert procedure_state == {"seen": 2}
+    assert session_state.handled_event_count == 1

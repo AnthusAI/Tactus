@@ -64,6 +64,10 @@ class ReactiveSessionState:
     event_rules: list = field(default_factory=list)
     convert_event_for_lua: Optional[Callable[[dict[str, Any]], Any]] = None
     event_loop_factory: Optional[Callable[..., Any]] = None
+    # Read and replace the procedure's State as plain data. A durable host saves the State
+    # with each handler's result, so a replayed handler leaves the State it left the first time.
+    read_state_snapshot: Optional[Callable[[], dict[str, Any]]] = None
+    restore_state_snapshot: Optional[Callable[[dict[str, Any]], None]] = None
     recent_handler_failures: collections.deque = field(
         default_factory=lambda: collections.deque(maxlen=RECENT_HANDLER_FAILURE_CAPACITY)
     )

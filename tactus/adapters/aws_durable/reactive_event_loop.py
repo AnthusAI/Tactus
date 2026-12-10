@@ -155,6 +155,7 @@ class DurableReactiveEventLoop(ReactiveEventLoop):
             return self._handler_summary(matched_rule_count=matched_rule_count)
 
         summary = self._checkpoint(run_handlers_and_finish_event, REACTIVE_HANDLER_CHECKPOINT_TYPE)
+        self._restore_state_from(summary)
         if summary["failure"] is not None:
             session_state.failed_handler_count += 1
             session_state.recent_handler_failures.append(summary["failure"])
@@ -169,11 +170,22 @@ class DurableReactiveEventLoop(ReactiveEventLoop):
     def _handler_summary(
         self, matched_rule_count: int = 0, failure_text: Optional[str] = None
     ) -> dict[str, Any]:
-        return {
+        summary = {
             "matched_rule_count": matched_rule_count,
             "failure": failure_text,
             "outbound_queued": self.durable_session.dispatcher.queued_message_count() > 0,
         }
+        read_state_snapshot = self.session_state.read_state_snapshot
+        if read_state_snapshot is not None:
+            summary["state"] = read_state_snapshot()
+        return summary
+
+    def _restore_state_from(self, handler_summary: dict[str, Any]) -> None:
+        # On the first run this puts back what the handler left; on a replay, where the
+        # handler did not run, it is the only way the State it set comes back.
+        restore_state_snapshot = self.session_state.restore_state_snapshot
+        if restore_state_snapshot is not None and "state" in handler_summary:
+            restore_state_snapshot(handler_summary["state"])
 
     def _run_firing_durably(self, firing: ScheduledFiring) -> None:
         session_state = self.session_state
@@ -212,6 +224,7 @@ class DurableReactiveEventLoop(ReactiveEventLoop):
             return summary
 
         summary = self._checkpoint(run_authorized_handler, REACTIVE_HANDLER_CHECKPOINT_TYPE)
+        self._restore_state_from(summary)
         firing.authorization = TimerFireAuthorization(allowed=summary["allowed"])
         if summary["failure"] is not None:
             session_state.failed_handler_count += 1

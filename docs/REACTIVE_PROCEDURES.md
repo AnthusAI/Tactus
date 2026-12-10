@@ -487,4 +487,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the shipped surface for B1 to B6 of epic `tcts-b5d473`. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the shipped surface for B1 to B7 of epic `tcts-b5d473`. If this page and the shipped behaviour differ, fix the page in the same change.

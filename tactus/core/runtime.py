@@ -3349,6 +3349,20 @@ class TactusRuntime:
         ]
         session_state.event_rules = event_rules
         session_state.convert_event_for_lua = self._convert_python_value_to_lua
+        if self.state_primitive is not None:
+            from tactus.adapters.memory import _detach_lua_value
+
+            state_primitive = self.state_primitive
+
+            def read_state_snapshot() -> dict[str, Any]:
+                return _detach_lua_value(state_primitive.all())
+
+            def restore_state_snapshot(snapshot: dict[str, Any]) -> None:
+                state_primitive._state_values.clear()
+                state_primitive._state_values.update(snapshot)
+
+            session_state.read_state_snapshot = read_state_snapshot
+            session_state.restore_state_snapshot = restore_state_snapshot
         event_loop_class = session_state.event_loop_factory or ReactiveEventLoop
         event_loop = event_loop_class(
             rules=event_rules,
