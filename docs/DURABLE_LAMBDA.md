@@ -241,11 +241,55 @@ The adapter checks the size of each result before it saves it. If a result is to
 
 ## Deploy, run, approve, and tear down
 
-The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`).
+There are two ways to deploy: the example CDK stack, which builds everything including an approval endpoint, or a few AWS CLI commands for one function (see [Deploy without CDK](#deploy-without-cdk)).
+
+The CDK commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. Until it is merged to `main`, the stack is on the branch `claude/project-thread-wsl36j` (pull request 11), which holds all three example stacks; check it out after cloning. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`). `cdk bootstrap` creates the CDK's own stack (`CDKToolkit`), bucket, repository and roles once per account and region; skip it if the account already has them, and note that `cdk destroy` does not remove them. The stack names are fixed in `app.py` (`TactusDurableLongRunning` and others); change them there if your account has naming rules.
 
 ### Your own handler
 
-The stack uses the ready-made entry point `tactus.adapters.aws_durable.lambda_handler.handler`. Package your `.tac` file with `tactus[aws-durable]` and set the function handler to that path. Set `TACTUS_PROCEDURE_PATH` to the file (a relative path resolves against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input. To send each approval notice to your own channel, set `TACTUS_APPROVAL_HANDLER` to `package.module:callable`; the callable receives an `ApprovalNotice`. If you need more control, call `create_durable_handler` yourself.
+The stack uses the ready-made entry point `tactus.adapters.aws_durable.lambda_handler.handler`. Package your `.tac` file with `tactus[aws-durable]` and set the function handler to that path. Set `TACTUS_PROCEDURE_PATH` to the file (a relative path resolves against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input. To send each approval notice to your own channel, set `TACTUS_APPROVAL_HANDLER` to `package.module:callable`; the callable receives an `ApprovalNotice`. To give every run an operator policy, package a Dogwood policy file with the function and set `TACTUS_OPERATOR_POLICY_PATH` to it (resolved like `TACTUS_PROCEDURE_PATH`); a run is then checked against it and the procedure's own `Policy` block, and a path that names no file stops the function rather than running without the policy. If you need more control, call `create_durable_handler` yourself.
+
+### Deploy without CDK
+
+One function, no stack. Tactus with its dependencies is larger than Lambda's zip limit, so the function is a container image.
+
+```dockerfile
+FROM public.ecr.aws/lambda/python:3.13
+RUN pip install "tactus[aws-durable]"
+# From a checkout instead: COPY tactus-src /opt/tactus-src
+#                          RUN pip install "/opt/tactus-src[aws-durable]"
+COPY procedure.tac ${LAMBDA_TASK_ROOT}/
+COPY operator.dw ${LAMBDA_TASK_ROOT}/
+ENV TACTUS_PROCEDURE_PATH=procedure.tac
+ENV TACTUS_OPERATOR_POLICY_PATH=operator.dw
+CMD ["tactus.adapters.aws_durable.lambda_handler.handler"]
+```
+
+```bash
+# A role Lambda can assume, with the managed policy durable functions need
+aws iam create-role --role-name my-durable-role \
+  --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name my-durable-role \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicDurableExecutionRolePolicy
+
+# Build and push. --provenance=false matters: Docker Desktop's default pushes an image
+# index with an attestation, and Lambda rejects it ("media type ... is not supported").
+aws ecr create-repository --repository-name my-durable
+aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+docker build --platform linux/arm64 --provenance=false -t <account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1 .
+docker push <account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1
+
+# The function, with durable execution turned on, then a version and an alias
+aws lambda create-function --function-name my-durable --package-type Image \
+  --code ImageUri=<account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1 \
+  --role arn:aws:iam::<account>:role/my-durable-role --architectures arm64 \
+  --memory-size 1024 --timeout 300 \
+  --durable-config RetentionPeriodInDays=1,ExecutionTimeout=3600
+aws lambda publish-version --function-name my-durable
+aws lambda create-alias --function-name my-durable --name live --function-version 1
+```
+
+To change the procedure, push a new tag, run `aws lambda update-function-code --function-name my-durable --image-uri ...:v2`, publish a version, and `aws lambda update-alias --name live --function-version 2`. To tear down, delete the function (deletion finishes in the background, about 30 seconds), its log group `/aws/lambda/my-durable`, the repository and the role.
 
 ### Deploy
 
@@ -271,11 +315,16 @@ aws lambda invoke \
   response.json
 ```
 
-Durable functions are invoked by a version or alias, not by the bare name (listing executions is the reverse: it takes the bare function name and rejects an alias). The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
+Durable functions are invoked by a version or alias, not by the bare name (listing executions is the reverse: it takes the bare function name and rejects an alias). The payload is the procedure's input. Use `--invocation-type Event`: Lambda refuses a synchronous invocation of a durable function whose execution timeout is over 30 minutes, and an asynchronous one returns an empty response. Add `--durable-execution-name <name>` to give the execution a name you choose. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state, then read its result once it has finished:
 
 ```bash
 aws lambda list-durable-executions-by-function --function-name "<FunctionName>"
+aws lambda get-durable-execution --durable-execution-arn "<DurableExecutionArn>" \
+  --query '{status: Status, result: Result, error: Error}'
+aws lambda get-durable-execution-history --durable-execution-arn "<DurableExecutionArn>"
 ```
+
+The history lists each saved step (agent turns, model calls, `Step.checkpoint`, direct tool calls) and each wait, so you can see that a replay did not repeat them.
 
 ### Approve
 
@@ -307,6 +356,8 @@ Tactus does not depend on AWS. The durable execution SDK is an optional extra:
 ```bash
 pip install "tactus[aws-durable]"
 ```
+
+Until a release on PyPI includes the adapter, install from a checkout of the Tactus repository instead: `pip install "/path/to/Tactus[aws-durable]"`.
 
 Without the extra, no module in Tactus imports anything from AWS. Local replay tests for the adapter run in CI against the SDK's testing package, without an AWS account or credentials.
 
