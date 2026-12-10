@@ -77,7 +77,9 @@ def build_handler(
         if clock_input_name and clock_input_name not in procedure_input:
             procedure_input[clock_input_name] = int(clock())
         outcome = short_run_host.handle(session_id, procedure_input)
-        if not outcome.completed:
+        if outcome.completed:
+            logger.info("session %s outcome: %s", session_id, json.dumps(outcome.to_document()))
+        else:
             logger.error("session %s failed: %s", session_id, outcome.error)
         return outcome.to_document()
 
