@@ -3,7 +3,7 @@
   "title": "tactus eval cannot run as installed and its suggested fix breaks the install",
   "description": "pydantic-evals is not installed by pip install tactus. The error suggests pip install pydantic-evals, which upgrades pydantic-ai-slim past the ==1.56.0 pin. Ship a tactus[evals] extra with a compatible pin and name it in the error. Also: with pydantic-evals 1.56.0 the shipped 01-simple-eval.tac scores 50% (contains evaluator reports a missing 'value' field; equals_expected compares a wrapped {'__output__':...} value).\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "bug",
-  "status": "in_progress",
+  "status": "closed",
   "priority": 0,
   "assignee": null,
   "creator": null,
@@ -17,11 +17,18 @@
       "text": "Fixed on branch claude/project-thread-5wg0z6. Three causes: (1) no extra installed pydantic-evals, and the error told users to pip install an incompatible version: added tactus[evals] pinned to 1.56.0 and changed the three messages. (2) The validator's field-builder handling dropped the options of field.contains / field.min_length / field.equals_expected, so 'contains' failed to build and min_length ran with no field. (3) Output evaluators were handed the {__output__, __trace__} wrapper: the runner now wraps them in ProcedureOutputUnwrappingEvaluator, and equals_expected checks only the fields the dataset names. Tactus-examples 05-evaluations/01-simple-eval.tac now scores 100% (was 50%).",
       "created_at": "2026-12-10T21:21:06.908014Z",
       "comment_type": "default"
+    },
+    {
+      "id": "c03f065f-f8fa-434e-b6fb-5e7aca949757",
+      "author": "unknown",
+      "text": "Fixed in PR 155, merged into develop as 570f736.",
+      "created_at": "2026-12-10T22:26:29.323557Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T19:45:00.851213Z",
-  "updated_at": "2026-12-10T21:21:06.917524Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T22:26:29.390517Z",
+  "closed_at": "2026-12-10T22:26:29.390218Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},
