@@ -206,7 +206,12 @@ class LuaToolsAdapter:
                         result_str = str(mock_result) if mock_result is not None else ""
                         # Track the mock call
                         if self.tool_primitive:
-                            self.tool_primitive.record_call(tool_name, kwargs, result_str)
+                            record_adapter_call = getattr(
+                                self.tool_primitive,
+                                "record_call_from_tool_adapter",
+                                self.tool_primitive.record_call,
+                            )
+                            record_adapter_call(tool_name, kwargs, result_str)
                         self.mock_manager.record_call(tool_name, kwargs, result_str)
                         return result_str
 
@@ -225,7 +230,12 @@ class LuaToolsAdapter:
 
                 # Record tool call
                 if self.tool_primitive:
-                    self.tool_primitive.record_call(tool_name, kwargs, result_str)
+                    record_adapter_call = getattr(
+                        self.tool_primitive,
+                        "record_call_from_tool_adapter",
+                        self.tool_primitive.record_call,
+                    )
+                    record_adapter_call(tool_name, kwargs, result_str)
 
                 # Also track in mock manager for assertions
                 if self.mock_manager:

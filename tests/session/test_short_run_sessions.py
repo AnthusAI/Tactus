@@ -263,3 +263,13 @@ def test_lua_tool_results_that_are_tables_are_saved_in_history_as_json_not_as_ad
     }
     assert lua_tool_result_as_text("plain text") == "plain text"
     assert lua_tool_result_as_text(None) == ""
+
+
+def test_a_tool_call_recorded_by_the_tool_adapter_and_then_by_the_agent_counts_once():
+    from tactus.primitives.tool import ToolPrimitive
+
+    tool_primitive = ToolPrimitive()
+    tool_primitive.record_call_from_tool_adapter("done", {"reason": "ok"}, "{}")
+    tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
+    tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
+    assert [call.name for call in tool_primitive.get_all_calls()] == ["done", "done"]
