@@ -155,7 +155,18 @@ def build_approval_notice(
         timeout_seconds=timeout_seconds,
         default_value=interaction["default_value"],
         metadata=metadata,
+        execution_arn=durable_execution_arn(execution_context),
     )
+
+
+def durable_execution_arn(execution_context: Any) -> Optional[str]:
+    """The ARN of the durable execution waiting on the callback, when the SDK exposes it."""
+    durable_context = getattr(execution_context, "durable_context", None)
+    for holder in (durable_context, getattr(durable_context, "state", None)):
+        arn = getattr(holder, "durable_execution_arn", None)
+        if isinstance(arn, str) and arn:
+            return arn
+    return None
 
 
 class HumanCallbackStrategy:
