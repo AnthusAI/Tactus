@@ -183,7 +183,9 @@ A plain Lambda function with a DynamoDB table and an SQS FIFO queue is the light
 | Function handler | `tactus.session.lambda_handler.handler` |
 | `TACTUS_PROCEDURE_PATH` | The procedure file packaged with the function |
 | `TACTUS_SESSION_TABLE` | A DynamoDB table with string keys `inbox_id` (partition) and `record_key` (sort) |
-| `TACTUS_CLOCK_INPUT_NAME` | Optional. The input that receives the current time, `now_epoch` by default. Empty turns it off. |
+| `TACTUS_CLOCK_INPUT_NAME` | Optional. The input that receives the current time, `now_epoch` by default. Empty turns it off. A procedure that does not declare that input simply ignores it. |
+| Model key | `OPENAI_API_KEY` (or your provider's variable) in the function's environment. Keep the key in Secrets Manager and let your deployment tool resolve it into the variable (the example stack takes `-c openai_secret_id=<secret name>`); anyone who can read the function's configuration can then read the key. |
+| Operator policy (optional) | Copy the `.dw` file into the package and set `TACTUS_OPERATOR_POLICY_PATH` to its path relative to the package root. |
 | Event source | An SQS FIFO queue, batch size 1 to 10, with **report batch item failures** on |
 | Message | `{"session_id": "support-desk", "input": {...}}`. Send it with `MessageGroupId` set to the session id. |
 
@@ -197,7 +199,11 @@ A tick is a message that EventBridge Scheduler puts on the same queue every minu
 
 You can also invoke the function directly with that JSON, which is handy for a first test. For a host without a FIFO queue, `DynamoDbSessionLock` is a lease in the same table that you pass to `ShortRunHost`.
 
-A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`.
+**Which Tactus to install.** The handler is in `tactus.session`, which is not yet in a PyPI release (0.54.2 does not have it; the function then fails with `No module named 'tactus.session'`). Until a release ships it, install from the source branch, for example `tactus[aws] @ git+https://github.com/AnthusAI/Tactus@claude/project-thread-leer3n`, or build a wheel from a checkout (`uv build --wheel`) and install that in the image.
+
+**Where to look.** Each run's outcome, and every policy denial (`[POLICY] deny <action> requested by ...` with the deciding rules), is in the function's CloudWatch log group. The session's policy history is in the session's table item.
+
+A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`. Until it is merged to `main`, it is on the branch `claude/project-thread-wsl36j` (pull request 11).
 
 The table item for a session holds the state, the saved history and the policy history, and DynamoDB limits an item to 400 KB. At the default of 100 messages per agent that is comfortable for chat-sized messages. If your agents exchange long documents, lower `saved_history_message_limit` or keep the documents out of the conversation.
 

@@ -440,3 +440,56 @@ def test_mock_mode_runs_mocked_agents_on_the_host_without_a_model_key(tmp_path, 
     outcome = handler({"input": {}}, "session-one")
     assert outcome["status"] == "COMPLETED", outcome
     assert "Hello from the mock" in json.dumps(outcome["result"])
+
+
+AGENT_THEN_APPROVAL_PROCEDURE = """
+local done = require("tactus.tools.done")
+
+clerk = Agent {
+    model = "openai/gpt-6-luna",
+    system_prompt = "Look up the order, then finish.",
+    tools = {done}
+}
+
+Mocks {
+    clerk = {
+        tool_calls = {
+            {tool = "done", args = {reason = "order A100 is a blue kettle"}}
+        },
+        message = "looked it up"
+    }
+}
+
+Procedure {
+    function(input)
+        clerk()
+        local summary = done.last_call() and done.last_call().args.reason or "(no reply)"
+        local approved = Human.approve({message = "Refund? " .. summary})
+        return { summary = summary, approved = approved }
+    end
+}
+"""
+
+
+def test_tool_calls_an_agent_turn_made_are_known_again_after_resume(tmp_path, monkeypatch):
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "clerk", AGENT_THEN_APPROVAL_PROCEDURE)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN", waiting
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished["status"] == "COMPLETED", finished
+    assert finished["result"]["summary"] == "order A100 is a blue kettle"

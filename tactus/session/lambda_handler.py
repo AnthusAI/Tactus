@@ -109,6 +109,9 @@ def build_handler(
 def build_handler_from_environment(
     environment: Optional[Mapping[str, str]] = None, **host_options: Any
 ) -> Callable[[Any, Any], Dict[str, Any]]:
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     table_name = environment.get(SESSION_TABLE_ENVIRONMENT_VARIABLE)
     if not table_name:

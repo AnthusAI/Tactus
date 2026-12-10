@@ -74,6 +74,9 @@ def build_handler_from_environment(
     approval_handlers: Optional[list] = None,
     **run_options: Any,
 ) -> Callable[[Any, Any], Any]:
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     procedure_path = resolve_procedure_path(environment)
     notice_handlers = list(approval_handlers or [])

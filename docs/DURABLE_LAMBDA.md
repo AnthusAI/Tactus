@@ -257,8 +257,9 @@ One function, no stack. Tactus with its dependencies is larger than Lambda's zip
 ```dockerfile
 FROM public.ecr.aws/lambda/python:3.13
 RUN pip install "tactus[aws-durable]"
-# From a checkout instead: COPY tactus-src /opt/tactus-src
-#                          RUN pip install "/opt/tactus-src[aws-durable]"
+# From a checkout instead (pyproject.toml, README.md, LICENSE and tactus/ are enough):
+#   COPY tactus-src /opt/tactus-src
+#   RUN pip install "/opt/tactus-src[aws-durable]"
 COPY procedure.tac ${LAMBDA_TASK_ROOT}/
 COPY operator.dw ${LAMBDA_TASK_ROOT}/
 ENV TACTUS_PROCEDURE_PATH=procedure.tac
@@ -285,10 +286,17 @@ aws lambda create-function --function-name my-durable --package-type Image \
   --code ImageUri=<account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1 \
   --role arn:aws:iam::<account>:role/my-durable-role --architectures arm64 \
   --memory-size 1024 --timeout 300 \
-  --durable-config RetentionPeriodInDays=1,ExecutionTimeout=3600
+  --durable-config RetentionPeriodInDays=1,ExecutionTimeout=3600 \
+  --environment "Variables={OPENAI_API_KEY=$OPENAI_API_KEY}" --query FunctionArn
 aws lambda publish-version --function-name my-durable
 aws lambda create-alias --function-name my-durable --name live --function-version 1
 ```
+
+The model key goes into the function's environment, as above; `--query` keeps the command from printing it back. Anyone who can read the function's configuration can read the key, so for a shared account keep it in Secrets Manager and have your deployment tool resolve it (the CDK stack below does this with `-c openai_secret_id=<secret name>`).
+
+**What a paused run looks like.** `aws lambda get-durable-execution` reports a run that waits for a person as `RUNNING`. The history (`get-durable-execution-history`) shows why: the last events are a `CallbackStarted` for the approval and an `InvocationCompleted`, and no invocation is running, so nothing is billed until the callback arrives.
+
+**Where policy decisions are.** Every denial is a `[POLICY] deny <action> requested by ...` line, with the deciding rules, in the function's log group. The full policy history is in the execution's saved steps: each step's result carries a `__tactus_policy_delta__` with the events it recorded.
 
 To change the procedure, push a new tag, run `aws lambda update-function-code --function-name my-durable --image-uri ...:v2`, publish a version, and `aws lambda update-alias --name live --function-version 2`. To tear down, delete the function (deletion finishes in the background, about 30 seconds), its log group `/aws/lambda/my-durable`, the repository and the role.
 

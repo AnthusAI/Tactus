@@ -1236,7 +1236,15 @@ def run(
             )
 
             # Convert sandbox result to the expected format
-            if sandbox_result.status.value == "success":
+            inner_result = sandbox_result.result
+            inner_failed = isinstance(inner_result, dict) and inner_result.get("success") is False
+            if sandbox_result.status.value == "success" and inner_failed:
+                # The container ran, but the procedure inside it failed.
+                result = {
+                    "success": False,
+                    "error": inner_result.get("error") or "the procedure failed in the sandbox",
+                }
+            elif sandbox_result.status.value == "success":
                 result = {
                     "success": True,
                     "result": sandbox_result.result,

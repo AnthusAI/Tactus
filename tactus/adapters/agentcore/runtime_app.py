@@ -115,19 +115,11 @@ def build_runtime_app(
     return app
 
 
-def send_policy_decisions_to_the_runtime_log() -> None:
-    """Denials and other policy decisions go to stdout, so CloudWatch has them.
-
-    The runtime starts with Python's default WARNING level, which drops the INFO lines the
-    policy layer writes for each denial.
-    """
-    logging.basicConfig(level=logging.WARNING)
-    logging.getLogger("tactus.policy").setLevel(logging.INFO)
-
-
 def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] = None):
     environment = os.environ if environment is None else environment
-    send_policy_decisions_to_the_runtime_log()
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     configured_path = environment.get(PROCEDURE_PATH_ENVIRONMENT_VARIABLE)
     if not configured_path:
         raise RuntimeAppConfigurationError(

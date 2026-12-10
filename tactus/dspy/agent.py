@@ -57,6 +57,31 @@ from tactus.utils.asyncio_helpers import clear_closed_event_loop
 
 logger = logging.getLogger(__name__)
 
+AGENT_TURN_RESULT_KEY = "__tactus_agent_turn__"
+AGENT_TURN_TOOL_CALLS_KEY = "tool_calls"
+
+
+def tool_calls_saved_with_turn(tool_calls: list) -> list:
+    """The tool calls a turn made, as plain JSON, saved with the turn for replay."""
+    import json as _json
+
+    from tactus.core.dsl_stubs import lua_table_to_dict
+
+    def plain(value):
+        if hasattr(value, "items") and not isinstance(value, dict):
+            value = lua_table_to_dict(value)
+        return _json.loads(_json.dumps(value, default=str))
+
+    saved = []
+    for call in tool_calls:
+        try:
+            saved.append(
+                {"name": call.name, "args": plain(call.args or {}), "result": plain(call.result)}
+            )
+        except Exception:
+            saved.append({"name": call.name, "args": {}, "result": None})
+    return saved
+
 DEFAULT_MAX_TOOL_FOLLOWUP_ROUNDS = 16
 
 
@@ -1835,11 +1860,33 @@ class DSPyAgentHandle:
 
         # If execution_context is available, wrap in checkpoint for transparent durability
         if self.execution_context:
+            tool_primitive = getattr(self, "_tool_primitive", None)
+            turn_ran_here = []
 
             def checkpoint_fn():
-                return self._execute_turn(opts)
+                turn_ran_here.append(True)
+                calls_before = len(getattr(tool_primitive, "_tool_calls", []) or [])
+                turn_result = self._execute_turn(opts)
+                calls_in_turn = (getattr(tool_primitive, "_tool_calls", []) or [])[calls_before:]
+                return {
+                    AGENT_TURN_RESULT_KEY: turn_result,
+                    AGENT_TURN_TOOL_CALLS_KEY: tool_calls_saved_with_turn(calls_in_turn),
+                }
 
-            result = self.execution_context.checkpoint(checkpoint_fn, f"agent_{self.name}_turn")
+            saved_turn = self.execution_context.checkpoint(checkpoint_fn, f"agent_{self.name}_turn")
+            result = saved_turn
+            if isinstance(saved_turn, dict) and AGENT_TURN_RESULT_KEY in saved_turn:
+                result = saved_turn[AGENT_TURN_RESULT_KEY]
+                if not turn_ran_here and tool_primitive is not None:
+                    # A replayed turn did not run its tools again: put back the calls it
+                    # made, so Tool.called / last_call answer as they did the first time.
+                    for saved_call in saved_turn.get(AGENT_TURN_TOOL_CALLS_KEY) or []:
+                        tool_primitive.record_call(
+                            saved_call.get("name"),
+                            saved_call.get("args") or {},
+                            saved_call.get("result"),
+                            agent_name=self.name,
+                        )
         else:
             # No checkpointing - execute directly
             result = self._execute_turn(opts)

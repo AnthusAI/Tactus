@@ -60,6 +60,9 @@ def build_reactive_handler_from_environment(
     `table` and `sqs_client` replace the boto3 objects the handler would otherwise create,
     which keeps tests off the network and keeps boto3 out of every other import.
     """
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     procedure_path = resolve_procedure_path(environment)
     table_name = required_environment_value(environment, TABLE_NAME_ENVIRONMENT_VARIABLE)
