@@ -107,7 +107,7 @@ Notes:
 - When Tactus runs from a source checkout (an editable install), `package` builds a wheel of that checkout and packages it, so the runtime runs the same code you do. Otherwise it packages the installed release from PyPI. To package something else, pass a pip requirement with `--tactus`, such as `--tactus "tactus[agentcore] @ file:///path/to/tactus-<version>-py3-none-any.whl"`.
 - The service does not delete a runtime's log groups, and the least-privilege deployer role cannot. Delete them as an administrator once you no longer need the logs: `aws logs delete-log-group --log-group-name /aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT`. The runtime id is `runtime_id` in the record.
 - The runtime's code directory is read-only. A procedure that writes files must write under `/tmp`.
-- Only a `Policy` block and the runtime role's IAM permissions limit what a procedure can do. See [Which controls each layer covers](#which-controls-each-layer-covers).
+- A procedure's own `Policy` block, an operator policy packaged with `package --operator-policy FILE` (checked against each procedure when you package, and applied to every run), and the runtime role's IAM permissions limit what a procedure can do. See [Which controls each layer covers](#which-controls-each-layer-covers).
 
 ## Invoking a procedure
 

@@ -1620,7 +1620,8 @@ def validate(
             config = ProcedureYAMLParser.parse(source_content)
 
         # Display validation results
-        console.print("\n[green]✓ YAML is valid[/green]\n")
+        valid_label = "YAML" if file_format == "yaml" else "Procedure"
+        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
 
         # Show config details
         info_table = Table(title="Workflow Info")
