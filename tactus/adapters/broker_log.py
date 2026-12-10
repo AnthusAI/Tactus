@@ -118,7 +118,7 @@ class BrokerLogHandler:
             self.cost_events.append(event)
 
         # Serialize to JSON-friendly dict
-        event_payload = event.model_dump(mode="json")
+        event_payload = json_safe_event_payload(event)
 
         # Normalize timestamp formatting for downstream consumers.
         iso_string = event.timestamp.isoformat()
@@ -170,3 +170,29 @@ class BrokerLogHandler:
             self._worker_thread.join(timeout=1.0)
             if self._worker_thread.is_alive():
                 logger.warning("[BROKER_LOG] Worker thread did not stop cleanly")
+
+
+def _json_safe(node):
+    if node is None or isinstance(node, (bool, int, float, str)):
+        return node
+    if isinstance(node, dict):
+        return {str(key): _json_safe(item) for key, item in node.items()}
+    if isinstance(node, (list, tuple, set)):
+        return [_json_safe(item) for item in node]
+    if "lupa" in type(node).__module__:
+        from tactus.core.dsl_stubs import lua_table_to_dict
+
+        return _json_safe(lua_table_to_dict(node))
+    if hasattr(node, "isoformat"):
+        return node.isoformat()
+    if hasattr(node, "model_dump"):
+        return _json_safe(node.model_dump(mode="python"))
+    return str(node)
+
+
+def json_safe_event_payload(event):
+    """Dump a log event for the broker; Lua tables (for example in State) become plain data."""
+    try:
+        return event.model_dump(mode="json")
+    except Exception:
+        return _json_safe(event.model_dump(mode="python"))

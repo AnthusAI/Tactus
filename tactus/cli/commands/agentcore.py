@@ -39,7 +39,13 @@ def package_command(
     tactus_requirement: Optional[str] = typer.Option(
         None,
         "--tactus",
-        help="pip requirement for Tactus, such as a wheel path. Default: the installed version.",
+        help="pip requirement for Tactus, such as a wheel path. Default: a wheel built from the checkout Tactus runs from, or the installed release.",
+    ),
+    operator_policy: Optional[Path] = typer.Option(
+        None,
+        "--operator-policy",
+        help="Dogwood operator policy file to package. Every run on the runtime is checked "
+        "against it as well as the procedure's own Policy block.",
     ),
 ):
     """Build the direct-code zip for AgentCore Runtime."""
@@ -53,6 +59,7 @@ def package_command(
             architecture=architecture,
             python_version=python_version,
             tactus_requirement=tactus_requirement,
+            operator_policy_file=operator_policy,
         )
     except PackagingError as error:
         exit_with_error(str(error))
@@ -62,6 +69,8 @@ def package_command(
     )
     for procedure_path in result.procedure_paths:
         console.print(f"  procedure: {procedure_path}")
+    if result.operator_policy_path:
+        console.print(f"  operator policy: {result.operator_policy_path}")
 
 
 @app.command("deploy")
@@ -88,31 +97,79 @@ def deploy_command(
         "The session keeps its State, conversation history and policy history between "
         "invocations. See docs/REACTIVE_AGENTS.md.",
     ),
+    name: Optional[str] = typer.Option(
+        None,
+        "--name",
+        help="Label for the runtime and memory names (default: the procedure's file name). "
+        "Names always start with tactus_agentcore_, which the deployer IAM policy relies on.",
+    ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
 ):
-    """Create the memory and runtime for a package and wait until it is ready."""
+    """Create the memory and runtime for a package and wait until it is ready (5 to 9 minutes)."""
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer
 
-    missing = [name for name in environment_names if name not in os.environ]
+    missing = [variable for variable in environment_names if variable not in os.environ]
     if missing:
         exit_with_error(f"environment variables not set: {missing}")
-    record = AgentCoreDeployer(region).deploy(
-        package,
-        procedure,
-        architecture=architecture,
-        runtime_role_arn=runtime_role,
-        bucket=bucket,
-        label=Path(procedure).stem,
-        scheduler_role_arn=scheduler_role,
-        extra_environment={
-            **{name: os.environ[name] for name in environment_names},
-            **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
-        },
-    )
+    if record_path.exists():
+        exit_with_error(
+            f"{record_path} already exists and lists a deployment. Destroy it, use "
+            "`tactus agentcore update` to replace its code, or pass another --record."
+        )
+    from tactus.adapters.agentcore.deployment import DeploymentError
+
+    try:
+        record = AgentCoreDeployer(region, report=console.print).deploy(
+            package,
+            procedure,
+            architecture=architecture,
+            runtime_role_arn=runtime_role,
+            bucket=bucket,
+            label=name or Path(procedure).stem,
+            scheduler_role_arn=scheduler_role,
+            extra_environment={
+                **{variable: os.environ[variable] for variable in environment_names},
+                **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
+            },
+        )
+    except DeploymentError as error:
+        exit_with_error(f"deploy failed and what it had created was deleted: {error}")
     record.save(record_path)
     console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")
     console.print(f"  runtime: {record.runtime_arn}")
+
+
+@app.command("update")
+def update_command(
+    package: Path = typer.Argument(..., help="Zip built by `tactus agentcore package`"),
+    procedure: Optional[str] = typer.Option(
+        None, "--procedure", help="Path inside the zip to run instead (default: unchanged)"
+    ),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Replace a deployed runtime's code, keeping its memory, role and environment."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import (
+        AgentCoreDeployer,
+        DeploymentError,
+        DeploymentRecord,
+    )
+
+    record = DeploymentRecord.load(record_path)
+    try:
+        AgentCoreDeployer(record.region, report=console.print).update_code(
+            record, package, procedure
+        )
+    except DeploymentError as error:
+        exit_with_error(str(error))
+    finally:
+        record.save(record_path)
+    console.print(
+        f"Updated {record.name}. New sessions run the new code. A session that is still warm "
+        "keeps the old code (and the old policy) until it ends: run 'tactus agentcore "
+        "stop-session --session <id>' for each active session."
+    )
 
 
 @app.command("invoke")
@@ -142,10 +199,156 @@ def destroy_command(
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
 
+    from tactus.adapters.agentcore.deployment import DeploymentError
+
     if not record_path.exists():
-        console.print(f"Nothing to delete: {record_path} does not exist.")
+        console.print(f"Nothing to delete: {record_path} does not exist (already destroyed?).")
         return
     record = DeploymentRecord.load(record_path)
-    AgentCoreDeployer(record.region).destroy(record)
+    try:
+        AgentCoreDeployer(record.region).destroy(record)
+    except DeploymentError as error:
+        record.save(record_path)
+        exit_with_error(
+            f"some resources were not deleted: {error}. {record_path} now lists only what is "
+            "left; run destroy again once the cause is fixed."
+        )
     record_path.unlink()
     console.print(f"Deleted {record.name}")
+    console.print(
+        "The runtime's log groups under /aws/bedrock-agentcore/runtimes/ are kept; "
+        "delete them yourself if you no longer need the logs."
+    )
+
+
+def runtime_log_group_name(runtime_id: str) -> str:
+    return f"/aws/bedrock-agentcore/runtimes/{runtime_id}-DEFAULT"
+
+
+def readable_timestamp(timestamp) -> str:
+    from datetime import datetime, timezone
+
+    try:
+        return datetime.fromtimestamp(int(timestamp), tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+    except (TypeError, ValueError, OverflowError, OSError):
+        return str(timestamp)
+
+
+def describe_policy_event(policy_event: dict) -> str:
+    if policy_event.get("record_type") == "policy_fingerprints":
+        layers = ", ".join(sorted((policy_event.get("fingerprints_by_layer") or {}).keys()))
+        return f"{readable_timestamp(policy_event.get('timestamp'))}  policy in force: {layers}"
+    verdicts = policy_event.get("verdicts_by_layer") or {}
+    combined = "deny" if "deny" in verdicts.values() else "allow"
+    layers = ", ".join(f"{layer}: {verdict}" for layer, verdict in verdicts.items())
+    kind = str(policy_event.get("kind") or "event")
+    when = readable_timestamp(policy_event.get("timestamp"))
+    action = f"{policy_event.get('action_group')}.{policy_event.get('action_name')}"
+    who = policy_event.get("agent_name") or "procedure code"
+    arguments = json.dumps(policy_event.get("input") or {}, default=str)
+    if kind == "request":
+        return f"{when}  {combined:5}  {action} by {who} {arguments} ({layers})"
+    return f"{when}  {kind:5}  {action} by {who}"
+
+
+@app.command("policy-history")
+def policy_history_command(
+    session: str = typer.Option(..., "--session", help="The runtimeSessionId you invoked with"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    procedure: Optional[str] = typer.Option(
+        None, "--procedure", help="Procedure file in the zip, if not the deployed default"
+    ),
+    denied_only: bool = typer.Option(False, "--denied", help="Only actions a policy denied"),
+):
+    """Print a session's policy history from AgentCore Memory: every decision and outcome."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+    from tactus.adapters.agentcore.invocation_handler import procedure_identifier_for_session
+    from tactus.adapters.agentcore.memory_storage import AgentCoreMemoryStorage
+
+    record = DeploymentRecord.load(record_path)
+    if not record.memory_id:
+        exit_with_error(f"{record_path} names no memory")
+    procedure_name = Path(procedure or record.procedure_path or "").stem
+    storage = AgentCoreMemoryStorage(record.memory_id, region_name=record.region)
+    events = storage.load_policy_events(procedure_identifier_for_session(procedure_name, session))
+    if denied_only:
+        events = [
+            event
+            for event in events
+            if event.get("kind") == "request"
+            and "deny" in (event.get("verdicts_by_layer") or {}).values()
+        ]
+    if not events:
+        console.print("No policy events for this session.")
+        return
+    for policy_event in events:
+        console.print(describe_policy_event(policy_event), markup=False)
+
+
+@app.command("logs")
+def logs_command(
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    since_minutes: int = typer.Option(60, "--since", help="How many minutes back to read"),
+    policy_only: bool = typer.Option(False, "--policy", help="Only [POLICY] lines"),
+    session: Optional[str] = typer.Option(None, "--session", help="Only this session's lines"),
+):
+    """Print the runtime's CloudWatch log lines, optionally only policy decisions."""
+    adapter_or_exit()
+    import time
+
+    import boto3
+
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+
+    record = DeploymentRecord.load(record_path)
+    if not record.runtime_id:
+        exit_with_error(f"{record_path} names no runtime")
+    logs = boto3.client("logs", region_name=record.region)
+    request = {
+        "logGroupName": runtime_log_group_name(record.runtime_id),
+        "startTime": int((time.time() - since_minutes * 60) * 1000),
+    }
+    if policy_only:
+        request["filterPattern"] = '"[POLICY]"'
+    paginator = logs.get_paginator("filter_log_events")
+    printed = 0
+    try:
+        for page in paginator.paginate(**request):
+            for log_event in page.get("events", []):
+                message = log_event.get("message", "").rstrip()
+                if session and session not in message and session not in log_event.get(
+                    "logStreamName", ""
+                ):
+                    continue
+                console.print(message, markup=False, highlight=False)
+                printed += 1
+    except logs.exceptions.ResourceNotFoundException:
+        exit_with_error(f"log group {request['logGroupName']} does not exist yet")
+    if not printed:
+        console.print("No matching log lines.")
+
+
+@app.command("stop-session")
+def stop_session_command(
+    session: str = typer.Option(..., "--session", help="The runtimeSessionId to stop"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """End a runtime session so its next invocation starts on the current code.
+
+    After `update`, a session that is still warm keeps running the old code. Stopping it
+    loses nothing: the session's state, conversation and policy history are in Memory.
+    """
+    adapter_or_exit()
+    import boto3
+
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+
+    record = DeploymentRecord.load(record_path)
+    client = boto3.client("bedrock-agentcore", region_name=record.region)
+    try:
+        client.stop_runtime_session(agentRuntimeArn=record.runtime_arn, runtimeSessionId=session)
+    except client.exceptions.ResourceNotFoundException:
+        console.print(f"Session {session} is not running; its next invocation uses the current code.")
+        return
+    console.print(f"Stopped session {session}. Its next invocation starts on the current code.")

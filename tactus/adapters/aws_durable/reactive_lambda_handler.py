@@ -13,6 +13,8 @@ set these environment variables:
   TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO "true" if that queue is FIFO (default "false")
   TACTUS_APPROVAL_HANDLER            optional "package.module:callable" for approval notices, as
                                      for the one-shot entry point
+  TACTUS_OPERATOR_POLICY_PATH        optional Dogwood operator policy file packaged with the
+                                     function
 
 The invocation event is ignored. One execution runs for the life of the inbox: it suspends when
 idle, and ends when the store records a stop request.
@@ -60,6 +62,9 @@ def build_reactive_handler_from_environment(
     from tactus.adapters.aws_durable.operations import build_default_operation_registry
     from tactus.adapters.aws_durable.reactive_handler import create_reactive_durable_handler
 
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     load_model_key_from_secret_when_configured(environment)
     procedure_path = resolve_procedure_path(environment)
@@ -80,6 +85,11 @@ def build_reactive_handler_from_environment(
     run_options.setdefault(
         "operation_registry",
         build_default_operation_registry(approval_dispatcher=ApprovalDispatcher(notice_handlers)),
+    )
+    from tactus.policy.operator_policy_sources import with_hosted_operator_policy
+
+    run_options["runtime_options"] = with_hosted_operator_policy(
+        run_options.get("runtime_options"), environment
     )
     return create_reactive_durable_handler(
         procedure_path,

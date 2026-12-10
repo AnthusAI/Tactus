@@ -35,6 +35,8 @@ SESSION_TABLE_ENVIRONMENT_VARIABLE = "TACTUS_SESSION_TABLE"
 CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
 DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
 LAMBDA_TASK_ROOT_ENVIRONMENT_VARIABLE = "LAMBDA_TASK_ROOT"
+MODEL_KEY_SECRET_ENVIRONMENT_VARIABLE = "TACTUS_MODEL_KEY_SECRET_ID"
+MODEL_KEY_ENVIRONMENT_VARIABLE = "OPENAI_API_KEY"
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +115,9 @@ def build_handler(
 def build_handler_from_environment(
     environment: Optional[Mapping[str, str]] = None, **host_options: Any
 ) -> Callable[[Any, Any], Dict[str, Any]]:
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     load_model_key_from_secret_when_configured(environment)
     table_name = environment.get(SESSION_TABLE_ENVIRONMENT_VARIABLE)
@@ -120,6 +125,11 @@ def build_handler_from_environment(
         raise ShortRunHandlerConfigurationError(
             f"Set {SESSION_TABLE_ENVIRONMENT_VARIABLE} to the DynamoDB table name."
         )
+    from tactus.policy.operator_policy_sources import with_hosted_operator_policy
+
+    host_options["runtime_options"] = with_hosted_operator_policy(
+        host_options.get("runtime_options"), environment
+    )
     return build_handler(
         resolve_procedure_path(environment),
         open_session_table(table_name),

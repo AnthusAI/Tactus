@@ -4,19 +4,19 @@ A reactive agent answers events as they arrive: an email, a webhook, a clock tic
 
 You do not need a long-running process, a durable function or a reactive event loop to build a reactive agent. They are separate tools for separate jobs, and [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each is worth having.
 
-Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`. `tactus run` uses the Docker sandbox unless you add `--no-sandbox`.
+Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`. A session lives in storage on your machine, which the Docker sandbox cannot reach, so `tactus run --session` needs `--no-sandbox` (without it the command stops with an error).
 
 ## The idea in one minute
 
 Run the same procedure twice with the same session name (`--no-sandbox` runs without Docker, which most procedures do):
 
 ```bash
-tactus run examples/87-short-run-support-agent.tac --session support-desk --no-sandbox \
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk \
   --param kind=email --param id=m-1 --param from=ada@example.org \
   --param subject="Refund please" --param body="Order A100 arrived broken." \
   --param now_epoch=1700000000
 
-tactus run examples/87-short-run-support-agent.tac --session support-desk --no-sandbox \
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk \
   --param kind=email --param id=m-2 --param from=ada@example.org \
   --param subject="Any news?" --param body="Did you refund my order?" \
   --param now_epoch=1700000300
@@ -118,7 +118,7 @@ If two runs of one session ever overlapped, they would both load the same saved 
 
 ```bash
 # every minute: the clock tick
-* * * * * cd /srv/desk && flock .tac/desk.lock tactus run examples/87-short-run-support-agent.tac --session support-desk --param kind=tick --param now_epoch=$(date +%s)
+* * * * * cd /srv/desk && flock .tac/desk.lock tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk --param kind=tick --param now_epoch=$(date +%s)
 ```
 
 Wrap every invocation of a session in the same `flock` so events run one at a time.
@@ -187,7 +187,9 @@ A plain Lambda function with a DynamoDB table and an SQS FIFO queue is the light
 | Function handler | `tactus.session.lambda_handler.handler` |
 | `TACTUS_PROCEDURE_PATH` | The procedure file packaged with the function |
 | `TACTUS_SESSION_TABLE` | A DynamoDB table with string keys `inbox_id` (partition) and `record_key` (sort) |
-| `TACTUS_CLOCK_INPUT_NAME` | Optional. The input that receives the current time, `now_epoch` by default. Empty turns it off. |
+| `TACTUS_CLOCK_INPUT_NAME` | Optional. The input that receives the current time, `now_epoch` by default. Empty turns it off. A procedure that does not declare that input simply ignores it. |
+| Model key | Set `TACTUS_MODEL_KEY_SECRET_ID` to a Secrets Manager secret whose plain-text value is the OpenAI key, and give the function `secretsmanager:GetSecretValue` on it. The handler reads it once per cold start into `OPENAI_API_KEY`, so the key is not in the function's configuration (the example stack does this with `-c openai_secret_id=<secret name>`). Setting `OPENAI_API_KEY` directly also works, but then anyone who can read the function's configuration can read the key. |
+| Operator policy (optional) | Copy the `.dw` file into the package and set `TACTUS_OPERATOR_POLICY_PATH` to its path relative to the package root. |
 | Event source | An SQS FIFO queue, batch size 1 to 10, with **report batch item failures** on |
 | Message | `{"session_id": "support-desk", "input": {...}}`. Send it with `MessageGroupId` set to the session id. |
 
@@ -201,7 +203,11 @@ A tick is a message that EventBridge Scheduler puts on the same queue every minu
 
 You can also invoke the function directly with that JSON, which is handy for a first test. For a host without a FIFO queue, `DynamoDbSessionLock` is a lease in the same table that you pass to `ShortRunHost`.
 
-A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`.
+**Which Tactus to install.** The handler is in `tactus.session`, which is not yet in a PyPI release (0.54.2 does not have it; the function then fails with `No module named 'tactus.session'`). Until a release ships it, install from the source branch, for example `tactus[aws] @ git+https://github.com/AnthusAI/Tactus@claude/project-thread-leer3n`, or build a wheel from a checkout (`uv build --wheel`) and install that in the image.
+
+**Where to look.** Each run's outcome, and every policy denial (`[POLICY] deny <action> requested by ...` with the deciding rules), is in the function's CloudWatch log group (the handler logs both at INFO even when the function's log level is the default; if you set an application log level for the function, keep it at INFO or lower, or set `--logging-config LogFormat=JSON,ApplicationLogLevel=INFO` as the CDK stack does). The session's policy history is in the session's table item.
+
+A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`. Until it is merged to `main`, it is on the branch `claude/project-thread-wsl36j` (pull request 11).
 
 The table item for a session holds the state, the saved history and the policy history, and DynamoDB limits an item to 400 KB. At the default of 100 messages per agent that is comfortable for chat-sized messages. If your agents exchange long documents, lower `saved_history_message_limit` or keep the documents out of the conversation.
 

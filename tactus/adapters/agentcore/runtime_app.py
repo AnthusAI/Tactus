@@ -10,6 +10,9 @@ invocation starts with fresh checkpoints (see docs/REACTIVE_AGENTS.md). In that 
 fills the procedure input named by TACTUS_CLOCK_INPUT_NAME (default now_epoch) with the current time
 in seconds when the invocation does not carry one; set it to an empty string to turn that off. The HTTP contract is the runtime's own: POST /invocations and GET /ping.
 
+Set TACTUS_OPERATOR_POLICY_PATH to a Dogwood policy file in the package (`package
+--operator-policy` does this) to give every run an operator policy.
+
 Run it as the runtime entry point with: python -m tactus.adapters.agentcore.runtime_app
 """
 
@@ -79,6 +82,7 @@ def build_runtime_app(
     scheduler_role_arn: Optional[str] = None,
     short_run_session: bool = False,
     saved_history_message_limit: int = 100,
+    environment: Optional[Mapping[str, str]] = None,
     clock_input_name: Optional[str] = None,
 ) -> BedrockAgentCoreApp:
     handler_options: dict = {"memory_id": memory_id, "region_name": region_name}
@@ -97,6 +101,13 @@ def build_runtime_app(
             handler_options["resume_scheduler"] = EventBridgeResumeScheduler(
                 runtime_arn, scheduler_role_arn, region_name=region_name
             )
+    from tactus.policy.operator_policy_sources import with_hosted_operator_policy
+
+    handler_options["runtime_options"] = with_hosted_operator_policy(
+        handler_options.get("runtime_options"),
+        os.environ if environment is None else environment,
+        base_directory=procedure_path.resolve().parent.parent,
+    )
     invocation_handler = create_invocation_handler(procedure_path, **handler_options)
     app = BedrockAgentCoreApp()
 
@@ -112,6 +123,9 @@ def build_runtime_app(
 
 def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] = None):
     environment = os.environ if environment is None else environment
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     configured_path = environment.get(PROCEDURE_PATH_ENVIRONMENT_VARIABLE)
     if not configured_path:
         raise RuntimeAppConfigurationError(
@@ -130,6 +144,7 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
         short_run_session=environment.get(SHORT_RUN_SESSION_ENVIRONMENT_VARIABLE, "").lower()
         in ("1", "true", "yes"),
         saved_history_message_limit=int(environment.get(SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE, "100")),
+        environment=environment,
         clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME) or None,
     )
 

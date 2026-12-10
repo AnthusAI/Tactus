@@ -285,8 +285,16 @@ class TactusRuntime:
         self.user_dependencies: dict[str, Any] = {}
         self.dependency_manager: Optional[Any] = None  # ResourceManager for cleanup
 
-        # Mock manager for testing
+        # Mock manager for testing. A host started with TACTUS_MOCK_MODE=1 (a deployed
+        # AgentCore runtime or Lambda function used for a smoke test without a model key)
+        # honours the procedure's Mocks {} block, as `tactus run` does.
         self.mock_manager: Optional[Any] = None  # MockManager instance
+        import os as _os
+
+        if _os.environ.get("TACTUS_MOCK_MODE") == "1":
+            from tactus.core.mocking import MockManager
+
+            self.mock_manager = MockManager()
         self.external_agent_mocks: Optional[Dict[str, List[Dict[str, Any]]]] = None
         self.mock_all_agents: bool = False
 
@@ -308,6 +316,21 @@ class TactusRuntime:
         self.python_modules[name] = module
         if self.lua_sandbox is not None:
             self.lua_sandbox.register_python_module(name, module)
+
+    def _policy_changes_are_between_runs(self) -> bool:
+        """True for a short-run session whose previous run finished: nothing is resuming."""
+        if not self.short_run_session or self.execution_context is None:
+            return False
+        status = getattr(self.execution_context.metadata, "status", "") or ""
+        return not status.startswith("WAITING")
+
+    def _accepts_changed_policy(self) -> bool:
+        """A changed policy is refused only for a run that resumes from a pause.
+
+        A short-run session whose previous run finished is not paused: its next run starts
+        fresh, so it runs under the policy deployed now (the history still counts).
+        """
+        return self.accept_changed_policy or self._policy_changes_are_between_runs()
 
     def _begin_short_run(self) -> None:
         """Start one short run of a session: fresh checkpoints, saved conversation restored."""
@@ -728,10 +751,13 @@ class TactusRuntime:
             # 10. Execute workflow (may raise ProcedureWaitingForHuman)
             logger.info("Step 10: Executing Lua workflow")
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
+            from tactus.primitives.tool_handle import direct_tool_calls_checkpointed_in
 
             self._begin_short_run()
             try:
-                with procedure_code_governed_by(self.policy_decision_point):
+                with procedure_code_governed_by(
+                    self.policy_decision_point
+                ), direct_tool_calls_checkpointed_in(self.execution_context):
                     if getattr(self.registry, "procedure_mode", "standard") == "reactive":
                         workflow_result = self._execute_reactive_workflow()
                     else:
@@ -1253,7 +1279,8 @@ class TactusRuntime:
                 storage_backend=self.storage_backend,
                 procedure_identifier_for_history=self.procedure_id,
                 run_identifier_for_history=self.run_id,
-                accept_changed_policy=self.accept_changed_policy,
+                accept_changed_policy=self._accepts_changed_policy(),
+                policy_changes_are_between_runs=self._policy_changes_are_between_runs(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
             )
@@ -1361,6 +1388,12 @@ class TactusRuntime:
             _proc_id = self.procedure_id
 
             def _on_set(key: str, value: Any) -> None:
+                # A Lua table (for example a list kept in State) is stored as plain data;
+                # storage backends that serialize the value cannot handle the Lua object.
+                if "lupa" in type(value).__module__:
+                    from tactus.core.dsl_stubs import lua_table_to_dict
+
+                    value = lua_table_to_dict(value)
                 _storage.state_set(_proc_id, key, value)
 
         self.state_primitive = StatePrimitive(state_schema=state_schema, on_set=_on_set)
@@ -3346,6 +3379,20 @@ class TactusRuntime:
         ]
         session_state.event_rules = event_rules
         session_state.convert_event_for_lua = self._convert_python_value_to_lua
+        if self.state_primitive is not None:
+            from tactus.adapters.memory import _detach_lua_value
+
+            state_primitive = self.state_primitive
+
+            def read_state_snapshot() -> dict[str, Any]:
+                return _detach_lua_value(state_primitive.all())
+
+            def restore_state_snapshot(snapshot: dict[str, Any]) -> None:
+                state_primitive._state_values.clear()
+                state_primitive._state_values.update(snapshot)
+
+            session_state.read_state_snapshot = read_state_snapshot
+            session_state.restore_state_snapshot = restore_state_snapshot
         event_loop_class = session_state.event_loop_factory or ReactiveEventLoop
         event_loop = event_loop_class(
             rules=event_rules,
@@ -4729,7 +4776,7 @@ class TactusRuntime:
             operator_policy_source=self.operator_policy_source,
             operator_policy_source_label=self.operator_policy_source_label,
             caller_policy_decision_point=self.policy_decision_point,
-            accept_changed_policy=self.accept_changed_policy,
+            accept_changed_policy=self._accepts_changed_policy(),
         )
         runtime.procedure_name_for_policy = Path(procedure_name).stem
         runtime.host_policy_message_sender = self.host_policy_message_sender

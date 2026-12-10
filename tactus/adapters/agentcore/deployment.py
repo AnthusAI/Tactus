@@ -11,7 +11,7 @@ import secrets
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 NAME_PREFIX = "tactus_agentcore_"
 TAG_KEY = "purpose"
@@ -21,6 +21,7 @@ READY_STATUS = "READY"
 IN_PROGRESS_STATUSES = ("CREATING", "UPDATING")
 DEFAULT_MEMORY_EXPIRY_DAYS = 7
 ARCHITECTURE_API_NAMES = {"arm64": "ARM64", "x86_64": "X86_64"}
+INVOKE_READ_TIMEOUT_SECONDS = 900
 
 
 class DeploymentError(RuntimeError):
@@ -82,14 +83,24 @@ class AgentCoreDeployer:
         sleep=time.sleep,
         poll_seconds: float = 10.0,
         maximum_wait_seconds: float = 900.0,
+        report: Callable[[str], None] = lambda message: None,
     ):
         if control_client is None or data_client is None or storage_client is None:
             import boto3
+            from botocore.config import Config
 
             session = boto3.Session(region_name=region)
             control_client = control_client or session.client("bedrock-agentcore-control")
-            data_client = data_client or session.client("bedrock-agentcore")
+            # One attempt, with a read timeout as long as the longest synchronous invocation:
+            # retrying an invocation would run the procedure's side effects again.
+            data_client = data_client or session.client(
+                "bedrock-agentcore",
+                config=Config(
+                    read_timeout=INVOKE_READ_TIMEOUT_SECONDS, retries={"total_max_attempts": 1}
+                ),
+            )
             storage_client = storage_client or session.client("s3")
+        self._report = report
         self._region = region
         self._control = control_client
         self._data = data_client
@@ -122,8 +133,11 @@ class AgentCoreDeployer:
         try:
             self._ensure_bucket(record, bucket)
             record.code_key = f"runtime/{record.name}.zip"
+            self._report(f"Uploading the code to s3://{bucket}/{record.code_key}")
             self._storage.upload_file(str(package_path), bucket, record.code_key)
+            self._report("Creating the memory (usually 2 to 3 minutes)")
             record.memory_id = self._create_memory(record.name, memory_expiry_days, tags)
+            self._report(f"Creating the runtime {record.name} (usually 1 to 3 minutes)")
             environment = {
                 "TACTUS_PROCEDURE_PATH": procedure_path_in_package,
                 "TACTUS_AGENTCORE_MEMORY_ID": record.memory_id,
@@ -141,6 +155,7 @@ class AgentCoreDeployer:
             environment["TACTUS_AGENTCORE_RUNTIME_ARN"] = record.runtime_arn
             if scheduler_role_arn:
                 environment["TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN"] = scheduler_role_arn
+            self._report("Giving the runtime its own ARN (usually 1 to 3 minutes)")
             self._control.update_agent_runtime(
                 **self._runtime_arguments(record, runtime_role_arn, environment),
                 agentRuntimeId=record.runtime_id,
@@ -149,6 +164,42 @@ class AgentCoreDeployer:
         except Exception:
             self.destroy(record)
             raise
+        return record
+
+    def update_code(
+        self,
+        record: DeploymentRecord,
+        package_path: Path,
+        procedure_path_in_package: Optional[str] = None,
+    ) -> DeploymentRecord:
+        """Replace the code of a deployed runtime, keeping its memory, role and environment.
+
+        Sessions that are already running keep the old code until they end; new sessions
+        start on the new code.
+        """
+        if not (record.runtime_id and record.bucket):
+            raise DeploymentError("the record lists no runtime to update")
+        current = self._control.get_agent_runtime(agentRuntimeId=record.runtime_id)
+        environment = dict(current.get("environmentVariables") or {})
+        if procedure_path_in_package:
+            environment["TACTUS_PROCEDURE_PATH"] = procedure_path_in_package
+            record.procedure_path = procedure_path_in_package
+        previous_code_key = record.code_key
+        new_code_key = f"runtime/{record.name}-{secrets.token_hex(3)}.zip"
+        self._report(f"Uploading the code to s3://{record.bucket}/{new_code_key}")
+        self._storage.upload_file(str(package_path), record.bucket, new_code_key)
+        record.code_key = new_code_key
+        self._report(f"Updating the runtime {record.name} (usually 1 to 3 minutes)")
+        self._control.update_agent_runtime(
+            **self._runtime_arguments(record, current["roleArn"], environment),
+            agentRuntimeId=record.runtime_id,
+        )
+        self._wait_for_runtime(record.runtime_id)
+        if previous_code_key and previous_code_key != new_code_key:
+            try:
+                self._storage.delete_object(Bucket=record.bucket, Key=previous_code_key)
+            except Exception as error:
+                self._report(f"Could not delete the old code {previous_code_key}: {error}")
         return record
 
     def _runtime_arguments(
@@ -215,7 +266,12 @@ class AgentCoreDeployer:
         listing = self._storage.list_objects_v2(Bucket=bucket, MaxKeys=1)
         if listing.get("KeyCount", 0) > 0:
             return
-        tag_set = self._storage.get_bucket_tagging(Bucket=bucket).get("TagSet", [])
+        try:
+            tag_set = self._storage.get_bucket_tagging(Bucket=bucket).get("TagSet", [])
+        except Exception as error:
+            if getattr(error, "response", {}).get("Error", {}).get("Code") == "NoSuchTagSet":
+                return
+            raise
         if {"Key": TAG_KEY, "Value": TAG_VALUE} not in tag_set:
             return
         self._storage.delete_bucket(Bucket=bucket)
@@ -232,28 +288,37 @@ class AgentCoreDeployer:
     def destroy(self, record: DeploymentRecord) -> None:
         failures: List[str] = []
 
-        def attempt(description: str, action) -> None:
+        def attempt(description: str, action) -> bool:
             try:
                 action()
             except Exception as error:
                 if not needs_no_further_deleting(error):
                     failures.append(f"{description}: {error}")
+                    return False
+            return True
 
-        if record.runtime_id:
-            attempt(
-                "delete runtime",
-                lambda: self._control.delete_agent_runtime(agentRuntimeId=record.runtime_id),
-            )
-        if record.memory_id:
-            attempt("delete memory", lambda: self._control.delete_memory(memoryId=record.memory_id))
-        if record.bucket and record.code_key:
-            attempt(
-                "delete code",
-                lambda: self._storage.delete_object(Bucket=record.bucket, Key=record.code_key),
-            )
-        if record.bucket:
-            attempt(
-                "delete empty bucket", lambda: self._delete_bucket_if_ours_and_empty(record.bucket)
-            )
+        def delete_runtime() -> None:
+            self._control.delete_agent_runtime(agentRuntimeId=record.runtime_id)
+
+        def delete_memory() -> None:
+            self._control.delete_memory(memoryId=record.memory_id)
+
+        def delete_code() -> None:
+            self._storage.delete_object(Bucket=record.bucket, Key=record.code_key)
+
+        # Each resource is forgotten as soon as it is deleted, so a record saved after a
+        # partial failure lists only what is left and a second destroy does not ask again.
+        if record.runtime_id and attempt("delete runtime", delete_runtime):
+            record.runtime_id = None
+        if record.memory_id and attempt("delete memory", delete_memory):
+            record.memory_id = None
+        if record.bucket and record.code_key and attempt("delete code", delete_code):
+            record.code_key = None
+        # Only the deployment that created the bucket may delete it, and only when it is empty.
+        # Other deployments that share a bucket they found keep it.
+        if record.bucket and record.bucket_created and attempt(
+            "delete empty bucket", lambda: self._delete_bucket_if_ours_and_empty(record.bucket)
+        ):
+            record.bucket = None
         if failures:
             raise DeploymentError("; ".join(failures))

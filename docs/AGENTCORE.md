@@ -68,7 +68,9 @@ To put AgentCore Policy in front of the tools a procedure uses, run those tools 
 
 The runtime is a direct-code deployment: a zip of Tactus and your procedure, no container.
 
-Install the extra and give yourself a bucket for the code, an execution role for the runtime, and (only if the procedure defers or has timeouts on `Human.*`) a scheduler role. The three roles are in [`docs/agentcore-iam/`](agentcore-iam/README.md).
+Install the extra and choose a bucket for the code (`deploy` creates it, tagged, if it does not exist), an execution role for the runtime, and (only if the procedure defers or has timeouts on `Human.*`) a scheduler role. Without a scheduler role, you can drop the `iam:PassRole` and `scheduler:*` statements from the runtime's permissions. The three roles are in [`docs/agentcore-iam/`](agentcore-iam/README.md).
+
+AgentCore runs ordinary procedures: one invocation, one request, one outcome. A reactive procedure (`Procedure { mode = "reactive" }`, with `Inbox` and `On.event`) waits in one process for events, which an invocation cannot deliver, so `package` refuses it and a runtime that has one answers every invocation with `FAILED` and the same explanation. To build an event-driven agent on AgentCore, write an ordinary procedure that handles one event per run and deploy it with `--short-run-session`; see [Reactive agents from short runs](REACTIVE_AGENTS.md).
 
 ```bash
 pip install "tactus[agentcore]"
@@ -90,10 +92,14 @@ What each command does:
 
 | Command | Effect |
 | --- | --- |
-| `package` | Installs Tactus and its dependencies as wheels for the chosen architecture and Python version into a zip, adds your procedure files under `procs/` and a `main.py` that starts the runtime app. It installs wheels only, so nothing is compiled on your machine. If a dependency has no wheel for the architecture, or a compiled file is for the other architecture, the build fails. The zip is about 90 to 100 MB. |
-| `deploy` | Uploads the zip, creates an AgentCore Memory resource, creates the runtime with that memory, its own ARN and the scheduler role in its environment, and waits until it is ready, which takes four to nine minutes (8.5 minutes in the last measured deployment). Everything is named `tactus_agentcore_...` and tagged `purpose=tactus-agentcore`. The names cannot be changed and carry no prefix of your choosing, because the runtime role's trust policy limits `aws:SourceArn` to runtimes named `tactus_agentcore_*`, so find your resources by the `purpose=tactus-agentcore` tag. A failed deploy deletes what it created. It writes `agentcore-deployment.json`. |
-| `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. |
-| `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket if it is empty and was tagged by Tactus. Run a second time, it finds no record file and reports that there is nothing to delete. |
+| `package` | Installs Tactus and its dependencies as wheels for the chosen architecture and Python version into a zip, adds your procedure files under `procs/` and a `main.py` that starts the runtime app. It installs wheels only, so nothing is compiled on your machine. If a dependency has no wheel for the architecture, or a compiled file is for the other architecture, the build fails. It uses pip, or uv when the Python has no pip (a uv-made virtual environment). It checks that the zip contains the AgentCore adapter. The zip is about 90 to 100 MB and takes 20 to 60 seconds. |
+| `deploy` | Uploads the zip, creates an AgentCore Memory resource, creates the runtime with that memory, its own ARN and the scheduler role in its environment, and waits until it is ready, printing each stage. It usually takes 5 to 10 minutes, most of it creating the memory. Everything is named `tactus_agentcore_<label>_<random>` (the memory `tactus_agentcore_mem_<label>_<random>`) (the label is `--name`, or the procedure's file name) and tagged `purpose=tactus-agentcore`; the prefix is fixed because the deployer policy in `docs/agentcore-iam/` allows only names that start with it. A failed deploy deletes what it created. It writes `agentcore-deployment.json` (or `--record`), and refuses to overwrite a record that already exists. |
+| `update` | Uploads a new zip and points the runtime at it, keeping its memory, role and environment. Use it to change a deployed procedure, such as adding a `Policy` block, without a new runtime. Sessions already running finish on the old code; new sessions get the new code. A session stays running between invocations while its microVM is warm (up to the runtime's idle timeout, 15 minutes by default), so the next message to an active short-run session may still run the old code, without a policy you just added. Run `stop-session` for each such session after `update`; its state, conversation and policy history are in Memory, so nothing is lost. It takes 1 to 5 minutes. Pass `--procedure` to run a different file from the zip. |
+| `stop-session` | Ends a running session (`--session <runtimeSessionId>`) so its next invocation starts on the current code. Use it after `update`. |
+| `logs` | Prints the runtime's CloudWatch lines from the last `--since` minutes (60 by default). `--policy` keeps only `[POLICY]` lines (denials and policy warnings); `--session` keeps one session's lines. |
+| `policy-history` | Prints a session's policy history from AgentCore Memory, oldest first: each decision with its action, arguments and verdict per layer, and each outcome. `--session` is the `runtimeSessionId` you invoked with; `--denied` keeps only denials. |
+| `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. It makes one attempt and waits up to 15 minutes for the answer; it does not retry, because a retry would run the procedure's actions again. |
+| `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket only if this deployment created it and it is now empty (a bucket you made, or one another deployment created, is kept). It removes the record when everything is gone; run again with no record, it says there is nothing to delete. If something cannot be deleted, it says what, and rewrites the record to list only what is left, so running it again finishes the job. The runtime's log groups are kept: see the notes below. |
 
 Add `--short-run-session` to `deploy` to run a reactive agent from short runs: every invocation of a runtime session becomes one short run, and the session keeps its State, conversation history and policy history between invocations in AgentCore Memory. See [Reactive agents from short runs](REACTIVE_AGENTS.md#agentcore-the-default-aws-host-for-agents). It sets `TACTUS_SHORT_RUN_SESSION=true` in the runtime's environment, and `TACTUS_SAVED_HISTORY_MESSAGE_LIMIT` (default 100) bounds the saved messages per agent. The runtime also stamps the current time, in seconds, into the procedure input named by `TACTUS_CLOCK_INPUT_NAME` (default `now_epoch`) when an invocation does not carry one, so a scheduled tick needs no clock of its own.
 
@@ -103,10 +109,13 @@ Notes:
 
 - `--arch` is `arm64` (the default) or `x86_64`. It selects the wheels and sets the runtime's CPU architecture, which cannot change after the runtime is created. The procedure is the same for both. Arm64 costs about 15% less per hour.
 - `--env NAME` copies a variable from your shell into the runtime's environment, such as a model key. The value is never printed or written to the deployment record. It stays on the runtime until the runtime is deleted.
-- Until the extra is published to PyPI, build from a checkout: make a wheel with `pip wheel --no-deps . -w dist` and pass `--tactus "tactus[agentcore] @ file:///path/to/dist/tactus-<version>-py3-none-any.whl"` to `package`.
-- The service does not delete a runtime's log groups under `/aws/bedrock-agentcore/runtimes/`. Delete them yourself.
+- When Tactus runs from a source checkout (an editable install), `package` builds a wheel of that checkout and packages it, so the runtime runs the same code you do. Otherwise it packages the installed release from PyPI. To package something else, pass a pip requirement with `--tactus`, such as `--tactus "tactus[agentcore] @ file:///path/to/tactus-<version>-py3-none-any.whl"`.
+- The service does not delete a runtime's log groups, and the least-privilege deployer role cannot. Delete them as an administrator once you no longer need the logs: `aws logs delete-log-group --log-group-name /aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT`. The runtime id is `runtime_id` in the record.
+- To smoke-test a deployed procedure without a model key, deploy with `--env TACTUS_MOCK_MODE` (with `TACTUS_MOCK_MODE=1` set in your shell): the runtime then answers agents from the procedure's `Mocks {}` block, as `tactus run` does. Do not leave it set on a runtime that should call a model.
+- To give the runtime a model key, set it in your shell and pass its name: `--env OPENAI_API_KEY`. The value goes into the runtime's environment and is never printed or saved in the record. For a key that rotates, keep it in Secrets Manager and read it in a tool instead.
+- Policy denials are written to the runtime's log group as `[POLICY] deny ...` lines. `tactus agentcore logs --policy` prints them. The full policy history of a run is in AgentCore Memory under the session id `<procedure file name without .tac>-<runtimeSessionId>`; `tactus agentcore policy-history --session <runtimeSessionId>` prints it (older AWS CLI versions cannot print Memory payloads).
 - The runtime's code directory is read-only. A procedure that writes files must write under `/tmp`.
-- Only a `Policy` block and the runtime role's IAM permissions limit what a procedure can do. See [Which controls each layer covers](#which-controls-each-layer-covers).
+- A procedure's own `Policy` block, an operator policy packaged with `package --operator-policy FILE` (checked against each procedure when you package, and applied to every run), and the runtime role's IAM permissions limit what a procedure can do. See [Which controls each layer covers](#which-controls-each-layer-covers).
 
 ## Invoking a procedure
 
@@ -142,7 +151,9 @@ A failed run is an outcome with HTTP 200, not an HTTP error, so a caller or a sc
 
 ## Continuing a waiting run
 
-Invoke the same session id with a `resume` list. The run replays its saved steps and continues from the first step that has no result.
+Invoke the same session id with a `resume` list. The run replays its saved steps and continues from the first step that has no result. Agent turns, model calls, `Human.*` calls, `Step.checkpoint` and direct tool calls (`issue_refund({...})`) are saved steps: on replay they return their saved result and are not performed again. Other Lua code runs again, so keep side effects inside a tool or `Step.checkpoint`.
+
+The `request_id` to answer is in the outcome's `request.request_id`; copy it from there rather than building it. To handle a stream of events, prefer [short-run sessions](REACTIVE_AGENTS.md), one invocation per event, over a loop of `Human.input` waits: each resume replays the whole loop so far.
 
 | Event | Fields | Use it to |
 | --- | --- | --- |
@@ -178,12 +189,24 @@ Every record is one immutable Memory event with one JSON payload `{"content": ..
 | --- | --- | --- |
 | `snapshot_chunk` | `{"chunk_index": n, "text": "..."}`, metadata `snapshot_id` | Every time the saved steps, state or status change. |
 | `snapshot_commit` | `{"snapshot_id", "chunk_count", "encoding"}` | After all chunks of a snapshot. |
-| `policy_event` | `{"sequence_number", "record"}` | Every action the policy decided, with its verdicts. |
+| `policy_event` | `{"sequence_number", "record"}` | Every action the policy decided, with its verdicts. Records whose `record_type` is `policy_fingerprints` note which policy (a fingerprint per layer) was in force from that point on. |
 | `human_request` | `{"sequence_number", "record": {request_id, request_type, message, options, timeout_seconds, expires_at, created_at}}` | A `Human.*` call that has to wait. |
 | `human_response` | `{"sequence_number", "record": {request_id, value, responded_at}}` | A `human_response` resume event. |
 | `child_started` | `{"sequence_number", "record": {id}}` | A child was started. |
 | `child_result` | `{"sequence_number", "record": {id, status, result or error}}` | A `child_result` resume event. |
 | `parent_link` | `{"sequence_number", "record": {runtime_arn, session_id, child_id}}` | This session was started as a child. |
+| `invocation_input` | `{"sequence_number", "record": {input}}` | The input of an invocation, so a resume without input runs with it. |
+
+To read them, list the session's events (the session id is `<procedure file name without .tac>-<runtimeSessionId>`, the actor `tactus`) and take each event's `payload[0]["blob"]` or `payload[0]["json"]["content"]`, depending on the SDK version:
+
+```python
+import boto3
+client = boto3.client("bedrock-agentcore", region_name="us-east-2")
+events = client.list_events(memoryId=MEMORY_ID, actorId="tactus", sessionId=SESSION_ID,
+                            includePayloads=True, maxResults=100)["events"]
+for event in events:
+    print(event["metadata"].get("record_type"), event["payload"][0])
+```
 
 A snapshot is the whole procedure metadata (saved steps, state, status, waiting message) as JSON, compressed with zlib and base64 encoded (`encoding: "zlib+base64"`; `json` for an uncompressed one), split into chunks of 60,000 characters. A snapshot exists only when its commit event exists, so a reader that finds chunks without a commit ignores them. The newest commit wins. A save that would write the same document as the last save is skipped.
 

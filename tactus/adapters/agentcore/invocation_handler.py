@@ -39,6 +39,7 @@ from tactus.adapters.agentcore.human_handler import (
     AgentCoreHumanHandler,
     HumanRequestNotifier,
 )
+from tactus.adapters.agentcore.procedure_mode import reactive_procedure_refusal
 from tactus.adapters.agentcore.resume_scheduler import ResumeScheduler
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
@@ -114,6 +115,7 @@ class ProcedureInvocationHandler:
         self._procedure_path = procedure_path
         self._source = procedure_path.read_text()
         self._procedure_name = procedure_path.stem
+        self._refusal = reactive_procedure_refusal(self._source, procedure_path.name)
         self._memory_id = memory_id
         self._region_name = region_name
         self._runtime_options = runtime_options or {}
@@ -153,6 +155,8 @@ class ProcedureInvocationHandler:
     async def _invoke_one_at_a_time(
         self, payload: Dict[str, Any], runtime_session_id: str
     ) -> Dict[str, Any]:
+        if self._refusal is not None:
+            return {"status": STATUS_FAILED, "error": self._refusal}
         procedure_identifier = procedure_identifier_for_session(
             self._procedure_name, runtime_session_id
         )

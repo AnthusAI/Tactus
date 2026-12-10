@@ -4,7 +4,9 @@ Point the function handler at tactus.adapters.aws_durable.lambda_handler.handler
 TACTUS_PROCEDURE_PATH to the procedure file packaged with the function (relative paths
 resolve against LAMBDA_TASK_ROOT, then the working directory). The invocation event is the
 procedure input. Set TACTUS_APPROVAL_HANDLER to "package.module:callable" to deliver each
-approval notice to your own channel; the callable receives an ApprovalNotice.
+approval notice to your own channel; the callable receives an ApprovalNotice. Set
+TACTUS_OPERATOR_POLICY_PATH to a Dogwood policy file packaged with the function to give every
+run an operator policy (resolved like TACTUS_PROCEDURE_PATH).
 """
 
 import importlib
@@ -74,6 +76,9 @@ def build_handler_from_environment(
     from tactus.adapters.aws_durable.handler import create_durable_handler
     from tactus.adapters.aws_durable.operations import build_default_operation_registry
 
+    from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
+
+    send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
     load_model_key_from_secret_when_configured(environment)
     procedure_path = resolve_procedure_path(environment)
@@ -84,6 +89,11 @@ def build_handler_from_environment(
     run_options.setdefault(
         "operation_registry",
         build_default_operation_registry(approval_dispatcher=ApprovalDispatcher(notice_handlers)),
+    )
+    from tactus.policy.operator_policy_sources import with_hosted_operator_policy
+
+    run_options["runtime_options"] = with_hosted_operator_policy(
+        run_options.get("runtime_options"), environment
     )
     return create_durable_handler(procedure_path, **run_options)
 

@@ -20,7 +20,7 @@ The adapter described on this page is built. It runs procedures with human appro
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
 | The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5) and run on real AWS (us-east-2, 9 December 2026): deploy, invoke through the `live` alias, approval through the endpoint, the timed wait, and the callback timeout all worked. The drafting agent step with a real model also ran once and was not repeated on replay. Not yet run on AWS: executions that last for days. See the stack's README for the exact list. |
 | `tactus.adapters.aws_durable.lambda_handler`, the ready-made Lambda entry point | Done (task A5). |
-| Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stacks that deploy it are the other half of B7 and have not run against a real AWS account. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
+| Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stack that deploys it (`TactusEventDrivenDesk` in Tactus-examples) is the other half of B7; it was run on real AWS on 9 and 10 December 2026, including policy denials at dispatch time. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
 
 ## What stays the same
 
@@ -114,6 +114,19 @@ The policy history is saved with the run and restored when it resumes. A daily l
 
 If the author or operator policy has changed while the run was paused, the resume fails with a policy-changed error, unless the operator resumes it on purpose with `accept_changed_policy` set. The policy history needs no database; it is part of the saved run.
 
+**A redeploy does not change the policy of runs already in flight.** That check only catches a policy that changes within one function version. A durable execution is pinned to the version it started on, and the policy is part of that version (the `.tac` file and the operator policy file are baked into the code). When you deploy a tighter policy and move the alias, a run that is paused on the old version resumes on the old version, under the old policy, and finishes there, possibly days later. In the acceptance test, a run started before a refund cap was added approved a refund of 900 after the redeploy that the new cap denies.
+
+So, after you tighten a policy, list the runs still in flight and decide what to do with those on older versions:
+
+```bash
+tactus durable runs --function <function name> --alias live --region us-east-2
+tactus durable stop-runs --function <function name> --older-than-alias --region us-east-2
+```
+
+`runs` shows every running or paused execution, the version it will resume on, and whether that is the alias's current version. `stop-runs --older-than-alias` stops the others (it asks first; pass `--yes` in scripts, or `--execution <name>` to stop one). A stopped execution does not resume; start a new one on the alias if the work still has to be done. The commands need `lambda:GetAlias`, `lambda:ListDurableExecutionsByFunction` and `lambda:StopDurableExecution`.
+
+While a run is paused on an old version, CloudFormation cannot delete that version, so a CDK redeploy waits in `UPDATE_COMPLETE_CLEANUP_IN_PROGRESS` until the run ends. Stopping the old runs also lets the deploy finish.
+
 ## Reactive procedures on Lambda
 
 A reactive procedure ([REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md)) is a procedure that never returns: it waits for events and timers. The unchanged file [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) runs as one long-lived durable execution, and it costs nothing while it waits. Nothing in the `.tac` file mentions AWS.
@@ -178,6 +191,8 @@ A callback id is used for exactly one idle wait and is never reused. The first s
 | `TACTUS_REACTIVE_OUTBOUND_QUEUE_URL` | The SQS queue for policy-approved messages. |
 | `TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO` | `"true"` if that queue is FIFO. Message id becomes the deduplication id and the channel the message group. |
 | `TACTUS_APPROVAL_HANDLER` | Optional, as for the one-shot entry point. |
+| `TACTUS_OPERATOR_POLICY_PATH` | Optional. An operator policy (`.dw`) packaged with the function, relative to `LAMBDA_TASK_ROOT`. |
+| `OPENAI_API_KEY` (or your provider's variable) | Needed when a handler calls an agent. The example event-driven stack does not set it; resolve it from Secrets Manager as the durable stack does with `openai_secret_id`. |
 
 The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.handler`. The invocation event is ignored. The execution role needs `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` and `Query` on the table, `sqs:SendMessage` on the outbound queue, and the durable execution permissions. The forwarder role needs the same table permissions and `lambda:SendDurableExecutionCallbackSuccess`.
 
@@ -185,7 +200,18 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 
 **Outbound message.** The SQS message body is the `Outbox.send` table as JSON (`channel`, `id`, `to`, `body`, plus any extra fields). Message attributes `channel` and `message_id` are set.
 
-**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()` or `store.request_stop()`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+**Where denials are.** A denied send is logged by the reactive function as `[POLICY] deny outbox.send ...` and `[POLICY] Outbox send denied: channel=... id=... to=... rule=...`, archived in the table as an `outbound_archive#` item with `"status": "denied"` and the `denying_rule_id`, and raised to the procedure as an `outbox` event of kind `send_denied`, which an `On.event` rule can handle.
+
+**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()`, which sets the stop flag and wakes the execution. `store.request_stop()` only sets the flag: an idle execution with no timers waits on a callback with no timeout and does not see the flag until something else wakes it, so use the forwarder (build one with the store and a callback completer, as the event forwarder function does). The `tactus durable` commands do this from your machine (install `tactus[aws-durable]`; they need the table permissions and `lambda:SendDurableExecutionCallbackSuccess`):
+
+```bash
+tactus durable status --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable stop --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable clear-stop --table <table> --inbox-id <inbox id> --region us-east-2
+tactus durable outbox --table <table> --inbox-id <inbox id> --region us-east-2 --denied
+```
+
+`status` says whether the execution is idle, how many events and outbound messages wait, and whether a stop is pending. `outbox` lists settled messages, and with `--denied` only the ones a policy denied, each with its `denying_rule_id`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
 
 ### What is saved where
 
@@ -196,6 +222,7 @@ The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.han
 | Outbound queue, pacing times, settled messages | The store. |
 | Dogwood policy history | The execution's saved steps, by the mechanism described under [Policy across pauses](#policy-across-pauses). Every handler, timer firing and outbox drain saves the policy events it recorded, and a replay puts them back. A denial at dispatch time therefore counts sends made hours earlier, in an earlier invocation. |
 | Silence countdowns | Rebuilt on every replay from the saved observations. They are not stored for a successor execution. |
+| The procedure's `State` | The execution's saved steps. Each handler's saved summary carries the `State` it left, and a replay puts it back, so a handler in a later invocation sees what earlier handlers set, as it does locally. It is not stored for a successor execution, and it counts toward the size of each handler's saved result, so keep it small. |
 
 ### Design choices and trade-offs
 
@@ -243,11 +270,63 @@ The adapter checks the size of each result before it saves it. If a result is to
 
 ## Deploy, run, approve, and tear down
 
-The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`).
+There are two ways to deploy: the example CDK stack, which builds everything including an approval endpoint, or a few AWS CLI commands for one function (see [Deploy without CDK](#deploy-without-cdk)).
+
+The CDK commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. Until it is merged to `main`, the stack is on the branch `claude/project-thread-wsl36j` (pull request 11), which holds all three example stacks; check it out after cloning. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`). `cdk bootstrap` creates the CDK's own stack (`CDKToolkit`), bucket, repository and roles once per account and region; skip it if the account already has them, and note that `cdk destroy` does not remove them (to remove a bootstrap you made only for this, delete the images in its ECR repository and empty its bucket first, then delete the `CDKToolkit` stack; otherwise the stack deletion fails). The stack names are fixed in `app.py` (`TactusDurableLongRunning` and others); change them there if your account has naming rules.
 
 ### Your own handler
 
-The stack uses the ready-made entry point `tactus.adapters.aws_durable.lambda_handler.handler`. Package your `.tac` file with `tactus[aws-durable]` and set the function handler to that path. Set `TACTUS_PROCEDURE_PATH` to the file (a relative path resolves against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input. To send each approval notice to your own channel, set `TACTUS_APPROVAL_HANDLER` to `package.module:callable`; the callable receives an `ApprovalNotice`. If you need more control, call `create_durable_handler` yourself.
+The stack uses the ready-made entry point `tactus.adapters.aws_durable.lambda_handler.handler`. Package your `.tac` file with `tactus[aws-durable]` and set the function handler to that path. Set `TACTUS_PROCEDURE_PATH` to the file (a relative path resolves against `LAMBDA_TASK_ROOT`). The invocation event is the procedure input. To send each approval notice to your own channel, set `TACTUS_APPROVAL_HANDLER` to `package.module:callable`; the callable receives an `ApprovalNotice`. To give every run an operator policy, package a Dogwood policy file with the function and set `TACTUS_OPERATOR_POLICY_PATH` to it (resolved like `TACTUS_PROCEDURE_PATH`); a run is then checked against it and the procedure's own `Policy` block, and a path that names no file stops the function rather than running without the policy. If you need more control, call `create_durable_handler` yourself.
+
+### Deploy without CDK
+
+One function, no stack. Tactus with its dependencies is larger than Lambda's zip limit, so the function is a container image.
+
+```dockerfile
+FROM public.ecr.aws/lambda/python:3.13
+RUN pip install "tactus[aws-durable]"
+# From a checkout instead (pyproject.toml, README.md, LICENSE and tactus/ are enough):
+#   COPY tactus-src /opt/tactus-src
+#   RUN pip install "/opt/tactus-src[aws-durable]"
+COPY procedure.tac ${LAMBDA_TASK_ROOT}/
+COPY operator.dw ${LAMBDA_TASK_ROOT}/
+ENV TACTUS_PROCEDURE_PATH=procedure.tac
+ENV TACTUS_OPERATOR_POLICY_PATH=operator.dw
+CMD ["tactus.adapters.aws_durable.lambda_handler.handler"]
+```
+
+```bash
+# A role Lambda can assume, with the managed policy durable functions need
+aws iam create-role --role-name my-durable-role \
+  --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name my-durable-role \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicDurableExecutionRolePolicy
+
+# Build and push. --provenance=false matters: Docker Desktop's default pushes an image
+# index with an attestation, and Lambda rejects it ("media type ... is not supported").
+aws ecr create-repository --repository-name my-durable
+aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
+docker build --platform linux/arm64 --provenance=false -t <account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1 .
+docker push <account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1
+
+# The function, with durable execution turned on, then a version and an alias
+aws lambda create-function --function-name my-durable --package-type Image \
+  --code ImageUri=<account>.dkr.ecr.<region>.amazonaws.com/my-durable:v1 \
+  --role arn:aws:iam::<account>:role/my-durable-role --architectures arm64 \
+  --memory-size 1024 --timeout 300 \
+  --durable-config RetentionPeriodInDays=1,ExecutionTimeout=3600 \
+  --environment "Variables={OPENAI_API_KEY=$OPENAI_API_KEY}" --query FunctionArn
+aws lambda publish-version --function-name my-durable
+aws lambda create-alias --function-name my-durable --name live --function-version 1
+```
+
+The model key goes into the function's environment, as above; `--query` keeps the command from printing it back. Anyone who can read the function's configuration can read the key, so for a shared account keep it in Secrets Manager and have your deployment tool resolve it (the CDK stack below does this with `-c openai_secret_id=<secret name>`).
+
+**What a paused run looks like.** `aws lambda get-durable-execution` reports a run that waits for a person as `RUNNING`. The history (`get-durable-execution-history`) shows why: the last events are a `CallbackStarted` for the approval and an `InvocationCompleted`, and no invocation is running, so nothing is billed until the callback arrives.
+
+**Where policy decisions are.** Every denial is a `[POLICY] deny <action> requested by ...` line, with the deciding rules, in the function's log group. The full policy history is in the execution's saved steps: each step's result carries a `__tactus_policy_delta__` with the events it recorded.
+
+To change the procedure, push a new tag, run `aws lambda update-function-code --function-name my-durable --image-uri ...:v2`, publish a version, and `aws lambda update-alias --name live --function-version 2`. To tear down, delete the function (deletion finishes in the background, about 30 seconds), its log group `/aws/lambda/my-durable`, the repository and the role.
 
 ### Deploy
 
@@ -275,11 +354,16 @@ aws lambda invoke \
   response.json
 ```
 
-Durable functions are invoked by a version or alias, not by the bare name (listing executions is the reverse: it takes the bare function name and rejects an alias). The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
+Durable functions are invoked by a version or alias, not by the bare name (listing executions is the reverse: it takes the bare function name and rejects an alias). The payload is the procedure's input. Use `--invocation-type Event`: Lambda refuses a synchronous invocation of a durable function whose execution timeout is over 30 minutes, and an asynchronous one returns an empty response. Add `--durable-execution-name <name>` to give the execution a name you choose. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state, then read its result once it has finished:
 
 ```bash
 aws lambda list-durable-executions-by-function --function-name "<FunctionName>"
+aws lambda get-durable-execution --durable-execution-arn "<DurableExecutionArn>" \
+  --query '{status: Status, result: Result, error: Error}'
+aws lambda get-durable-execution-history --durable-execution-arn "<DurableExecutionArn>"
 ```
+
+The history lists each saved step (agent turns, model calls, `Step.checkpoint`, direct tool calls) and each wait, so you can see that a replay did not repeat them.
 
 ### Approve
 
@@ -319,6 +403,8 @@ Tactus does not depend on AWS. The durable execution SDK is an optional extra:
 ```bash
 pip install "tactus[aws-durable]"
 ```
+
+Until a release on PyPI includes the adapter, install from a checkout of the Tactus repository instead: `pip install "/path/to/Tactus[aws-durable]"`.
 
 Without the extra, no module in Tactus imports anything from AWS. Local replay tests for the adapter run in CI against the SDK's testing package, without an AWS account or credentials.
 

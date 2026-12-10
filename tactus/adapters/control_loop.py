@@ -628,9 +628,10 @@ class ControlLoopHandler:
             if runtime_context.get("started_at"):
                 started_at_str = runtime_context["started_at"]
                 if isinstance(started_at_str, str):
-                    from dateutil.parser import parse
+                    from datetime import datetime as _datetime
 
-                    started_at_dt = parse(started_at_str)
+                    # python-dateutil is not a Tactus dependency (the sandbox image lacks it).
+                    started_at_dt = _datetime.fromisoformat(started_at_str.replace("Z", "+00:00"))
                 else:
                     started_at_dt = started_at_str
 

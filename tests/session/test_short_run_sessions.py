@@ -251,6 +251,74 @@ def test_policy_history_from_one_run_governs_the_next_run_of_the_session(tmp_pat
     assert refund_verdicts == ["allow", "deny"]
 
 
+POLICED_PROCEDURE = """
+Policy([[
+@id("baseline")
+permit (principal, action, resource);
+%s
+]])
+
+Procedure {
+    function(input)
+        State.increment("runs")
+        return { runs = State.get("runs") }
+    end
+}
+"""
+
+
+def test_a_policy_changed_between_finished_runs_applies_to_the_next_run(tmp_path):
+    procedure_path = write_procedure(tmp_path, POLICED_PROCEDURE % "")
+    first = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert first.completed
+    procedure_path.write_text(
+        POLICED_PROCEDURE
+        % '@id("no_file_writes")\nforbid (principal, action == Tactus::Action::"file.write", resource);'
+    )
+    second = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert second.completed, second
+    assert second.result["runs"] == 2
+
+
+def test_a_policy_changed_while_a_short_run_is_paused_is_still_refused(tmp_path):
+    procedure_path = write_procedure(
+        tmp_path, (POLICED_PROCEDURE % "").replace(
+            'State.increment("runs")',
+            'State.increment("runs")\n        Procedure.defer({key = "k", resume_at = "2999-01-01T00:00:00Z", reason = "wait"})',
+        )
+    )
+    paused = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert paused.status == "WAITING_FOR_TIME"
+    procedure_path.write_text(
+        procedure_path.read_text().replace(
+            "permit (principal, action, resource);",
+            'permit (principal, action, resource);\n@id("extra")\nforbid (principal, action == Tactus::Action::"file.write", resource);',
+        )
+    )
+    resumed = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert not resumed.completed
+
+
+def test_a_policy_change_between_short_runs_is_reported_once_and_as_between_runs(tmp_path, caplog):
+    import logging
+
+    caplog.set_level(logging.WARNING, logger="tactus.policy")
+    procedure_path = write_procedure(tmp_path, POLICED_PROCEDURE % "")
+    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    procedure_path.write_text(
+        POLICED_PROCEDURE
+        % '@id("no_file_writes")\nforbid (principal, action == Tactus::Action::"file.write", resource);'
+    )
+    caplog.clear()
+    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    first_warnings = [r.getMessage() for r in caplog.records if "Policy warning" in r.getMessage()]
+    assert first_warnings and all("since this session's last run" in w for w in first_warnings)
+    assert not any("paused" in w for w in first_warnings)
+    caplog.clear()
+    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    assert not [r for r in caplog.records if "Policy warning" in r.getMessage()]
+
+
 def test_lua_tool_results_that_are_tables_are_saved_in_history_as_json_not_as_addresses(tmp_path):
     from lupa import LuaRuntime
 

@@ -29,8 +29,9 @@ from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from tactus.cli.commands import models
-from tactus.cli.commands import inbox as inbox_commands
 from tactus.cli.commands import agentcore as agentcore_commands
+from tactus.cli.commands import inbox as inbox_commands
+from tactus.cli.commands import durable as durable_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -599,10 +600,36 @@ def _run_reactive_procedure_command(
     run_name: Optional[str],
     events_source: Optional[str],
     outbound_file: Optional[Path],
+    policy: Any = None,
 ) -> int:
+    from tactus.policy.operator_policy_sources import (
+        operator_policy_file_for_command_line_run,
+        operator_policy_source_label,
+        read_operator_policy_file,
+    )
     from tactus.reactive.command_line_runner import run_reactive_from_command_line
 
     _send_tactus_logs_to_standard_error()
+    operator_policy_options: dict[str, Any] = {}
+    operator_policy_file = operator_policy_file_for_command_line_run(
+        workflow_file, policy if isinstance(policy, (str, Path)) else None
+    )
+    if operator_policy_file is not None:
+        try:
+            operator_policy_options["operator_policy_source"] = read_operator_policy_file(
+                operator_policy_file
+            )
+        except OSError as operator_policy_file_error:
+            console.print(
+                f"[red]Error:[/red] Operator policy file {operator_policy_file} could not be "
+                f"read: {operator_policy_file_error}. The run does not start without its policy."
+            )
+            return 1
+        operator_policy_options["operator_policy_source_label"] = operator_policy_source_label(
+            operator_policy_file
+        )
+        console.print(f"[blue]Operator policy:[/blue] {operator_policy_file}")
+
     if not isinstance(run_name, str):
         run_name = None
     if not isinstance(events_source, str):
@@ -622,6 +649,7 @@ def _run_reactive_procedure_command(
         run_name=run_name,
         events_source=events_source,
         outbound_file=outbound_file,
+        **operator_policy_options,
     )
 
 
@@ -836,7 +864,7 @@ def run(
     if _coerce_bool(reactive):
         raise typer.Exit(
             _run_reactive_procedure_command(
-                workflow_file, storage, storage_path, name, events, outbound_file
+                workflow_file, storage, storage_path, name, events, outbound_file, policy
             )
         )
 
@@ -1051,6 +1079,14 @@ def run(
     # Determine if we should use sandbox
     use_sandbox = sandbox_config.should_use_sandbox(docker_available)
 
+    if use_sandbox and session:
+        console.print(
+            "[red]Error:[/red] --session keeps the session on this machine, which the Docker "
+            "sandbox cannot reach, so every run would start with an empty session. "
+            "Add --no-sandbox to run a session."
+        )
+        raise typer.Exit(1)
+
     if not use_sandbox:
         if sandbox_config.is_explicitly_disabled():
             # User explicitly disabled sandbox - show notice
@@ -1258,7 +1294,15 @@ def run(
             )
 
             # Convert sandbox result to the expected format
-            if sandbox_result.status.value == "success":
+            inner_result = sandbox_result.result
+            inner_failed = isinstance(inner_result, dict) and inner_result.get("success") is False
+            if sandbox_result.status.value == "success" and inner_failed:
+                # The container ran, but the procedure inside it failed.
+                result = {
+                    "success": False,
+                    "error": inner_result.get("error") or "the procedure failed in the sandbox",
+                }
+            elif sandbox_result.status.value == "success":
                 result = {
                     "success": True,
                     "result": sandbox_result.result,
@@ -1434,8 +1478,9 @@ app.add_typer(sandbox_app, name="sandbox")
 # Models subcommand group
 app.add_typer(models.app, name="models")
 app.add_typer(policy_commands.app, name="policy")
-app.add_typer(inbox_commands.app, name="inbox")
 app.add_typer(agentcore_commands.app, name="agentcore")
+app.add_typer(inbox_commands.app, name="inbox")
+app.add_typer(durable_commands.app, name="durable")
 
 
 @sandbox_app.command("status")
@@ -1650,7 +1695,8 @@ def validate(
             config = ProcedureYAMLParser.parse(source_content)
 
         # Display validation results
-        console.print("\n[green]✓ YAML is valid[/green]\n")
+        valid_label = "YAML" if file_format == "yaml" else "Procedure"
+        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
 
         # Show config details
         info_table = Table(title="Workflow Info")
@@ -2206,12 +2252,20 @@ def _display_test_results(test_result):
                 f"Scenario: {scenario.name} ({scenario.duration:.2f}s){metrics_str}"
             )
 
-            if scenario.status == "failed":
+            if scenario.status not in ("passed", "skipped"):
                 for step in scenario.steps:
                     if step.status == "failed":
                         console.print(f"    [red]Failed:[/red] {step.keyword} {step.message}")
                         if step.error_message:
                             console.print(f"      {step.error_message}")
+                    elif step.status == "undefined":
+                        console.print(
+                            f"    [red]Undefined step:[/red] {step.keyword} {step.message}"
+                        )
+                        console.print(
+                            "      No step definition matches this wording. "
+                            "See the built-in steps in docs/BDD_TESTING.md."
+                        )
 
     # Summary
     console.print(

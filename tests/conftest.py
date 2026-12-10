@@ -260,3 +260,13 @@ def example_test_data(tmp_path):
     tsv_file.write_text("id\tname\tvalue\n1\tItem1\t100\n2\tItem2\t200\n3\tItem3\t300\n")
 
     return {"csv": csv_file, "json": json_file, "text": text_file, "tsv": tsv_file, "dir": tmp_path}
+
+
+@pytest.fixture(autouse=True)
+def _hosts_warn_once_only_where_a_test_asks():
+    """Host entry points switch the absent-tools warning to once per process; tests start fresh."""
+    from tactus.policy import runtime_installation
+
+    runtime_installation.log_absent_tools_warning_once_per_process = False
+    runtime_installation._absent_tools_warnings_already_logged.clear()
+    yield

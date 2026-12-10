@@ -188,6 +188,14 @@ class OutboxDispatcher:
             queued_message, authorization.denying_rule_id, authorization.reason, self._clock()
         )
         self.denied_message_count += 1
+        logger.warning(
+            "[POLICY] Outbox send denied: channel=%s id=%s to=%s rule=%s reason=%s",
+            queued_message.get("channel"),
+            queued_message.get("id"),
+            queued_message.get("to"),
+            authorization.denying_rule_id,
+            authorization.reason,
+        )
         if self.on_denied_send is not None:
             try:
                 self.on_denied_send(queued_message, authorization)

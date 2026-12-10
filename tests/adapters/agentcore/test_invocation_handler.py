@@ -298,3 +298,258 @@ Procedure {{
     outcome = handler({}, "session-wide")
     assert outcome["status"] == "FAILED"
     assert "exceeds the limit of 20" in outcome["error"]
+
+
+REACTIVE_PROCEDURE = """
+Procedure { mode = "reactive" }
+Inbox { sources = {"orders"} }
+On.event "any order" { source = "orders", handle = function(event) end }
+"""
+
+
+def test_a_reactive_procedure_fails_at_once_instead_of_waiting_for_events(tmp_path):
+    handler = create_invocation_handler(write_procedure(tmp_path, "desk", REACTIVE_PROCEDURE))
+    outcome = handler({"input": {}}, "session-one")
+    assert outcome["status"] == "FAILED"
+    assert "--short-run-session" in outcome["error"]
+    assert "desk.tac" in outcome["error"]
+
+
+DIRECT_TOOL_PROCEDURE = """
+issue_refund = Tool {
+    description = "Issue a refund",
+    input = { order_id = field.string{required = true} },
+    function(args)
+        return { refunded = args.order_id }
+    end
+}
+
+Procedure {
+    function(input)
+        local first = issue_refund({order_id = "o1"})
+        local answer = Human.input({message = "Next order?"})
+        local second = issue_refund({order_id = answer})
+        return { first = first.refunded, second = second.refunded }
+    end
+}
+"""
+
+
+def test_direct_tool_calls_are_not_repeated_when_a_waiting_run_resumes(tmp_path, monkeypatch):
+    from tactus.primitives.tool_handle import ToolHandle
+
+    performed = []
+    original = ToolHandle._call_without_policy
+
+    def counting_call(self, arguments):
+        performed.append(dict(arguments))
+        return original(self, arguments)
+
+    monkeypatch.setattr(ToolHandle, "_call_without_policy", counting_call)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "refunds", DIRECT_TOOL_PROCEDURE)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN"
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": "o2",
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished == {"status": "COMPLETED", "result": {"first": "o1", "second": "o2"}}
+    assert performed == [{"order_id": "o1"}, {"order_id": "o2"}]
+
+
+REFUND_PROCEDURE = """
+issue_refund = Tool {
+    description = "Issue a refund",
+    input = { amount = field.number{required = true} },
+    function(args)
+        return "refunded " .. tostring(args.amount)
+    end
+}
+
+Procedure {
+    input = { amount = field.number{required = true} },
+    function(input)
+        local ok, result = pcall(function() return issue_refund({amount = input.amount}) end)
+        return { ok = ok, result = tostring(result) }
+    end
+}
+"""
+
+OPERATOR_REFUND_CAP = """
+@id("baseline")
+permit (principal, action, resource);
+
+@id("operator_refund_cap")
+forbid (principal, action == Tactus::Action::"issue_refund", resource)
+when { context.input.amount.greaterThan(decimal("100.0")) };
+"""
+
+
+def test_the_runtime_app_applies_an_operator_policy_named_in_its_environment(tmp_path):
+    procedure_path = write_procedure(tmp_path, "refunds", REFUND_PROCEDURE)
+    (tmp_path / "operator.dw").write_text(OPERATOR_REFUND_CAP)
+    app = build_runtime_app(
+        procedure_path,
+        environment={"TACTUS_OPERATOR_POLICY_PATH": str(tmp_path / "operator.dw")},
+    )
+    client = TestClient(app)
+    headers = {"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "s" * 33}
+    allowed = client.post("/invocations", json={"input": {"amount": 50}}, headers=headers).json()
+    headers = {"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "t" * 33}
+    denied = client.post("/invocations", json={"input": {"amount": 500}}, headers=headers).json()
+    assert allowed["result"]["ok"] is True
+    assert denied["result"]["ok"] is False
+    assert "operator_refund_cap" in denied["result"]["result"]
+
+
+MOCKED_AGENT_PROCEDURE = """
+greeter = Agent {
+    model = "openai/gpt-4o-mini",
+    system_prompt = "Greet the user."
+}
+
+Mocks {
+    greeter = { message = "Hello from the mock" }
+}
+
+Procedure {
+    function(input)
+        local reply = greeter()
+        return { said = reply.output or reply.message or tostring(reply) }
+    end
+}
+"""
+
+
+def test_mock_mode_runs_mocked_agents_on_the_host_without_a_model_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "greeting", MOCKED_AGENT_PROCEDURE)
+    )
+    outcome = handler({"input": {}}, "session-one")
+    assert outcome["status"] == "COMPLETED", outcome
+    assert "Hello from the mock" in json.dumps(outcome["result"])
+
+
+AGENT_THEN_APPROVAL_PROCEDURE = """
+local done = require("tactus.tools.done")
+
+clerk = Agent {
+    model = "openai/gpt-6-luna",
+    system_prompt = "Look up the order, then finish.",
+    tools = {done}
+}
+
+Mocks {
+    clerk = {
+        tool_calls = {
+            {tool = "done", args = {reason = "order A100 is a blue kettle"}}
+        },
+        message = "looked it up"
+    }
+}
+
+Procedure {
+    function(input)
+        clerk()
+        local summary = done.last_call() and done.last_call().args.reason or "(no reply)"
+        local approved = Human.approve({message = "Refund? " .. summary})
+        return { summary = summary, approved = approved }
+    end
+}
+"""
+
+
+def test_tool_calls_an_agent_turn_made_are_known_again_after_resume(tmp_path, monkeypatch):
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "clerk", AGENT_THEN_APPROVAL_PROCEDURE)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN", waiting
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished["status"] == "COMPLETED", finished
+    assert finished["result"]["summary"] == "order A100 is a blue kettle"
+
+
+TWO_TURNS_AROUND_APPROVAL = """
+clerk = Agent {
+    model = "openai/gpt-6-luna",
+    system_prompt = "Help with refunds."
+}
+
+Mocks {
+    clerk = { message = "noted" }
+}
+
+Procedure {
+    function(input)
+        clerk({message = "Order A100 arrived broken; propose a refund."})
+        local approved = Human.approve({message = "Refund A100?"})
+        clerk({message = "Approved. Issue the refund you proposed."})
+        return { approved = approved }
+    end
+}
+"""
+
+
+def test_an_agent_resumed_after_approval_still_has_the_earlier_conversation(
+    tmp_path, monkeypatch
+):
+    from tactus.dspy.agent import DSPyAgentHandle
+
+    history_lengths_seen_by_real_turns = []
+    original_execute_turn = DSPyAgentHandle._execute_turn
+
+    def recording_execute_turn(self, opts):
+        history_lengths_seen_by_real_turns.append(len(self._history))
+        return original_execute_turn(self, opts)
+
+    monkeypatch.setattr(DSPyAgentHandle, "_execute_turn", recording_execute_turn)
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "refunds", TWO_TURNS_AROUND_APPROVAL)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN", waiting
+    history_lengths_seen_by_real_turns.clear()
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished["status"] == "COMPLETED", finished
+    # Only the turn after the approval ran for real, and it saw the first turn's messages.
+    assert len(history_lengths_seen_by_real_turns) == 1
+    assert history_lengths_seen_by_real_turns[0] >= 2
