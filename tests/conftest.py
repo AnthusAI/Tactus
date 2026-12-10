@@ -39,6 +39,24 @@ collect_ignore = (
 
 
 @pytest.fixture(autouse=True)
+def isolate_mock_mode_environment_variable():
+    """
+    Keep TACTUS_MOCK_MODE from leaking between tests.
+
+    Some commands and test harness helpers set it on the real process environment,
+    and a leaked value makes every later runtime build a mock manager.
+    """
+    mock_mode_before_the_test = os.environ.get("TACTUS_MOCK_MODE")
+
+    yield
+
+    if mock_mode_before_the_test is None:
+        os.environ.pop("TACTUS_MOCK_MODE", None)
+    else:
+        os.environ["TACTUS_MOCK_MODE"] = mock_mode_before_the_test
+
+
+@pytest.fixture(autouse=True)
 def isolate_logging_state():
     """
     Keep logger mutations from leaking between tests.
