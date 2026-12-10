@@ -3,17 +3,25 @@
   "title": "Package a procedure for Arm64 or x86_64 with one command",
   "description": "tactus agentcore package --arch arm64|x86_64 builds the direct-code zip from platform wheels and fails clearly if a dependency has no wheel. Default arm64 (about 15 percent cheaper). Runtime cpuConfigurations selects x86_64; architecture is immutable after creation.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "8c83dbb8-826f-40c1-a946-fd34972a9c91",
+      "author": "unknown",
+      "text": "Built and verified on real AWS 2026-12-09/10; see docs/AGENTCORE.md section 'What was verified on real AWS'.",
+      "created_at": "2026-12-10T09:06:55.368841Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T22:12:40.062685Z",
-  "updated_at": "2026-12-09T22:12:40.062989Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T09:06:55.985072Z",
+  "closed_at": "2026-12-10T09:06:55.984714Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

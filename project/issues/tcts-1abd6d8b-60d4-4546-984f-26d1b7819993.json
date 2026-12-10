@@ -3,17 +3,25 @@
   "title": "Suspend and resume Human interactions on AgentCore",
   "description": "Human.* raises a waiting outcome, the invocation returns WAITING_FOR_HUMAN with the request, a later invocation of the same session with the response resumes from stored checkpoints, timeouts resume with the default value. Local fakes plus real AWS.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d0dfe100-76a6-43a5-bab4-c16c2f20ec62",
+      "author": "unknown",
+      "text": "Built and verified on real AWS 2026-12-09/10; see docs/AGENTCORE.md section 'What was verified on real AWS'.",
+      "created_at": "2026-12-10T09:06:49.152722Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T21:26:38.882769Z",
-  "updated_at": "2026-12-09T21:26:38.883079Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T09:06:50.213144Z",
+  "closed_at": "2026-12-10T09:06:50.212289Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}

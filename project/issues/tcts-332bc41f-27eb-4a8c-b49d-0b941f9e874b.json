@@ -3,17 +3,25 @@
   "title": "Verify a real model call and a file policy inside a deployed AgentCore Runtime",
   "description": "Run a procedure with a real model (Luna, Papyrus key as in the Track A run) and a Policy block that forbids file.write, in a deployed Runtime. Record what is enforced.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ba07ad1e-37ba-405c-a3dd-f8de3cbae954",
+      "author": "unknown",
+      "text": "Built and verified on real AWS 2026-12-09/10; see docs/AGENTCORE.md section 'What was verified on real AWS'.",
+      "created_at": "2026-12-10T09:06:53.185917Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-09T21:26:39.997216Z",
-  "updated_at": "2026-12-09T21:26:39.997480Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T09:06:53.698049Z",
+  "closed_at": "2026-12-10T09:06:53.697651Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {}
