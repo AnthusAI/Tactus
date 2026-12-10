@@ -68,7 +68,7 @@ To put AgentCore Policy in front of the tools a procedure uses, run those tools 
 
 The runtime is a direct-code deployment: a zip of Tactus and your procedure, no container.
 
-Install the extra and choose a bucket for the code (`deploy` creates it, tagged, if it does not exist), an execution role for the runtime, and (only if the procedure defers or has timeouts on `Human.*`) a scheduler role. The three roles are in [`docs/agentcore-iam/`](agentcore-iam/README.md).
+Install the extra and choose a bucket for the code (`deploy` creates it, tagged, if it does not exist), an execution role for the runtime, and (only if the procedure defers or has timeouts on `Human.*`) a scheduler role. Without a scheduler role, you can drop the `iam:PassRole` and `scheduler:*` statements from the runtime's permissions. The three roles are in [`docs/agentcore-iam/`](agentcore-iam/README.md).
 
 AgentCore runs ordinary procedures: one invocation, one request, one outcome. A reactive procedure (`Procedure { mode = "reactive" }`, with `Inbox` and `On.event`) waits in one process for events, which an invocation cannot deliver, so `package` refuses it and a runtime that has one answers every invocation with `FAILED` and the same explanation. To build an event-driven agent on AgentCore, write an ordinary procedure that handles one event per run and deploy it with `--short-run-session`; see [Reactive agents from short runs](REACTIVE_AGENTS.md).
 
@@ -93,8 +93,8 @@ What each command does:
 | Command | Effect |
 | --- | --- |
 | `package` | Installs Tactus and its dependencies as wheels for the chosen architecture and Python version into a zip, adds your procedure files under `procs/` and a `main.py` that starts the runtime app. It installs wheels only, so nothing is compiled on your machine. If a dependency has no wheel for the architecture, or a compiled file is for the other architecture, the build fails. It uses pip, or uv when the Python has no pip (a uv-made virtual environment). It checks that the zip contains the AgentCore adapter. The zip is about 90 to 100 MB and takes 20 to 60 seconds. |
-| `deploy` | Uploads the zip, creates an AgentCore Memory resource, creates the runtime with that memory, its own ARN and the scheduler role in its environment, and waits until it is ready, printing each stage. It usually takes 5 to 9 minutes, most of it creating the memory. Everything is named `tactus_agentcore_<label>_<random>` (the label is `--name`, or the procedure's file name) and tagged `purpose=tactus-agentcore`; the prefix is fixed because the deployer policy in `docs/agentcore-iam/` allows only names that start with it. A failed deploy deletes what it created. It writes `agentcore-deployment.json` (or `--record`), and refuses to overwrite a record that already exists. |
-| `update` | Uploads a new zip and points the runtime at it, keeping its memory, role and environment. Use it to change a deployed procedure, such as adding a `Policy` block, without a new runtime. Sessions already running finish on the old code; new sessions get the new code. It takes 1 to 3 minutes. Pass `--procedure` to run a different file from the zip. |
+| `deploy` | Uploads the zip, creates an AgentCore Memory resource, creates the runtime with that memory, its own ARN and the scheduler role in its environment, and waits until it is ready, printing each stage. It usually takes 5 to 10 minutes, most of it creating the memory. Everything is named `tactus_agentcore_<label>_<random>` (the memory `tactus_agentcore_mem_<label>_<random>`) (the label is `--name`, or the procedure's file name) and tagged `purpose=tactus-agentcore`; the prefix is fixed because the deployer policy in `docs/agentcore-iam/` allows only names that start with it. A failed deploy deletes what it created. It writes `agentcore-deployment.json` (or `--record`), and refuses to overwrite a record that already exists. |
+| `update` | Uploads a new zip and points the runtime at it, keeping its memory, role and environment. Use it to change a deployed procedure, such as adding a `Policy` block, without a new runtime. Sessions already running finish on the old code; new sessions get the new code. It takes 1 to 5 minutes. Pass `--procedure` to run a different file from the zip. |
 | `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. It makes one attempt and waits up to 15 minutes for the answer; it does not retry, because a retry would run the procedure's actions again. |
 | `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket only if this deployment created it and it is now empty (a bucket you made, or one another deployment created, is kept). It removes the record when everything is gone; run again with no record, it says there is nothing to delete. If something cannot be deleted, it says what, and rewrites the record to list only what is left, so running it again finishes the job. The runtime's log groups are kept: see the notes below. |
 
@@ -190,6 +190,18 @@ Every record is one immutable Memory event with one JSON payload `{"content": ..
 | `child_started` | `{"sequence_number", "record": {id}}` | A child was started. |
 | `child_result` | `{"sequence_number", "record": {id, status, result or error}}` | A `child_result` resume event. |
 | `parent_link` | `{"sequence_number", "record": {runtime_arn, session_id, child_id}}` | This session was started as a child. |
+| `invocation_input` | `{"sequence_number", "record": {input}}` | The input of an invocation, so a resume without input runs with it. |
+
+To read them, list the session's events (the session id is `<procedure file name without .tac>-<runtimeSessionId>`, the actor `tactus`) and take each event's `payload[0]["blob"]` or `payload[0]["json"]["content"]`, depending on the SDK version:
+
+```python
+import boto3
+client = boto3.client("bedrock-agentcore", region_name="us-east-2")
+events = client.list_events(memoryId=MEMORY_ID, actorId="tactus", sessionId=SESSION_ID,
+                            includePayloads=True, maxResults=100)["events"]
+for event in events:
+    print(event["metadata"].get("record_type"), event["payload"][0])
+```
 
 A snapshot is the whole procedure metadata (saved steps, state, status, waiting message) as JSON, compressed with zlib and base64 encoded (`encoding: "zlib+base64"`; `json` for an uncompressed one), split into chunks of 60,000 characters. A snapshot exists only when its commit event exists, so a reader that finds chunks without a commit ignores them. The newest commit wins. A save that would write the same document as the last save is skipped.
 
