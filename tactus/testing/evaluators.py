@@ -20,7 +20,6 @@ try:
         Evaluator,
         EvaluatorContext,
         Contains,
-        EqualsExpected,
         IsInstance,
         LLMJudge,
     )
