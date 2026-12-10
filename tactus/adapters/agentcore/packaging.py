@@ -35,6 +35,7 @@ SUPPORTED_ARCHITECTURES = {
 ADAPTER_DIRECTORY_IN_PACKAGE = Path("tactus") / "adapters" / "agentcore"
 SUPPORTED_PYTHON_VERSIONS = ("3.10", "3.11", "3.12", "3.13")
 PROCEDURES_DIRECTORY_NAME = "procs"
+POLICY_DIRECTORY_NAME = "policy"
 MAIN_FILE_NAME = "main.py"
 
 MAIN_FILE_SOURCE = """import os
@@ -44,6 +45,9 @@ package_directory = Path(__file__).resolve().parent
 configured_procedure_path = os.environ.get("TACTUS_PROCEDURE_PATH", "")
 if configured_procedure_path and not os.path.isabs(configured_procedure_path):
     os.environ["TACTUS_PROCEDURE_PATH"] = str(package_directory / configured_procedure_path)
+{operator_policy_line}configured_policy_path = os.environ.get("TACTUS_OPERATOR_POLICY_PATH", "")
+if configured_policy_path and not os.path.isabs(configured_policy_path):
+    os.environ["TACTUS_OPERATOR_POLICY_PATH"] = str(package_directory / configured_policy_path)
 
 from tactus.adapters.agentcore.runtime_app import build_runtime_app_from_environment
 
@@ -68,6 +72,7 @@ class PackageResult:
     size_bytes: int
     file_count: int
     procedure_paths: List[str]
+    operator_policy_path: Optional[str] = None
 
 
 def procedure_path_inside_package(procedure_file_name: str) -> str:
@@ -187,6 +192,22 @@ def check_adapter_is_packaged(package_directory: Path, tactus_requirement: str) 
         )
 
 
+def check_operator_policy(procedure_paths: Sequence[Path], operator_policy_file: Path) -> None:
+    """Fail now, not on the runtime, when the operator policy does not parse or fit a procedure."""
+    import asyncio
+
+    from tactus.policy.policy_inspection import inspect_procedure_policy
+
+    if not operator_policy_file.is_file():
+        raise PackagingError(f"operator policy file not found: {operator_policy_file}")
+    for procedure_path in procedure_paths:
+        inspected = asyncio.run(
+            inspect_procedure_policy(Path(procedure_path), operator_policy_file=operator_policy_file)
+        )
+        if inspected.error is not None:
+            raise PackagingError(str(inspected.error))
+
+
 def reactive_procedure_problems(procedure_paths: Sequence[Path]) -> List[str]:
     from tactus.adapters.agentcore.procedure_mode import reactive_procedure_refusal
 
@@ -212,6 +233,7 @@ def build_code_package(
     python_version: str = "3.12",
     tactus_requirement: Optional[str] = None,
     extra_requirements: Sequence[str] = (),
+    operator_policy_file: Optional[Path] = None,
 ) -> PackageResult:
     if architecture not in SUPPORTED_ARCHITECTURES:
         raise PackagingError(
@@ -229,6 +251,8 @@ def build_code_package(
     reactive_problems = reactive_procedure_problems(procedure_paths)
     if reactive_problems:
         raise PackagingError("\n".join(reactive_problems))
+    if operator_policy_file is not None:
+        check_operator_policy(procedure_paths, Path(operator_policy_file))
 
     with tempfile.TemporaryDirectory(prefix="tactus-agentcore-package-") as working_directory:
         if tactus_requirement is None:
@@ -257,14 +281,27 @@ def build_code_package(
         procedures_directory.mkdir()
         for procedure_path in procedure_paths:
             shutil.copy(procedure_path, procedures_directory / Path(procedure_path).name)
-        (package_directory / MAIN_FILE_NAME).write_text(MAIN_FILE_SOURCE)
-        return write_zip(
+        operator_policy_line = ""
+        packaged_policy_path = None
+        if operator_policy_file is not None:
+            policy_directory = package_directory / POLICY_DIRECTORY_NAME
+            policy_directory.mkdir()
+            shutil.copy(operator_policy_file, policy_directory / Path(operator_policy_file).name)
+            packaged_policy_path = f"{POLICY_DIRECTORY_NAME}/{Path(operator_policy_file).name}"
+            operator_policy_line = (
+                f'os.environ.setdefault("TACTUS_OPERATOR_POLICY_PATH", "{packaged_policy_path}")\n'
+            )
+        (package_directory / MAIN_FILE_NAME).write_text(
+            MAIN_FILE_SOURCE.replace("{operator_policy_line}", operator_policy_line)
+        )
+        result = write_zip(
             package_directory,
             output_path,
             architecture,
             python_version,
             [Path(path).name for path in procedure_paths],
         )
+        return PackageResult(**{**result.__dict__, "operator_policy_path": packaged_policy_path})
 
 
 def write_zip(

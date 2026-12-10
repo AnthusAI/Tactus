@@ -115,6 +115,11 @@ def build_handler_from_environment(
         raise ShortRunHandlerConfigurationError(
             f"Set {SESSION_TABLE_ENVIRONMENT_VARIABLE} to the DynamoDB table name."
         )
+    from tactus.policy.operator_policy_sources import with_hosted_operator_policy
+
+    host_options["runtime_options"] = with_hosted_operator_policy(
+        host_options.get("runtime_options"), environment
+    )
     return build_handler(
         resolve_procedure_path(environment),
         open_session_table(table_name),

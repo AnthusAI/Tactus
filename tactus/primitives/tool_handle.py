@@ -7,7 +7,9 @@ that can be invoked directly without going through an agent.
 
 import asyncio
 import logging
-from typing import Any, Callable, Optional, TYPE_CHECKING
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Callable, Iterator, Optional, TYPE_CHECKING
 
 from tactus.utils.asyncio_helpers import clear_closed_event_loop
 
@@ -15,6 +17,24 @@ if TYPE_CHECKING:
     from tactus.primitives.tool import ToolPrimitive
 
 logger = logging.getLogger(__name__)
+
+DIRECT_TOOL_CALL_CHECKPOINT_TYPE = "tool_call"
+
+# The execution context of the procedure whose Lua code is running. A direct tool call made
+# by that code is a checkpoint, so a replay (a resumed run on AgentCore or Lambda, or a
+# rerun after a human answered) returns the saved result instead of calling the tool again.
+current_checkpointing_context: ContextVar[Optional[Any]] = ContextVar(
+    "current_checkpointing_context", default=None
+)
+
+
+@contextmanager
+def direct_tool_calls_checkpointed_in(execution_context: Optional[Any]) -> Iterator[None]:
+    context_token = current_checkpointing_context.set(execution_context)
+    try:
+        yield
+    finally:
+        current_checkpointing_context.reset(context_token)
 
 
 class ToolHandle:
@@ -90,13 +110,34 @@ class ToolHandle:
         from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
         from tactus.policy.vocabulary import TOOL_ACTION_GROUP
 
-        return run_under_the_current_procedure_policy(
-            action_name=self.name,
-            action_group=TOOL_ACTION_GROUP,
-            input_arguments=(
-                normalized_arguments if isinstance(normalized_arguments, dict) else {}
-            ),
-            perform_action=lambda: self._call_without_policy(normalized_arguments),
+        def call_under_policy() -> Any:
+            return run_under_the_current_procedure_policy(
+                action_name=self.name,
+                action_group=TOOL_ACTION_GROUP,
+                input_arguments=(
+                    normalized_arguments if isinstance(normalized_arguments, dict) else {}
+                ),
+                perform_action=lambda: self._call_without_policy(normalized_arguments),
+            )
+
+        execution_context = current_checkpointing_context.get()
+        if execution_context is None or getattr(execution_context, "_inside_checkpoint", True):
+            # No procedure run, or already inside a checkpoint (an agent turn, Step.checkpoint):
+            # the enclosing checkpoint covers this call.
+            return call_under_policy()
+        return self._call_as_checkpoint(execution_context, call_under_policy)
+
+    def _call_as_checkpoint(self, execution_context: Any, call_under_policy: Callable) -> Any:
+        # A policy denial raises before a checkpoint is written, so a replay asks again
+        # and gets the same answer; an allowed call's result is saved and replayed.
+        def call_and_save_plain_data() -> Any:
+            result = call_under_policy()
+            if hasattr(result, "items") and not isinstance(result, dict):
+                return self._lua_table_to_dict(result)
+            return result
+
+        return execution_context.checkpoint(
+            call_and_save_plain_data, DIRECT_TOOL_CALL_CHECKPOINT_TYPE
         )
 
     def _call_without_policy(self, normalized_arguments: Any) -> Any:

@@ -313,3 +313,100 @@ def test_a_reactive_procedure_fails_at_once_instead_of_waiting_for_events(tmp_pa
     assert outcome["status"] == "FAILED"
     assert "--short-run-session" in outcome["error"]
     assert "desk.tac" in outcome["error"]
+
+
+DIRECT_TOOL_PROCEDURE = """
+issue_refund = Tool {
+    description = "Issue a refund",
+    input = { order_id = field.string{required = true} },
+    function(args)
+        return { refunded = args.order_id }
+    end
+}
+
+Procedure {
+    function(input)
+        local first = issue_refund({order_id = "o1"})
+        local answer = Human.input({message = "Next order?"})
+        local second = issue_refund({order_id = answer})
+        return { first = first.refunded, second = second.refunded }
+    end
+}
+"""
+
+
+def test_direct_tool_calls_are_not_repeated_when_a_waiting_run_resumes(tmp_path, monkeypatch):
+    from tactus.primitives.tool_handle import ToolHandle
+
+    performed = []
+    original = ToolHandle._call_without_policy
+
+    def counting_call(self, arguments):
+        performed.append(dict(arguments))
+        return original(self, arguments)
+
+    monkeypatch.setattr(ToolHandle, "_call_without_policy", counting_call)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "refunds", DIRECT_TOOL_PROCEDURE)
+    )
+    waiting = handler({"input": {}}, "session-one")
+    assert waiting["status"] == "WAITING_FOR_HUMAN"
+    finished = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": "o2",
+                }
+            ]
+        },
+        "session-one",
+    )
+    assert finished == {"status": "COMPLETED", "result": {"first": "o1", "second": "o2"}}
+    assert performed == [{"order_id": "o1"}, {"order_id": "o2"}]
+
+
+REFUND_PROCEDURE = """
+issue_refund = Tool {
+    description = "Issue a refund",
+    input = { amount = field.number{required = true} },
+    function(args)
+        return "refunded " .. tostring(args.amount)
+    end
+}
+
+Procedure {
+    input = { amount = field.number{required = true} },
+    function(input)
+        local ok, result = pcall(function() return issue_refund({amount = input.amount}) end)
+        return { ok = ok, result = tostring(result) }
+    end
+}
+"""
+
+OPERATOR_REFUND_CAP = """
+@id("baseline")
+permit (principal, action, resource);
+
+@id("operator_refund_cap")
+forbid (principal, action == Tactus::Action::"issue_refund", resource)
+when { context.input.amount.greaterThan(decimal("100.0")) };
+"""
+
+
+def test_the_runtime_app_applies_an_operator_policy_named_in_its_environment(tmp_path):
+    procedure_path = write_procedure(tmp_path, "refunds", REFUND_PROCEDURE)
+    (tmp_path / "operator.dw").write_text(OPERATOR_REFUND_CAP)
+    app = build_runtime_app(
+        procedure_path,
+        environment={"TACTUS_OPERATOR_POLICY_PATH": str(tmp_path / "operator.dw")},
+    )
+    client = TestClient(app)
+    headers = {"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "s" * 33}
+    allowed = client.post("/invocations", json={"input": {"amount": 50}}, headers=headers).json()
+    headers = {"X-Amzn-Bedrock-AgentCore-Runtime-Session-Id": "t" * 33}
+    denied = client.post("/invocations", json={"input": {"amount": 500}}, headers=headers).json()
+    assert allowed["result"]["ok"] is True
+    assert denied["result"]["ok"] is False
+    assert "operator_refund_cap" in denied["result"]["result"]

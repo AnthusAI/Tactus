@@ -426,3 +426,35 @@ def test_update_code_uploads_a_new_zip_and_keeps_role_and_environment(tmp_path):
         record.code_key
     )
     assert ("delete_object", {"Bucket": "b", "Key": "runtime/old.zip"}) in storage.calls
+
+
+def test_package_includes_an_operator_policy_and_points_the_runtime_at_it(
+    tmp_path, procedure_file, monkeypatch
+):
+    monkeypatch.setattr(
+        packaging,
+        "install_wheels_for",
+        fake_install_that_writes("x.cpython-312-aarch64-linux-gnu.so"),
+    )
+    policy_file = tmp_path / "operator.dw"
+    policy_file.write_text("permit (principal, action, resource);")
+    result = packaging.build_code_package(
+        [procedure_file],
+        tmp_path / "code.zip",
+        tactus_requirement="tactus",
+        operator_policy_file=policy_file,
+    )
+    archive = zipfile.ZipFile(result.path)
+    assert "policy/operator.dw" in archive.namelist()
+    main_source = archive.read("main.py").decode()
+    assert 'setdefault("TACTUS_OPERATOR_POLICY_PATH", "policy/operator.dw")' in main_source
+    assert result.operator_policy_path == "policy/operator.dw"
+
+
+def test_package_refuses_an_operator_policy_that_does_not_parse(tmp_path, procedure_file):
+    policy_file = tmp_path / "operator.dw"
+    policy_file.write_text("permit (principal, action")
+    with pytest.raises(packaging.PackagingError):
+        packaging.build_code_package(
+            [procedure_file], tmp_path / "code.zip", operator_policy_file=policy_file
+        )

@@ -41,6 +41,12 @@ def package_command(
         "--tactus",
         help="pip requirement for Tactus, such as a wheel path. Default: a wheel built from the checkout Tactus runs from, or the installed release.",
     ),
+    operator_policy: Optional[Path] = typer.Option(
+        None,
+        "--operator-policy",
+        help="Dogwood operator policy file to package. Every run on the runtime is checked "
+        "against it as well as the procedure's own Policy block.",
+    ),
 ):
     """Build the direct-code zip for AgentCore Runtime."""
     adapter_or_exit()
@@ -53,6 +59,7 @@ def package_command(
             architecture=architecture,
             python_version=python_version,
             tactus_requirement=tactus_requirement,
+            operator_policy_file=operator_policy,
         )
     except PackagingError as error:
         exit_with_error(str(error))
@@ -62,6 +69,8 @@ def package_command(
     )
     for procedure_path in result.procedure_paths:
         console.print(f"  procedure: {procedure_path}")
+    if result.operator_policy_path:
+        console.print(f"  operator policy: {result.operator_policy_path}")
 
 
 @app.command("deploy")

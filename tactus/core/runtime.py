@@ -728,10 +728,13 @@ class TactusRuntime:
             # 10. Execute workflow (may raise ProcedureWaitingForHuman)
             logger.info("Step 10: Executing Lua workflow")
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
+            from tactus.primitives.tool_handle import direct_tool_calls_checkpointed_in
 
             self._begin_short_run()
             try:
-                with procedure_code_governed_by(self.policy_decision_point):
+                with procedure_code_governed_by(
+                    self.policy_decision_point
+                ), direct_tool_calls_checkpointed_in(self.execution_context):
                     if getattr(self.registry, "procedure_mode", "standard") == "reactive":
                         workflow_result = self._execute_reactive_workflow()
                     else:
