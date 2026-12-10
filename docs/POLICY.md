@@ -867,6 +867,8 @@ A run stored on disk keeps its policy history next to its saved steps (see [Paus
 tactus policy replay examples/82-policy-approvals-and-limits.tac
 ```
 
+A `tactus run --session <name>` session is replayable too: pass `--run <name>` (its run id is the session name).
+
 ```
 Replayed 14 events from run cli-82-policy-approvals-and-limits against the current policy.
 1 decision would change:

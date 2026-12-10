@@ -221,17 +221,30 @@ def runtime_log_group_name(runtime_id: str) -> str:
     return f"/aws/bedrock-agentcore/runtimes/{runtime_id}-DEFAULT"
 
 
+def readable_timestamp(timestamp) -> str:
+    from datetime import datetime, timezone
+
+    try:
+        return datetime.fromtimestamp(int(timestamp), tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+    except (TypeError, ValueError, OverflowError, OSError):
+        return str(timestamp)
+
+
 def describe_policy_event(policy_event: dict) -> str:
+    if policy_event.get("record_type") == "policy_fingerprints":
+        layers = ", ".join(sorted((policy_event.get("fingerprints_by_layer") or {}).keys()))
+        return f"{readable_timestamp(policy_event.get('timestamp'))}  policy in force: {layers}"
     verdicts = policy_event.get("verdicts_by_layer") or {}
     combined = "deny" if "deny" in verdicts.values() else "allow"
     layers = ", ".join(f"{layer}: {verdict}" for layer, verdict in verdicts.items())
-    kind = policy_event.get("kind")
+    kind = str(policy_event.get("kind") or "event")
+    when = readable_timestamp(policy_event.get("timestamp"))
     action = f"{policy_event.get('action_group')}.{policy_event.get('action_name')}"
     who = policy_event.get("agent_name") or "procedure code"
     arguments = json.dumps(policy_event.get("input") or {}, default=str)
     if kind == "request":
-        return f"{policy_event.get('timestamp')}  {combined:5}  {action} by {who} {arguments} ({layers})"
-    return f"{policy_event.get('timestamp')}  {kind:5}  {action} by {who}"
+        return f"{when}  {combined:5}  {action} by {who} {arguments} ({layers})"
+    return f"{when}  {kind:5}  {action} by {who}"
 
 
 @app.command("policy-history")
@@ -310,3 +323,28 @@ def logs_command(
         exit_with_error(f"log group {request['logGroupName']} does not exist yet")
     if not printed:
         console.print("No matching log lines.")
+
+
+@app.command("stop-session")
+def stop_session_command(
+    session: str = typer.Option(..., "--session", help="The runtimeSessionId to stop"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """End a runtime session so its next invocation starts on the current code.
+
+    After `update`, a session that is still warm keeps running the old code. Stopping it
+    loses nothing: the session's state, conversation and policy history are in Memory.
+    """
+    adapter_or_exit()
+    import boto3
+
+    from tactus.adapters.agentcore.deployment import DeploymentRecord
+
+    record = DeploymentRecord.load(record_path)
+    client = boto3.client("bedrock-agentcore", region_name=record.region)
+    try:
+        client.stop_runtime_session(agentRuntimeArn=record.runtime_arn, runtimeSessionId=session)
+    except client.exceptions.ResourceNotFoundException:
+        console.print(f"Session {session} is not running; its next invocation uses the current code.")
+        return
+    console.print(f"Stopped session {session}. Its next invocation starts on the current code.")

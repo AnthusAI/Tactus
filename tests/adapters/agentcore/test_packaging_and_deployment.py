@@ -491,3 +491,14 @@ def test_policy_history_lines_name_the_action_the_verdicts_and_the_arguments():
     assert "deny" in line and "tool.refund by desk" in line and '"amount": 400' in line
     assert "author: deny" in line
     assert runtime_log_group_name("rt-1") == "/aws/bedrock-agentcore/runtimes/rt-1-DEFAULT"
+
+
+def test_policy_history_prints_fingerprint_records_and_readable_times():
+    from tactus.cli.commands.agentcore import describe_policy_event
+
+    fingerprints = describe_policy_event(
+        {"record_type": "policy_fingerprints", "timestamp": 0, "fingerprints_by_layer": {"author": "a", "operator": "b"}}
+    )
+    assert fingerprints == "1970-01-01 00:00:00Z  policy in force: author, operator"
+    outcome = describe_policy_event({"kind": None, "timestamp": None, "action_group": "tool", "action_name": "x"})
+    assert "event" in outcome and "tool.x" in outcome

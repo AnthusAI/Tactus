@@ -1388,6 +1388,12 @@ class TactusRuntime:
             _proc_id = self.procedure_id
 
             def _on_set(key: str, value: Any) -> None:
+                # A Lua table (for example a list kept in State) is stored as plain data;
+                # storage backends that serialize the value cannot handle the Lua object.
+                if "lupa" in type(value).__module__:
+                    from tactus.core.dsl_stubs import lua_table_to_dict
+
+                    value = lua_table_to_dict(value)
                 _storage.state_set(_proc_id, key, value)
 
         self.state_primitive = StatePrimitive(state_schema=state_schema, on_set=_on_set)
