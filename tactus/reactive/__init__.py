@@ -15,7 +15,10 @@ _LAZY_EXPORTS = {
     "FileOutbox": ("tactus.reactive.file_event_outbox", "FileOutbox"),
     "DispatchAuthorization": ("tactus.reactive.outbox_dispatcher", "DispatchAuthorization"),
     "OutboxDispatcher": ("tactus.reactive.outbox_dispatcher", "OutboxDispatcher"),
-    "allow_every_outbox_dispatch": ("tactus.reactive.outbox_dispatcher", "allow_every_outbox_dispatch"),
+    "allow_every_outbox_dispatch": (
+        "tactus.reactive.outbox_dispatcher",
+        "allow_every_outbox_dispatch",
+    ),
     "RunningReactiveProcedure": ("tactus.reactive.running_procedure", "RunningReactiveProcedure"),
     "start": ("tactus.reactive.running_procedure", "start"),
 }

@@ -52,7 +52,5 @@ def test_a_reactive_run_applies_the_operator_policy_given_with_policy(tmp_path):
     allowed_result, allowed_outbound = run_desk(tmp_path)
     assert "reply-1" in allowed_outbound, allowed_result.output
     (tmp_path / "outbound.jsonl").unlink()
-    denied_result, denied_outbound = run_desk(
-        tmp_path, "--policy", str(tmp_path / "no_sends.dw")
-    )
+    denied_result, denied_outbound = run_desk(tmp_path, "--policy", str(tmp_path / "no_sends.dw"))
     assert "reply-1" not in denied_outbound, denied_result.output

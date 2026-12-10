@@ -36,7 +36,11 @@ class FakeSessionTable:
                 if lease_is_live:
                     raise FakeClientError("ConditionalCheckFailedException")
             self.items[key] = {
-                name: (Decimal(value) if isinstance(value, int) and not isinstance(value, bool) else value)
+                name: (
+                    Decimal(value)
+                    if isinstance(value, int) and not isinstance(value, bool)
+                    else value
+                )
                 for name, value in Item.items()
             }
 

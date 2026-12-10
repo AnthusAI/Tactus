@@ -755,9 +755,10 @@ class TactusRuntime:
 
             self._begin_short_run()
             try:
-                with procedure_code_governed_by(
-                    self.policy_decision_point
-                ), direct_tool_calls_checkpointed_in(self.execution_context):
+                with (
+                    procedure_code_governed_by(self.policy_decision_point),
+                    direct_tool_calls_checkpointed_in(self.execution_context),
+                ):
                     if getattr(self.registry, "procedure_mode", "standard") == "reactive":
                         workflow_result = self._execute_reactive_workflow()
                     else:

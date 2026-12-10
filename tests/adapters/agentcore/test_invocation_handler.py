@@ -346,9 +346,7 @@ def test_direct_tool_calls_are_not_repeated_when_a_waiting_run_resumes(tmp_path,
         return original(self, arguments)
 
     monkeypatch.setattr(ToolHandle, "_call_without_policy", counting_call)
-    handler = create_invocation_handler(
-        write_procedure(tmp_path, "refunds", DIRECT_TOOL_PROCEDURE)
-    )
+    handler = create_invocation_handler(write_procedure(tmp_path, "refunds", DIRECT_TOOL_PROCEDURE))
     waiting = handler({"input": {}}, "session-one")
     assert waiting["status"] == "WAITING_FOR_HUMAN"
     finished = handler(
@@ -516,9 +514,7 @@ Procedure {
 """
 
 
-def test_an_agent_resumed_after_approval_still_has_the_earlier_conversation(
-    tmp_path, monkeypatch
-):
+def test_an_agent_resumed_after_approval_still_has_the_earlier_conversation(tmp_path, monkeypatch):
     from tactus.dspy.agent import DSPyAgentHandle
 
     history_lengths_seen_by_real_turns = []

@@ -29,9 +29,10 @@ from tests.adapters.aws_durable.reactive_support import (
     wait_for,
 )
 
-RUNNER_SETTLE_SECONDS = 0.4
 from tests.adapters.aws_durable.test_reactive_idle_wait import ECHO_DESK, email
 from tests.adapters.aws_durable.test_reactive_refund_desk import REFUND_DESK_PATH
+
+RUNNER_SETTLE_SECONDS = 0.4
 
 
 class FakeSqsClient:

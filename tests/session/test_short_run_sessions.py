@@ -16,7 +16,9 @@ from tactus.session import (
 )
 from tests.session.support import FakeSessionTable
 
-SUPPORT_AGENT_PATH = Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+SUPPORT_AGENT_PATH = (
+    Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+)
 
 REMEMBERING_PROCEDURE = """
 local done = require("tactus.tools.done")
@@ -75,18 +77,24 @@ def write_procedure(directory: Path, source: str) -> Path:
 def test_state_and_conversation_carry_over_between_runs_in_separate_hosts(tmp_path):
     procedure_path = write_procedure(tmp_path, REMEMBERING_PROCEDURE)
     for text in ["first", "second", "third"]:
-        host = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True)
+        host = ShortRunHost(
+            procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True
+        )
         outcome = host.handle("desk", {"text": text})
         assert outcome.completed
     assert outcome.result["runs"] == 3
     saved = json.loads((tmp_path / "desk.json").read_text())
-    saved_user_messages = [m["content"] for m in saved["agent_histories"]["desk"] if m["role"] == "user"]
+    saved_user_messages = [
+        m["content"] for m in saved["agent_histories"]["desk"] if m["role"] == "user"
+    ]
     assert saved_user_messages == ["first", "second", "third"]
     assert saved["execution_log"] == []
     assert saved["status"] == "COMPLETED"
 
 
-def test_the_saved_conversation_is_trimmed_to_the_newest_messages_starting_at_a_user_message(tmp_path):
+def test_the_saved_conversation_is_trimmed_to_the_newest_messages_starting_at_a_user_message(
+    tmp_path,
+):
     procedure_path = write_procedure(tmp_path, REMEMBERING_PROCEDURE)
     host = ShortRunHost(
         procedure_path,
@@ -114,7 +122,9 @@ def test_trim_saved_messages_leaves_short_histories_alone_and_never_starts_with_
 
 def test_sessions_do_not_share_state_or_conversation(tmp_path):
     procedure_path = write_procedure(tmp_path, REMEMBERING_PROCEDURE)
-    host = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True)
+    host = ShortRunHost(
+        procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True
+    )
     host.handle("alpha", {"text": "a1"})
     host.handle("alpha", {"text": "a2"})
     outcome = host.handle("beta", {"text": "b1"})
@@ -145,24 +155,34 @@ def test_state_written_by_a_run_reaches_the_table_and_a_new_process_sees_it():
     table = FakeSessionTable()
     procedure_directory = Path(__import__("tempfile").mkdtemp())
     procedure_path = write_procedure(procedure_directory, REMEMBERING_PROCEDURE)
-    first_process = ShortRunHost(procedure_path, DynamoDbSessionStorage(table), mock_all_agents=True)
+    first_process = ShortRunHost(
+        procedure_path, DynamoDbSessionStorage(table), mock_all_agents=True
+    )
     first_process.handle("desk", {"text": "hello"})
-    second_process = ShortRunHost(procedure_path, DynamoDbSessionStorage(table), mock_all_agents=True)
+    second_process = ShortRunHost(
+        procedure_path, DynamoDbSessionStorage(table), mock_all_agents=True
+    )
     outcome = second_process.handle("desk", {"text": "again"})
     assert outcome.result["runs"] == 2
     stored_document = json.loads(table.items[("session#desk", "metadata")]["document_json"])
-    assert [m["content"] for m in stored_document["agent_histories"]["desk"] if m["role"] == "user"] == [
+    assert [
+        m["content"] for m in stored_document["agent_histories"]["desk"] if m["role"] == "user"
+    ] == [
         "hello",
         "again",
     ]
 
 
 def test_the_support_agent_example_ignores_a_redelivered_event_and_raises_the_alarm_once(tmp_path):
-    host = ShortRunHost(SUPPORT_AGENT_PATH, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True)
+    host = ShortRunHost(
+        SUPPORT_AGENT_PATH, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True
+    )
     assert host.handle("desk", email("m-1", 1700000000)).result["action"] == "replied"
     assert host.handle("desk", email("m-1", 1700000050)).result["action"] == "duplicate"
     assert host.handle("desk", {"kind": "tick", "now_epoch": 1700000600}).result["action"] == "idle"
-    assert host.handle("desk", {"kind": "tick", "now_epoch": 1700003600}).result["action"] == "alarm"
+    assert (
+        host.handle("desk", {"kind": "tick", "now_epoch": 1700003600}).result["action"] == "alarm"
+    )
     assert host.handle("desk", {"kind": "tick", "now_epoch": 1700003700}).result["action"] == "idle"
 
 
@@ -188,7 +208,11 @@ def test_the_table_lock_refuses_a_second_holder_then_lets_it_in_after_release():
     table = FakeSessionTable()
     now = [1000.0]
     lock = DynamoDbSessionLock(
-        table, lease_seconds=60, maximum_wait_seconds=5, clock=lambda: now[0], sleep=lambda seconds: now.__setitem__(0, now[0] + seconds)
+        table,
+        lease_seconds=60,
+        maximum_wait_seconds=5,
+        clock=lambda: now[0],
+        sleep=lambda seconds: now.__setitem__(0, now[0] + seconds),
     )
     with lock.hold("desk", holder_id="first"):
         with pytest.raises(SessionLockTimeout):
@@ -201,9 +225,16 @@ def test_the_table_lock_refuses_a_second_holder_then_lets_it_in_after_release():
 def test_the_table_lock_takes_over_a_lease_whose_holder_died():
     table = FakeSessionTable()
     now = [1000.0]
-    lock = DynamoDbSessionLock(table, lease_seconds=60, maximum_wait_seconds=5, clock=lambda: now[0])
+    lock = DynamoDbSessionLock(
+        table, lease_seconds=60, maximum_wait_seconds=5, clock=lambda: now[0]
+    )
     table.put_item(
-        Item={"inbox_id": "session-lock#desk", "record_key": "lease", "holder_id": "dead", "lease_deadline": 1010}
+        Item={
+            "inbox_id": "session-lock#desk",
+            "record_key": "lease",
+            "holder_id": "dead",
+            "lease_deadline": 1010,
+        }
     )
     now[0] = 1100.0
     with lock.hold("desk", holder_id="alive"):
@@ -240,7 +271,9 @@ Procedure {
 def test_policy_history_from_one_run_governs_the_next_run_of_the_session(tmp_path):
     procedure_path = write_procedure(tmp_path, POLICY_PROCEDURE)
     for _ in range(2):
-        host = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True)
+        host = ShortRunHost(
+            procedure_path, FileStorage(storage_dir=str(tmp_path)), mock_all_agents=True
+        )
         assert host.handle("desk", {}).completed
     policy_events = FileStorage(storage_dir=str(tmp_path)).load_policy_events("desk")
     refund_verdicts = [
@@ -282,10 +315,11 @@ def test_a_policy_changed_between_finished_runs_applies_to_the_next_run(tmp_path
 
 def test_a_policy_changed_while_a_short_run_is_paused_is_still_refused(tmp_path):
     procedure_path = write_procedure(
-        tmp_path, (POLICED_PROCEDURE % "").replace(
+        tmp_path,
+        (POLICED_PROCEDURE % "").replace(
             'State.increment("runs")',
             'State.increment("runs")\n        Procedure.defer({key = "k", resume_at = "2999-01-01T00:00:00Z", reason = "wait"})',
-        )
+        ),
     )
     paused = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
     assert paused.status == "WAITING_FOR_TIME"
@@ -295,7 +329,9 @@ def test_a_policy_changed_while_a_short_run_is_paused_is_still_refused(tmp_path)
             'permit (principal, action, resource);\n@id("extra")\nforbid (principal, action == Tactus::Action::"file.write", resource);',
         )
     )
-    resumed = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    resumed = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle(
+        "desk", {}
+    )
     assert not resumed.completed
 
 
@@ -304,18 +340,30 @@ def test_a_policy_change_between_short_runs_is_reported_once_and_as_between_runs
 
     caplog.set_level(logging.WARNING, logger="tactus.policy")
     procedure_path = write_procedure(tmp_path, POLICED_PROCEDURE % "")
-    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
     procedure_path.write_text(
         POLICED_PROCEDURE
         % '@id("no_file_writes")\nforbid (principal, action == Tactus::Action::"file.write", resource);'
     )
     caplog.clear()
-    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
     first_warnings = [r.getMessage() for r in caplog.records if "Policy warning" in r.getMessage()]
     assert first_warnings and all("since this session's last run" in w for w in first_warnings)
     assert not any("paused" in w for w in first_warnings)
     caplog.clear()
-    assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
     assert not [r for r in caplog.records if "Policy warning" in r.getMessage()]
 
 

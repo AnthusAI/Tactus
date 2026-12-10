@@ -143,9 +143,12 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
         scheduler_role_arn=environment.get(SCHEDULER_ROLE_ARN_ENVIRONMENT_VARIABLE),
         short_run_session=environment.get(SHORT_RUN_SESSION_ENVIRONMENT_VARIABLE, "").lower()
         in ("1", "true", "yes"),
-        saved_history_message_limit=int(environment.get(SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE, "100")),
+        saved_history_message_limit=int(
+            environment.get(SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE, "100")
+        ),
         environment=environment,
-        clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME) or None,
+        clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME)
+        or None,
     )
 
 

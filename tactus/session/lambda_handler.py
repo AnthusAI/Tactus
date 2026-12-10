@@ -104,7 +104,8 @@ def build_handler(
                 unhandled_records = sqs_records[record_index:]
                 return {
                     "batchItemFailures": [
-                        {"itemIdentifier": unhandled["messageId"]} for unhandled in unhandled_records
+                        {"itemIdentifier": unhandled["messageId"]}
+                        for unhandled in unhandled_records
                     ]
                 }
         return {"batchItemFailures": []}
@@ -133,7 +134,9 @@ def build_handler_from_environment(
     return build_handler(
         resolve_procedure_path(environment),
         open_session_table(table_name),
-        clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME),
+        clock_input_name=environment.get(
+            CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME
+        ),
         **host_options,
     )
 

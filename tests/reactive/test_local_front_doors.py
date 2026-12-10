@@ -257,7 +257,16 @@ def test_piped_run_keeps_standard_output_to_outbound_json_lines(procedure_file, 
 
     event_line = json.dumps({"source": "email", "id": "m-1", "from": "ada@example.org"})
     completed = subprocess.run(
-        [sys.executable, "-m", "tactus.cli.app", "run", str(procedure_file), "--reactive", "--events", "-"],
+        [
+            sys.executable,
+            "-m",
+            "tactus.cli.app",
+            "run",
+            str(procedure_file),
+            "--reactive",
+            "--events",
+            "-",
+        ],
         input=event_line + "\n",
         capture_output=True,
         text=True,
@@ -270,9 +279,7 @@ def test_piped_run_keeps_standard_output_to_outbound_json_lines(procedure_file, 
     assert json.loads(output_lines[0])["id"]
 
 
-def test_a_message_queued_before_a_crash_reaches_the_sink_given_at_start(
-    procedure_file, tmp_path
-):
+def test_a_message_queued_before_a_crash_reaches_the_sink_given_at_start(procedure_file, tmp_path):
     from tactus.adapters.file_storage import FileStorage
 
     outbox_directory = tmp_path / "reactive" / "crashed-desk"

@@ -43,9 +43,7 @@ def is_conditional_check_failure(error: Exception) -> bool:
     error_response = getattr(error, "response", None)
     if not isinstance(error_response, dict):
         return False
-    return error_response.get("Error", {}).get(
-        "Code"
-    ) == CONDITIONAL_CHECK_FAILED_CODE
+    return error_response.get("Error", {}).get("Code") == CONDITIONAL_CHECK_FAILED_CODE
 
 
 class DynamoDbSessionLock:

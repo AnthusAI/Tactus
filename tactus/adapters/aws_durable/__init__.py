@@ -17,35 +17,80 @@ from typing import Any as _Any
 _LAZY_EXPORTS = {
     "ApprovalDispatcher": ("tactus.adapters.aws_durable.approval_channel", "ApprovalDispatcher"),
     "ApprovalNotice": ("tactus.adapters.aws_durable.approval_channel", "ApprovalNotice"),
-    "AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES": ("tactus.adapters.aws_durable.errors", "AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES"),
+    "AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES": (
+        "tactus.adapters.aws_durable.errors",
+        "AWS_DURABLE_STEP_PAYLOAD_LIMIT_BYTES",
+    ),
     "DurableAdapterError": ("tactus.adapters.aws_durable.errors", "DurableAdapterError"),
-    "DurableOperationNotSupportedError": ("tactus.adapters.aws_durable.errors", "DurableOperationNotSupportedError"),
-    "DurableProcedureFailedError": ("tactus.adapters.aws_durable.errors", "DurableProcedureFailedError"),
-    "DurableResultNotSerializableError": ("tactus.adapters.aws_durable.errors", "DurableResultNotSerializableError"),
-    "DurableStepPayloadTooLargeError": ("tactus.adapters.aws_durable.errors", "DurableStepPayloadTooLargeError"),
+    "DurableOperationNotSupportedError": (
+        "tactus.adapters.aws_durable.errors",
+        "DurableOperationNotSupportedError",
+    ),
+    "DurableProcedureFailedError": (
+        "tactus.adapters.aws_durable.errors",
+        "DurableProcedureFailedError",
+    ),
+    "DurableResultNotSerializableError": (
+        "tactus.adapters.aws_durable.errors",
+        "DurableResultNotSerializableError",
+    ),
+    "DurableStepPayloadTooLargeError": (
+        "tactus.adapters.aws_durable.errors",
+        "DurableStepPayloadTooLargeError",
+    ),
     "DurableContextScope": ("tactus.adapters.aws_durable.execution_context", "DurableContextScope"),
-    "DurableExecutionContext": ("tactus.adapters.aws_durable.execution_context", "DurableExecutionContext"),
+    "DurableExecutionContext": (
+        "tactus.adapters.aws_durable.execution_context",
+        "DurableExecutionContext",
+    ),
     "create_durable_handler": ("tactus.adapters.aws_durable.handler", "create_durable_handler"),
     "run_procedure_durably": ("tactus.adapters.aws_durable.handler", "run_procedure_durably"),
-    "DynamoDbReactiveStore": ("tactus.adapters.aws_durable.reactive_dynamodb_store", "DynamoDbReactiveStore"),
+    "DynamoDbReactiveStore": (
+        "tactus.adapters.aws_durable.reactive_dynamodb_store",
+        "DynamoDbReactiveStore",
+    ),
     "ForwardResult": ("tactus.adapters.aws_durable.reactive_forwarder", "ForwardResult"),
     "InboxForwarder": ("tactus.adapters.aws_durable.reactive_forwarder", "InboxForwarder"),
-    "lambda_callback_completer": ("tactus.adapters.aws_durable.reactive_forwarder", "lambda_callback_completer"),
-    "create_reactive_durable_handler": ("tactus.adapters.aws_durable.reactive_handler", "create_reactive_durable_handler"),
-    "run_reactive_procedure_durably": ("tactus.adapters.aws_durable.reactive_handler", "run_reactive_procedure_durably"),
+    "lambda_callback_completer": (
+        "tactus.adapters.aws_durable.reactive_forwarder",
+        "lambda_callback_completer",
+    ),
+    "create_reactive_durable_handler": (
+        "tactus.adapters.aws_durable.reactive_handler",
+        "create_reactive_durable_handler",
+    ),
+    "run_reactive_procedure_durably": (
+        "tactus.adapters.aws_durable.reactive_handler",
+        "run_reactive_procedure_durably",
+    ),
     "DurableInbox": ("tactus.adapters.aws_durable.reactive_inbox", "DurableInbox"),
     "StoreBackedOutbox": ("tactus.adapters.aws_durable.reactive_inbox", "StoreBackedOutbox"),
-    "CallableOutboundSink": ("tactus.adapters.aws_durable.reactive_outbound_sinks", "CallableOutboundSink"),
-    "DurableOutboundSink": ("tactus.adapters.aws_durable.reactive_outbound_sinks", "DurableOutboundSink"),
+    "CallableOutboundSink": (
+        "tactus.adapters.aws_durable.reactive_outbound_sinks",
+        "CallableOutboundSink",
+    ),
+    "DurableOutboundSink": (
+        "tactus.adapters.aws_durable.reactive_outbound_sinks",
+        "DurableOutboundSink",
+    ),
     "SqsOutboundSink": ("tactus.adapters.aws_durable.reactive_outbound_sinks", "SqsOutboundSink"),
     "DurableInboxStore": ("tactus.adapters.aws_durable.reactive_store", "DurableInboxStore"),
     "DurableOutboxStore": ("tactus.adapters.aws_durable.reactive_store", "DurableOutboxStore"),
-    "InMemoryReactiveStore": ("tactus.adapters.aws_durable.reactive_store", "InMemoryReactiveStore"),
+    "InMemoryReactiveStore": (
+        "tactus.adapters.aws_durable.reactive_store",
+        "InMemoryReactiveStore",
+    ),
     "StoredInboxEvent": ("tactus.adapters.aws_durable.reactive_store", "StoredInboxEvent"),
     "WakeCallbackRecord": ("tactus.adapters.aws_durable.reactive_store", "WakeCallbackRecord"),
     "CheckpointRequest": ("tactus.adapters.aws_durable.operations", "CheckpointRequest"),
-    "DurableOperationRegistry": ("tactus.adapters.aws_durable.operations", "DurableOperationRegistry"),
-    "build_default_operation_registry": ("tactus.adapters.aws_durable.operations", "build_default_operation_registry"),
+    "DurableOperationRegistry": (
+        "tactus.adapters.aws_durable.operations",
+        "DurableOperationRegistry",
+    ),
+    "build_default_operation_registry": (
+        "tactus.adapters.aws_durable.operations",
+        "build_default_operation_registry",
+    ),
 }
 
 

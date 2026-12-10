@@ -902,6 +902,10 @@ def run(
         param = None
     if not isinstance(task, str):
         task = None
+    if not isinstance(session, str):
+        session = None
+    if not isinstance(session_history_limit, int):
+        session_history_limit = 100
     param = [p for p in (param or []) if p]
     if task and "=" in task and not param:
         # Treat accidental task=value as a param if no explicit params were parsed

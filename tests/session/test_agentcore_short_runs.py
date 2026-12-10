@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from tactus.adapters.agentcore.invocation_handler import create_invocation_handler
 
 COUNTING_PROCEDURE = """
@@ -33,8 +31,7 @@ def test_the_runtime_stamps_the_time_into_the_input_when_the_invocation_has_none
     from datetime import datetime, timezone
 
     procedure_path = tmp_path / "clock.tac"
-    procedure_path.write_text(
-        """
+    procedure_path.write_text("""
 Procedure {
     input = { now_epoch = field.number{required = true}, kind = field.string{default = "tick"} },
     output = { seen = field.number{required = true} },
@@ -42,8 +39,7 @@ Procedure {
         return { seen = input.now_epoch }
     end
 }
-"""
-    )
+""")
     handler = create_invocation_handler(
         procedure_path,
         runtime_options={"short_run_session": True},
@@ -52,5 +48,7 @@ Procedure {
     )
     scheduled_tick = handler.invoke({"input": {"kind": "tick"}}, "session-a")
     explicit_time = handler.invoke({"input": {"kind": "tick", "now_epoch": 5}}, "session-a")
-    assert scheduled_tick["result"]["seen"] == int(datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc).timestamp())
+    assert scheduled_tick["result"]["seen"] == int(
+        datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc).timestamp()
+    )
     assert explicit_time["result"]["seen"] == 5

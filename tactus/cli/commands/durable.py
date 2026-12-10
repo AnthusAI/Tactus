@@ -179,7 +179,9 @@ def runs_command(
 ):
     """List executions still in flight, with the version (code and policy) each will resume on."""
     current_version, runs = runs_with_current_version(lambda_client(region), function_name, alias)
-    console.print_json(json.dumps({"alias": alias, "current_version": current_version, "runs": runs}))
+    console.print_json(
+        json.dumps({"alias": alias, "current_version": current_version, "runs": runs})
+    )
     older = [run for run in runs if not run["on_current_version"]]
     if older:
         console.print(

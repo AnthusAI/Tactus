@@ -48,13 +48,21 @@ class DurableRunsClient:
         if Marker is None:
             return {
                 "DurableExecutions": [
-                    {"DurableExecutionName": "old", "DurableExecutionArn": base.format(v="1", n="old"), "Status": "RUNNING"}
+                    {
+                        "DurableExecutionName": "old",
+                        "DurableExecutionArn": base.format(v="1", n="old"),
+                        "Status": "RUNNING",
+                    }
                 ],
                 "NextMarker": "m",
             }
         return {
             "DurableExecutions": [
-                {"DurableExecutionName": "new", "DurableExecutionArn": base.format(v="2", n="new"), "Status": "RUNNING"}
+                {
+                    "DurableExecutionName": "new",
+                    "DurableExecutionArn": base.format(v="2", n="new"),
+                    "Status": "RUNNING",
+                }
             ]
         }
 
@@ -77,6 +85,8 @@ def test_stop_runs_stops_only_the_runs_on_older_versions(monkeypatch):
 
     client = DurableRunsClient()
     monkeypatch.setattr(durable, "lambda_client", lambda region: client)
-    result = CliRunner().invoke(durable.app, ["stop-runs", "--function", "desk", "--older-than-alias", "--yes"])
+    result = CliRunner().invoke(
+        durable.app, ["stop-runs", "--function", "desk", "--older-than-alias", "--yes"]
+    )
     assert result.exit_code == 0, result.output
     assert len(client.stopped) == 1 and ":desk:1/" in client.stopped[0]

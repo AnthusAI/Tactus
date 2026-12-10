@@ -4,7 +4,9 @@ from pathlib import Path
 from tactus.session.lambda_handler import build_handler, build_handler_from_environment
 from tests.session.support import FakeSessionTable
 
-SUPPORT_AGENT_PATH = Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+SUPPORT_AGENT_PATH = (
+    Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+)
 
 
 def sqs_record(message_id, session_id, procedure_input):
@@ -26,9 +28,16 @@ def email_input(identifier):
 
 def test_a_batch_of_events_runs_in_order_and_fills_in_the_clock():
     table = FakeSessionTable()
-    handler = build_handler(SUPPORT_AGENT_PATH, table, clock=lambda: 1700000000, mock_all_agents=True)
+    handler = build_handler(
+        SUPPORT_AGENT_PATH, table, clock=lambda: 1700000000, mock_all_agents=True
+    )
     response = handler(
-        {"Records": [sqs_record("a", "desk", email_input("m-1")), sqs_record("b", "desk", email_input("m-1"))]},
+        {
+            "Records": [
+                sqs_record("a", "desk", email_input("m-1")),
+                sqs_record("b", "desk", email_input("m-1")),
+            ]
+        },
         None,
     )
     assert response == {"batchItemFailures": []}
@@ -40,7 +49,9 @@ def test_a_batch_of_events_runs_in_order_and_fills_in_the_clock():
 def test_a_later_invocation_continues_the_same_session():
     table = FakeSessionTable()
     clock_seconds = [1700000000]
-    handler = build_handler(SUPPORT_AGENT_PATH, table, clock=lambda: clock_seconds[0], mock_all_agents=True)
+    handler = build_handler(
+        SUPPORT_AGENT_PATH, table, clock=lambda: clock_seconds[0], mock_all_agents=True
+    )
     handler({"session_id": "desk", "input": email_input("m-1")}, None)
     clock_seconds[0] = 1700009999
     tick_outcome = handler({"session_id": "desk", "input": {"kind": "tick"}}, None)
@@ -49,7 +60,9 @@ def test_a_later_invocation_continues_the_same_session():
 
 def test_a_failing_message_and_every_later_message_in_the_batch_are_reported_for_redelivery():
     table = FakeSessionTable()
-    handler = build_handler(SUPPORT_AGENT_PATH, table, clock=lambda: 1700000000, mock_all_agents=True)
+    handler = build_handler(
+        SUPPORT_AGENT_PATH, table, clock=lambda: 1700000000, mock_all_agents=True
+    )
     response = handler(
         {
             "Records": [
@@ -78,7 +91,9 @@ def test_model_key_is_read_from_the_configured_secret_when_not_already_set():
     from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 
     environment = {"TACTUS_MODEL_KEY_SECRET_ID": "my/secret"}
-    load_model_key_from_secret_when_configured(environment, secret_reader=lambda secret_id: f"key-for-{secret_id}")
+    load_model_key_from_secret_when_configured(
+        environment, secret_reader=lambda secret_id: f"key-for-{secret_id}"
+    )
     assert environment["OPENAI_API_KEY"] == "key-for-my/secret"
 
 

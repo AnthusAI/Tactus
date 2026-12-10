@@ -202,7 +202,9 @@ def check_operator_policy(procedure_paths: Sequence[Path], operator_policy_file:
         raise PackagingError(f"operator policy file not found: {operator_policy_file}")
     for procedure_path in procedure_paths:
         inspected = asyncio.run(
-            inspect_procedure_policy(Path(procedure_path), operator_policy_file=operator_policy_file)
+            inspect_procedure_policy(
+                Path(procedure_path), operator_policy_file=operator_policy_file
+            )
         )
         if inspected.error is not None:
             raise PackagingError(str(inspected.error))

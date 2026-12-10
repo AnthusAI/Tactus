@@ -96,6 +96,7 @@ def tool_calls_saved_with_turn(tool_calls: list) -> list:
             saved.append({"name": call.name, "args": {}, "result": None})
     return saved
 
+
 DEFAULT_MAX_TOOL_FOLLOWUP_ROUNDS = 16
 
 

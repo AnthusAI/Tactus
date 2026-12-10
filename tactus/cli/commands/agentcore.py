@@ -229,7 +229,9 @@ def readable_timestamp(timestamp) -> str:
     from datetime import datetime, timezone
 
     try:
-        return datetime.fromtimestamp(int(timestamp), tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+        return datetime.fromtimestamp(int(timestamp), tz=timezone.utc).strftime(
+            "%Y-%m-%d %H:%M:%SZ"
+        )
     except (TypeError, ValueError, OverflowError, OSError):
         return str(timestamp)
 
@@ -317,8 +319,10 @@ def logs_command(
         for page in paginator.paginate(**request):
             for log_event in page.get("events", []):
                 message = log_event.get("message", "").rstrip()
-                if session and session not in message and session not in log_event.get(
-                    "logStreamName", ""
+                if (
+                    session
+                    and session not in message
+                    and session not in log_event.get("logStreamName", "")
                 ):
                     continue
                 console.print(message, markup=False, highlight=False)
@@ -349,6 +353,8 @@ def stop_session_command(
     try:
         client.stop_runtime_session(agentRuntimeArn=record.runtime_arn, runtimeSessionId=session)
     except client.exceptions.ResourceNotFoundException:
-        console.print(f"Session {session} is not running; its next invocation uses the current code.")
+        console.print(
+            f"Session {session} is not running; its next invocation uses the current code."
+        )
         return
     console.print(f"Stopped session {session}. Its next invocation starts on the current code.")

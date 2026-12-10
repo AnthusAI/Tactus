@@ -316,8 +316,12 @@ class AgentCoreDeployer:
             record.code_key = None
         # Only the deployment that created the bucket may delete it, and only when it is empty.
         # Other deployments that share a bucket they found keep it.
-        if record.bucket and record.bucket_created and attempt(
-            "delete empty bucket", lambda: self._delete_bucket_if_ours_and_empty(record.bucket)
+        if (
+            record.bucket
+            and record.bucket_created
+            and attempt(
+                "delete empty bucket", lambda: self._delete_bucket_if_ours_and_empty(record.bucket)
+            )
         ):
             record.bucket = None
         if failures:

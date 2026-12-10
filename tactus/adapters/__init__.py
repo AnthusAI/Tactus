@@ -2,7 +2,6 @@
 Tactus adapters - Built-in implementations of Tactus protocols.
 """
 
-
 # Legacy HITL handler (maintained for backward compatibility)
 
 # New control loop architecture
