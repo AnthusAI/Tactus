@@ -246,6 +246,6 @@ def test_policy_history_from_one_run_governs_the_next_run_of_the_session(tmp_pat
     refund_verdicts = [
         event["verdicts_by_layer"]["author"]
         for event in policy_events
-        if event["action_name"] == "refund" and event["kind"] == "request"
+        if event.get("action_name") == "refund" and event.get("kind") == "request"
     ]
     assert refund_verdicts == ["allow", "deny"]
