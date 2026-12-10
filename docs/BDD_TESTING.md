@@ -270,7 +270,7 @@ Here's a complete example combining mocks with BDD specifications:
 
 ```lua
 -- Tool definitions
-done = tactus.done
+local done = require("tactus.tools.done")
 
 weather = Tool {
     description = "Get current weather",
@@ -401,7 +401,7 @@ See `examples/71-mocking-static.tac` and `examples/72-mocking-conditional.tac` f
 ## Quick Example
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 
 researcher = Agent {

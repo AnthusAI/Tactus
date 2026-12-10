@@ -102,7 +102,7 @@ Most frameworks scatter agent logic across Python classes, decorators, YAML file
 Tactus takes a different approach: **the entire agent definition is a single, readable file.**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
@@ -263,7 +263,7 @@ Agent programming inverts this: give an agent tools, describe the goal, let inte
 But to run this autonomously, you need more than a prompt: you need bounded autonomy (tool + context control), durability, HITL, and tests. Tactus is the language for making “give an agent a tool” workflows reliable.
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 file_contact = mcp.contacts.file_contact
 
 importer = Agent {
@@ -317,7 +317,7 @@ mcp_servers:
 Tools from MCP servers are accessed via the `mcp` namespace:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 score_info = mcp.primus.score_info
 read_file = mcp.filesystem.read_file
 
@@ -333,7 +333,7 @@ Define tools directly in your `.tac` file—no external servers required:
 **Individual tools:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 calculate_tip = Tool {
   description = "Calculate tip amount for a bill",
@@ -354,7 +354,7 @@ assistant = Agent {
 **Grouped toolsets:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 math_tools = Toolset {
   type = "lua",
@@ -372,7 +372,7 @@ calculator = Agent {
 **Inline agent tools:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 text_processor = Agent {
   inline_tools = {
@@ -461,7 +461,7 @@ pip install tactus
 Create `hello.tac`:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 greeter = Agent {
   provider = "openai",
@@ -492,20 +492,30 @@ Procedure {
 Specification([[
 Feature: Greeting
   Scenario: Agent greets and completes
+    Given the agent "greeter" calls tool "done" with args {"reason": "Hello, World!"}
     When the greeter agent takes turns
     Then the done tool should be called exactly once
     And the procedure should complete successfully
 ]])
 ```
 
-**Run it:**
+**Test it without a model or an API key:**
+
+```bash
+tactus test hello.tac --mock
+```
+
+In mock mode no model is called. The `Given the agent "greeter" calls tool ...` line tells the test what the mocked agent does on its turn.
+
+**Run it with a real model:**
 
 ```bash
 export OPENAI_API_KEY=your-key
-tactus run hello.tac
+tactus run hello.tac              # needs Docker
+tactus run hello.tac --no-sandbox # runs directly on your machine
 ```
 
-**Test it:**
+**Test it against the real model:**
 
 ```bash
 tactus test hello.tac
@@ -542,7 +552,7 @@ Tactus gives you fine-grained control over what tools an agent has access to on 
 **The Pattern:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
@@ -772,6 +782,7 @@ Score 0.0 otherwise.
 **Key characteristics:**
 - Uses Pydantic AI Evals framework
 - Runs with `tactus eval`
+- Needs the evaluations extra: `pip install "tactus[evals]"`
 - Uses real LLM calls (not mocked)
 - Probabilistic: same input → potentially different outputs
 - Slower: makes actual API calls
@@ -977,7 +988,7 @@ Use different models and providers for different tasks within the same workflow.
 **Mix models for different capabilities:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 
 researcher = Agent {
@@ -998,7 +1009,7 @@ summarizer = Agent {
 **Mix providers (OpenAI + Bedrock):**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 openai_analyst = Agent {
   provider = "openai",
@@ -1018,7 +1029,7 @@ bedrock_reviewer = Agent {
 **Configure model-specific parameters:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 creative_writer = Agent {
   provider = "openai",
@@ -1179,7 +1190,7 @@ Every message has a classification that determines visibility:
 **Filter conversation history per agent:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 

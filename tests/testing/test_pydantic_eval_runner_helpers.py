@@ -33,4 +33,4 @@ def test_create_evaluators_skips_failures(monkeypatch, tmp_path):
 
     evaluators = runner._create_evaluators()
 
-    assert evaluators == ["ok:pass"]
+    assert [evaluator.output_evaluator for evaluator in evaluators] == ["ok:pass"]

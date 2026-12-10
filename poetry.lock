@@ -5899,7 +5899,7 @@ description = "Framework for evaluating stochastic code execution, especially co
 optional = true
 python-versions = ">=3.10"
 groups = ["main"]
-markers = "extra == \"dev\""
+markers = "extra == \"dev\" or extra == \"evals\""
 files = [
     {file = "pydantic_evals-1.56.0-py3-none-any.whl", hash = "sha256:d1efb410c97135aabd2a22453b10c981b2b9851985e9354713af67ae0973b7a9"},
     {file = "pydantic_evals-1.56.0.tar.gz", hash = "sha256:206635107127af6a3ee4b1fc8f77af6afb14683615a2d6b3609f79467c1c0d28"},
@@ -8775,6 +8775,7 @@ dev = ["aiohttp", "antlr4-tools", "aws-durable-execution-sdk-python-testing", "b
 discord = ["discord.py"]
 docs = ["markdown"]
 email = ["aiosmtplib"]
+evals = ["pydantic-evals"]
 files = ["h5py", "openpyxl", "pyarrow", "pypdf"]
 hf = ["datasets", "torch", "transformers"]
 ide = ["behave", "flask", "flask-cors", "gherkin-official", "nanoid"]
@@ -8787,4 +8788,4 @@ slack = ["slack-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.14"
-content-hash = "397ae297c4794bc0e79b7fcd3e316ee2e38d3bd777bbe338e57225aa2609b21c"
+content-hash = "27fcd16a3b96e44f912c3cdeaa9a5129dac211da68acad57da749edbdda7552a"

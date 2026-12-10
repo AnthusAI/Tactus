@@ -9,6 +9,9 @@ on:
   pull_request:
     branches:
       - main
+      # git-flow sends every change to develop first, so quality checks run there too.
+      # The release and desktop jobs stay gated on pushes to main.
+      - develop
 
 concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}

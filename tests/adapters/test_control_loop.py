@@ -1280,3 +1280,21 @@ def test_control_loop_adapter_request_interaction_without_optional_methods():
     )
 
     assert response.value == "ok"
+
+
+def test_parse_iso_8601_timestamp_accepts_trailing_z_and_offsets():
+    from tactus.adapters.control_loop import parse_iso_8601_timestamp
+
+    expected_timestamp = datetime(2024, 1, 1, tzinfo=timezone.utc)
+
+    assert parse_iso_8601_timestamp("2024-01-01T00:00:00Z") == expected_timestamp
+    assert parse_iso_8601_timestamp("2024-01-01T00:00:00+00:00") == expected_timestamp
+    assert parse_iso_8601_timestamp("2024-01-01T00:00:00") == datetime(2024, 1, 1)
+
+
+def test_control_loop_does_not_depend_on_undeclared_dateutil():
+    import inspect
+
+    import tactus.adapters.control_loop as control_loop_module
+
+    assert "dateutil" not in inspect.getsource(control_loop_module)

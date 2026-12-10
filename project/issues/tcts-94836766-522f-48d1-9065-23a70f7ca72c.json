@@ -3,16 +3,24 @@
   "title": "Pull requests into develop get no CI",
   "description": "The workflow triggers only on PRs to main although git-flow sends every change to develop first. Add a ci.yml that runs on every PR and push.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 0,
   "assignee": null,
   "creator": null,
   "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "a77c00cf-6660-4f47-ae6f-8936e7f261c9",
+      "author": "unknown",
+      "text": "Fixed on branch claude/project-thread-5wg0z6: release.yml now runs quality checks on pull requests into develop. Release and desktop jobs stay gated on pushes to main.",
+      "created_at": "2026-12-10T21:21:07.697908Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:04.238190Z",
-  "updated_at": "2026-12-10T19:45:04.238549Z",
+  "updated_at": "2026-12-10T21:21:07.707339Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

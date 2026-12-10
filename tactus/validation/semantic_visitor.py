@@ -16,6 +16,9 @@ from tactus.core.registry import RegistryBuilder, ValidationMessage
 logger = logging.getLogger(__name__)
 
 
+EVALUATOR_BUILDER_NAMES = frozenset({"equals_expected", "min_length", "contains"})
+
+
 class TactusDSLVisitor(LuaParserVisitor):
     """
     Walks ANTLR parse tree and recognizes DSL patterns.
@@ -1057,6 +1060,20 @@ class TactusDSLVisitor(LuaParserVisitor):
             # field.string{required = true, ...}
             if len(function_name_tokens) >= 2 and function_name_tokens[0] == "field":
                 field_type = function_name_tokens[-1]
+
+                # field.contains{...}, field.min_length{...} and field.equals_expected{} are
+                # evaluator builders, not schema fields: keep every option they were given.
+                if field_type in EVALUATOR_BUILDER_NAMES:
+                    evaluator_definition = {"type": field_type}
+                    if function_call_context.args():
+                        evaluator_arguments = function_call_context.args(0)
+                        if evaluator_arguments.tableconstructor():
+                            evaluator_options = self._parse_table_constructor(
+                                evaluator_arguments.tableconstructor()
+                            )
+                            if isinstance(evaluator_options, dict):
+                                evaluator_definition.update(evaluator_options)
+                    return evaluator_definition
 
                 # Default field definition
                 field_def = {"type": field_type, "required": False}
