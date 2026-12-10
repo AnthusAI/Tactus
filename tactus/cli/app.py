@@ -735,6 +735,20 @@ def run(
         "--outbound-file",
         help="With --reactive: also append every dispatched outbound message to this file.",
     ),
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        help=(
+            "Run as one short run of a named session. Runs with the same session name share "
+            "State and each agent's saved conversation history, kept in file storage, and each "
+            "run starts with fresh checkpoints unless the previous run paused."
+        ),
+    ),
+    session_history_limit: int = typer.Option(
+        100,
+        "--session-history-limit",
+        help="With --session: the most recent messages saved per agent between runs.",
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -894,6 +908,9 @@ def run(
                 f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
             )
             context = _prompt_for_inputs(console, input_schema, context)
+
+    if session and storage == "memory":
+        storage = "file"
 
     # Setup storage backend
     if storage == "memory":
@@ -1064,7 +1081,7 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = f"cli-{workflow_file.stem}"
+    procedure_id = session if session else f"cli-{workflow_file.stem}"
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
@@ -1124,6 +1141,8 @@ def run(
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
+        short_run_session=bool(session),
+        saved_history_message_limit=session_history_limit,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
