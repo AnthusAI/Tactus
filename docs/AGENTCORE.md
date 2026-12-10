@@ -95,6 +95,8 @@ What each command does:
 | `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. |
 | `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket if it is empty and was tagged by Tactus. It is safe to run twice. |
 
+Add `--short-run-session` to `deploy` to run a reactive agent from short runs: every invocation of a runtime session becomes one short run, and the session keeps its State, conversation history and policy history between invocations in AgentCore Memory. See [Reactive agents from short runs](REACTIVE_AGENTS.md#agentcore-the-default-aws-host-for-agents). It sets `TACTUS_SHORT_RUN_SESSION=true` in the runtime's environment, and `TACTUS_SAVED_HISTORY_MESSAGE_LIMIT` (default 100) bounds the saved messages per agent.
+
 Notes:
 
 - `--arch` is `arm64` (the default) or `x86_64`. It selects the wheels and sets the runtime's CPU architecture, which cannot change after the runtime is created. The procedure is the same for both. Arm64 costs about 15% less per hour.

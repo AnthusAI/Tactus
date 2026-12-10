@@ -20,8 +20,10 @@ If you are new, start with the quick references and runnable examples first.
 - Policy:
   - `docs/POLICY.md` (Dogwood policy on every agent-caused action, author and operator layers)
   - `docs/POLICY_VOCABULARY.md` (design note: the names policies are written against)
-- Reactive procedures:
-  - `docs/REACTIVE_PROCEDURES.md` (planned: always-on procedures driven by events, timers and an outbox)
+- Reactive agents and where to run them:
+  - `docs/CHOOSING_A_HOST.md` (host, durability and reactive agents are separate choices; start here)
+  - `docs/REACTIVE_AGENTS.md` (reactive agents built from short runs that share a session: local, plain Lambda, AgentCore)
+  - `docs/REACTIVE_PROCEDURES.md` (the always-on option: one process that runs `On.event` rules, with timers and an outbox)
 - Durability:
   - `docs/DURABILITY.md` (checkpoint/replay design; includes historical snippets, but links to canonical patterns)
   - `docs/DURABLE_LAMBDA.md` (running a procedure as an AWS Lambda durable function: usage, quotas, deploy, approve, teardown)
