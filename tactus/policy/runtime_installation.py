@@ -338,6 +338,7 @@ def install_policy_layers_on_agents(
     procedure_identifier_for_history: Optional[str] = None,
     run_identifier_for_history: Optional[str] = None,
     accept_changed_policy: bool = False,
+    policy_changes_are_between_runs: bool = False,
     procedure_code_toolsets: Sequence[Any] = (),
     additional_action_groups_by_tool_name: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> Optional[Any]:
@@ -363,6 +364,7 @@ def install_policy_layers_on_agents(
         procedure_identifier_for_history=procedure_identifier_for_history,
         run_identifier_for_history=run_identifier_for_history,
         accept_changed_policy=accept_changed_policy,
+        policy_changes_are_between_runs=policy_changes_are_between_runs,
     )
     if layered_decision_point is None:
         return None
@@ -387,6 +389,7 @@ def install_policy_layers_for_actions(
     procedure_identifier_for_history: Optional[str] = None,
     run_identifier_for_history: Optional[str] = None,
     accept_changed_policy: bool = False,
+    policy_changes_are_between_runs: bool = False,
 ) -> Optional[Any]:
     caller_layer_decision_points = (
         list(caller_policy_decision_point.layer_decision_points)
@@ -506,6 +509,7 @@ def install_policy_layers_for_actions(
                 fingerprints_by_layer=fingerprints_by_layer,
                 source_labels_by_layer=source_labels_by_layer,
                 accept_changed_policy=accept_changed_policy,
+                policy_changes_are_between_runs=policy_changes_are_between_runs,
             )
         else:
             policy_history_journal.check_and_record_fingerprints(

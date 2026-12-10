@@ -317,18 +317,20 @@ class TactusRuntime:
         if self.lua_sandbox is not None:
             self.lua_sandbox.register_python_module(name, module)
 
+    def _policy_changes_are_between_runs(self) -> bool:
+        """True for a short-run session whose previous run finished: nothing is resuming."""
+        if not self.short_run_session or self.execution_context is None:
+            return False
+        status = getattr(self.execution_context.metadata, "status", "") or ""
+        return not status.startswith("WAITING")
+
     def _accepts_changed_policy(self) -> bool:
         """A changed policy is refused only for a run that resumes from a pause.
 
         A short-run session whose previous run finished is not paused: its next run starts
         fresh, so it runs under the policy deployed now (the history still counts).
         """
-        if self.accept_changed_policy:
-            return True
-        if not self.short_run_session or self.execution_context is None:
-            return False
-        status = getattr(self.execution_context.metadata, "status", "") or ""
-        return not status.startswith("WAITING")
+        return self.accept_changed_policy or self._policy_changes_are_between_runs()
 
     def _begin_short_run(self) -> None:
         """Start one short run of a session: fresh checkpoints, saved conversation restored."""
@@ -1278,6 +1280,7 @@ class TactusRuntime:
                 procedure_identifier_for_history=self.procedure_id,
                 run_identifier_for_history=self.run_id,
                 accept_changed_policy=self._accepts_changed_policy(),
+                policy_changes_are_between_runs=self._policy_changes_are_between_runs(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
             )

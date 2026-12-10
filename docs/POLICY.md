@@ -453,7 +453,7 @@ Policy error in examples/83-policy-history-across-a-pause.tac:
   --accept-changed-policy to resume under the new policy.
 ```
 
-A short-run session is different between runs: once a run has finished, the next event starts a new run, so it runs under the policy deployed now without the flag, and the session's saved history still counts toward rules such as `one_refund_per_order_per_day`. Only a short run that paused (waiting for a person or a time) and resumes is refused.
+A short-run session is different between runs: once a run has finished, the next event starts a new run, so it runs under the policy deployed now without the flag, and the session's saved history still counts toward rules such as `one_refund_per_order_per_day`. Only a short run that paused (waiting for a person or a time) and resumes is refused. The first run under the new policy logs one warning per changed layer ("changed since this session's last run") and one for each saved decision the new policy would have made differently; later runs do not repeat them.
 
 To resume anyway, pass `--accept-changed-policy` to `tactus run`, or `accept_changed_policy=True` to `TactusRuntime`. Tactus then applies the new rules to the recorded history and logs a warning for every recorded decision the new policy would have made differently, for example:
 
