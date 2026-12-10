@@ -78,18 +78,37 @@ def test_non_callable_approval_handler_is_rejected():
         resolve_approval_handler(f"{handler_notice_recorder.__name__}:RECORDED_NOTICES")
 
 
-def test_handler_attribute_is_built_lazily_from_the_environment(procedure_file, monkeypatch):
+def test_handler_builds_tactus_on_first_invocation_and_caches_it(procedure_file, monkeypatch):
     monkeypatch.setattr(lambda_handler_module, "_cached_handler", None)
     monkeypatch.delenv(PROCEDURE_PATH_ENVIRONMENT_VARIABLE, raising=False)
+    assert callable(lambda_handler_module.handler)
     with pytest.raises(LambdaHandlerConfigurationError):
-        lambda_handler_module.handler
+        lambda_handler_module.handler({}, None)
 
     monkeypatch.setenv(PROCEDURE_PATH_ENVIRONMENT_VARIABLE, str(procedure_file))
-    built_handler = lambda_handler_module.handler
+    built_handler = lambda_handler_module.environment_configured_handler()
     assert callable(built_handler)
-    assert lambda_handler_module.handler is built_handler
-    with pytest.raises(AttributeError):
-        lambda_handler_module.not_a_real_attribute
+    assert lambda_handler_module.environment_configured_handler() is built_handler
+
+
+def test_importing_the_lambda_entry_points_does_not_load_the_tactus_runtime():
+    import subprocess
+    import sys
+
+    probe = (
+        "import sys\n"
+        "import tactus.adapters.aws_durable.lambda_handler as plain\n"
+        "import tactus.adapters.aws_durable.reactive_lambda_handler as reactive\n"
+        "import tactus.adapters.aws_durable.reactive_forwarder\n"
+        "import tactus.adapters.aws_durable.reactive_dynamodb_store\n"
+        "assert callable(plain.handler) and callable(reactive.handler)\n"
+        "print('tactus.core.runtime' in sys.modules)\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, timeout=120
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "False"
 
 
 def test_environment_configured_handler_runs_procedure_and_delivers_notices_to_the_hook(

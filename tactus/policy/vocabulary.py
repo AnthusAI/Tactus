@@ -24,6 +24,9 @@ WEB_ACTION_GROUP = "Web"
 HOST_ACTION_GROUP = "Host"
 COMMAND_ACTION_GROUP = "Command"
 PYTHON_FUNCTION_ACTION_GROUP = "PythonFunction"
+EVENT_ACTION_GROUP = "Event"
+TIMER_ACTION_GROUP = "Timer"
+OUTBOX_ACTION_GROUP = "Outbox"
 RESERVED_ACTION_GROUPS = (
     TOOL_ACTION_GROUP,
     MCP_TOOL_ACTION_GROUP,
@@ -35,6 +38,9 @@ RESERVED_ACTION_GROUPS = (
     HOST_ACTION_GROUP,
     COMMAND_ACTION_GROUP,
     PYTHON_FUNCTION_ACTION_GROUP,
+    EVENT_ACTION_GROUP,
+    TIMER_ACTION_GROUP,
+    OUTBOX_ACTION_GROUP,
 )
 DECLARED_ACTION_GROUPS = RESERVED_ACTION_GROUPS
 OPERATOR_PERMIT_REQUIRED_ACTION_GROUPS = (COMMAND_ACTION_GROUP, PYTHON_FUNCTION_ACTION_GROUP)
@@ -46,6 +52,9 @@ FILE_READ_ACTION = "file.read"
 FILE_WRITE_ACTION = "file.write"
 WEB_ACTIONS = ("web.search", "web.synthesize", "web.research")
 HOST_CALL_ACTION = "host.call"
+EVENT_RECEIVE_ACTION = "event.receive"
+TIMER_FIRE_ACTION = "timer.fire"
+OUTBOX_SEND_ACTION = "outbox.send"
 HUMAN_INTERACTION_KINDS = (
     "approve",
     "input",
@@ -367,6 +376,28 @@ def built_in_action_declarations() -> list[PolicyToolDeclaration]:
             FILE_WRITE_ACTION, string_fields_schema("path"), (FILE_ACTION_GROUP,)
         ),
         PolicyToolDeclaration(HOST_CALL_ACTION, string_fields_schema("name"), (HOST_ACTION_GROUP,)),
+        PolicyToolDeclaration(
+            EVENT_RECEIVE_ACTION,
+            string_fields_schema("source", "kind", "id"),
+            (EVENT_ACTION_GROUP,),
+        ),
+        PolicyToolDeclaration(
+            TIMER_FIRE_ACTION, string_fields_schema("name", "kind"), (TIMER_ACTION_GROUP,)
+        ),
+        PolicyToolDeclaration(
+            OUTBOX_SEND_ACTION,
+            {
+                "properties": {
+                    "channel": {"type": "string"},
+                    "id": {"type": "string"},
+                    "to": {"type": "string"},
+                    "subject": {"type": "string"},
+                    "body_length": {"type": "integer"},
+                },
+                "additionalProperties": True,
+            },
+            (OUTBOX_ACTION_GROUP,),
+        ),
         *[
             PolicyToolDeclaration(
                 web_action, string_fields_schema("provider", "query"), (WEB_ACTION_GROUP,)

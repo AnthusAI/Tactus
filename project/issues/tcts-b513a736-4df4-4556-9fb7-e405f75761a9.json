@@ -3,7 +3,7 @@
   "title": "Dogwood policy governs events, timers, and paced outbox sends with window-pruned history",
   "description": "Intent: As an operator running an always-on reactive procedure for months, I want event.receive, timer.fire, and dispatch-time outbox.send governed by Dogwood policy with temporal history pruned safely to the policy's longest within window.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -25,14 +25,14 @@
     }
   ],
   "created_at": "2026-12-09T05:13:26.812485Z",
-  "updated_at": "2026-12-09T05:13:26.853866Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:22:54.072828Z",
+  "closed_at": "2026-12-09T12:22:54.072456Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "antigravity",
     "model": "Gemini 4 Carbon (Medium)",
     "name": "Antigravity"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

@@ -60,11 +60,19 @@ def test_module_to_strategy(agent):
         agent._module_to_strategy("Nope")
 
 
-def test_prediction_to_value_json(agent):
+def test_prediction_to_value_json_with_a_declared_output_schema():
+    agent = DSPyAgentHandle(name="tester", output_schema={"a": {"type": "number"}})
     prediction = dspy.Prediction(response='{"a": 1}')
     wrapped = TactusPrediction(prediction)
 
     assert agent._prediction_to_value(wrapped) == {"a": 1}
+
+
+def test_a_reply_that_looks_like_json_stays_text_without_a_declared_output_schema(agent):
+    prediction = dspy.Prediction(response='{"reply_body": "Hi"}')
+    wrapped = TactusPrediction(prediction)
+
+    assert agent._prediction_to_value(wrapped) == '{"reply_body": "Hi"}'
 
 
 def test_prediction_to_value_multi_field(agent):

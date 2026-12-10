@@ -1,0 +1,28 @@
+{
+  "id": "tcts-60fd80b5-837a-4c17-b9a9-ca03f2d87e49",
+  "title": "Create least-privilege IAM roles for the AgentCore adapter",
+  "description": "Deployer and runtime execution roles, permissions found by removing each one and testing, denial checks, exact policy JSON documented. Verified on real AWS with the deployer role only.",
+  "type": "task",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "1d108e76-2fe6-40c5-914a-1ca5880bcf55",
+      "author": "unknown",
+      "text": "Roles tactus-agentcore-runtime-execution and tactus-agentcore-deployer exist in 712236451410 us-east-2. Every permission was tested by removal; policies saved in docs/agentcore-iam/. Runtime role needs only logs and CreateEvent/ListEvents on the memory; the deployer does the rest.",
+      "created_at": "2026-12-09T21:50:54.003820Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T21:26:38.521623Z",
+  "updated_at": "2026-12-09T21:50:57.988305Z",
+  "closed_at": "2026-12-09T21:50:57.988000Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

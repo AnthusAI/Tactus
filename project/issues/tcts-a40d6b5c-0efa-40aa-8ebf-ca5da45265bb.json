@@ -3,7 +3,7 @@
   "title": "B6: Local embedding example service",
   "description": "Intent: Prove the Python embedding front door (`tactus.start`, `running.send`, host pre-filtering, `running.on_outbound`, `running.stop`) inside a realistic local webhook host service outside Tactus core.\n\nImplements specs in: tcts-ef7b89, tcts-f7f81c\n\nDeliverables:\n1. Small standalone Python HTTP/webhook service example (e.g. in AnthusAI/Tactus-examples under `08-event-driven/` or `examples/` companion folder, keeping core `tactus/` clean):\n   - Starts `86-reactive-refund-desk.tac` via `tactus.start(...)`.\n   - Demonstrates optional host-side pre-filtering using the serialized inspectable rule matchers from B3 before forwarding webhook payloads into `running.send(...)`.\n   - Subscribes to paced outbound messages via `running.on_outbound(...)` and shuts down cleanly on SIGINT/SIGTERM via `running.stop()`.\n2. Automated end-to-end integration test exercising webhook POST -> rule match -> mocked/live agent handler -> paced outbox callback -> graceful shutdown.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -23,16 +23,29 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "c1ccd0bb-a929-4825-9fe5-5d35b4402dca",
+      "author": "unknown",
+      "text": "Delivered examples/embedding webhook service + README, tests/reactive/test_refund_desk_embedding_example.py (9 tests), example 86 runnable and in manifest, Specifications rewritten to built-in rule-matching steps, fixed undefined-step bug in behave step generation. Note: the end-to-end handler is Lua (example has no Agent), so no mocked agent was needed.",
+      "created_at": "2026-12-09T12:21:46.111063Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-09T02:11:12.213873Z",
-  "updated_at": "2026-12-09T05:14:24.544521Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:21:46.746299Z",
+  "closed_at": "2026-12-09T12:21:46.745822Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

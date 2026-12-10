@@ -119,6 +119,9 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | procedure code writes a file | `Tactus::Action::"file.write"` | `"File"` | `path` |
 | procedure code searches or researches the web | `Tactus::Action::"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
 | procedure code calls a host function | `Tactus::Action::"host.call"` | `"Host"` | `name` |
+| a reactive procedure accepts an event | `Tactus::Action::"event.receive"` | `"Event"` | `source`, `kind`, `id` |
+| a reactive procedure's timer or silence rule is about to fire | `Tactus::Action::"timer.fire"` | `"Timer"` | `name`, `kind` (`"timer"` or `"silence"`) |
+| a reactive procedure's outbox is about to dispatch a message | `Tactus::Action::"outbox.send"` | `"Outbox"` | `channel`, `id`, `to`, `subject`, `body_length` |
 
 A tool declared with `use = "cli.<program>"` runs a program, and one declared with `use = "plugin.<module>.<function>"` imports and runs a Python function. Each is a tool action like any other, and also belongs to the group `"Command"` or `"PythonFunction"`.
 
@@ -450,6 +453,10 @@ Policy error in examples/83-policy-history-across-a-pause.tac:
   --accept-changed-policy to resume under the new policy.
 ```
 
+On durable Lambda, this check does not cover a redeploy. A paused execution is pinned to the function version it started on, and that version contains the old policy, so it resumes under the old policy with no error. After tightening a policy there, run `tactus durable runs` and stop the runs on older versions with `tactus durable stop-runs --older-than-alias` (see [Policy across pauses](DURABLE_LAMBDA.md#policy-across-pauses)). On AgentCore, `tactus agentcore stop-session` does the same for a warm session after `update`.
+
+A short-run session is different between runs: once a run has finished, the next event starts a new run, so it runs under the policy deployed now without the flag, and the session's saved history still counts toward rules such as `one_refund_per_order_per_day`. Only a short run that paused (waiting for a person or a time) and resumes is refused. The first run under the new policy logs one warning per changed layer ("changed since this session's last run") and one for each saved decision the new policy would have made differently; later runs do not repeat them.
+
 To resume anyway, pass `--accept-changed-policy` to `tactus run`, or `accept_changed_policy=True` to `TactusRuntime`. Tactus then applies the new rules to the recorded history and logs a warning for every recorded decision the new policy would have made differently, for example:
 
 ```
@@ -638,6 +645,8 @@ There is one operator policy per run. Tactus looks for it in these places, and t
 A relative path in a configuration file is relative to that configuration file. A relative path on the command line is relative to the current directory.
 
 Applications that embed Tactus get exactly the operator policy they pass; the runtime does not read configuration files on its own. To apply the same policy `tactus run` would, call `operator_policy_file_from_configuration()` from `tactus.policy.operator_policy_sources` and pass the result as `operator_policy_file`.
+
+The ready-made AWS entry points (the durable, reactive and short-run Lambda handlers, and the AgentCore runtime) read one environment variable instead: `TACTUS_OPERATOR_POLICY_PATH`, a policy file packaged with the code. `tactus agentcore package --operator-policy FILE` checks the file against each procedure, packages it and sets the variable; on Lambda, copy the file into the image and set the variable yourself (see [Durable Lambda](DURABLE_LAMBDA.md#your-own-handler)). A variable that names a missing file stops the host instead of running without the policy.
 
 ```python
 from tactus.core.runtime import TactusRuntime
@@ -860,6 +869,8 @@ A run stored on disk keeps its policy history next to its saved steps (see [Paus
 tactus policy replay examples/82-policy-approvals-and-limits.tac
 ```
 
+A `tactus run --session <name>` session is replayable too: pass `--run <name>` (its run id is the session name).
+
 ```
 Replayed 14 events from run cli-82-policy-approvals-and-limits against the current policy.
 1 decision would change:
@@ -898,7 +909,9 @@ Each layer is replayed on its own, as Tactus evaluates it. An action ran only if
 
 ## What gets recorded
 
-Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed action (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the action they belong to. Recorded events never include tool arguments or what a person typed.
+Every decision is logged as a policy decision event with the action, the agent and the combined verdict, plus one entry per layer with that layer's own verdict and deciding rules by `@id`. A layer that is not present has no entry. The outcome of every allowed action (`response` or `error`) is recorded too, which is what temporal rules read. These events appear in the run log and in the IDE next to the action they belong to. The decision events shown in the log and the IDE never include tool arguments or what a person typed.
+
+The policy history a paused run keeps so it can resume (in the run's storage: a file, AgentCore Memory, the Lambda execution's saved steps, or the short-run session table) is different: each saved event holds the action's input values, and the output values the action reports, because rules that look back over earlier actions read them (for example, the total refunded so far). It holds each layer's verdict, not the deciding rule ids. Hosts write only denials to their log (`[POLICY] deny ...`, with the deciding rules); allowed actions appear only in this history. Treat that storage as holding the same data your tools receive, and set its retention accordingly (AgentCore Memory keeps events for 7 days by default).
 
 ## Policy in the Docker sandbox
 
@@ -919,6 +932,20 @@ Denied by policy (host: the host's policy could not be reached)
 The operator's policy file is never copied into the container. In a sandboxed run the history lives on the host for as long as the run lasts.
 
 For untrusted procedures, run in the container sandbox: policy is then enforced at the broker. Without the container, the policy runs in the same process as the procedure, which is the guardrail described in [What procedure-code policy promises](#what-procedure-code-policy-promises).
+
+## Always-on procedures
+
+A procedure that runs for months, driven by events and timers, is governed by the same policy, with three more actions: `event.receive`, `timer.fire` and `outbox.send`. See [Reactive procedures](REACTIVE_PROCEDURES.md#policy).
+
+- **`event.receive`** is recorded, not decided. Tactus records a `request` and a `response` for it when an event enters handling, before any handler runs, so a rule can forbid an action shortly after an event from an untrusted source. An event is never refused by policy.
+- **`timer.fire`** is decided just before a timer or silence handler runs. If any layer denies it, the handler is skipped. When allowed, the `response` is recorded before the handler runs.
+- **`outbox.send`** is decided when the outbox dispatches a message, after pacing says it is due, never when a handler queues it. If any layer denies it, the message is not sent, it is archived with the deciding rule ids and the layer explanations, and an event with `source = "outbox"` and `kind = "send_denied"` enters the inbox. After an allowed message is delivered, its `response` is recorded, so a rule that counts `outbox.send` responses counts messages that really left.
+
+### Bounded history for always-on procedures
+
+Every temporal condition takes a `within` window of at most 24 hours. In a reactive procedure Tactus finds the longest window across the author and operator policies and, periodically, drops recorded events older than that window plus a 60 second safety margin. It rebuilds each layer's history from what remains and compacts the stored policy event file (or the in-memory events) to match. Verdicts are identical to those from the full history: the test suite replays thousands of randomized events against a pruned and an unpruned authorizer for every temporal form Dogwood supports (`formerly within`, `previous within`, `since within`, `count`, `sum` and `count_within`).
+
+If a policy has a temporal rule whose window Tactus cannot read, the history cannot be pruned safely. Tactus logs a warning at startup that names the rule and keeps the full history.
 
 ## Procedures without a policy
 

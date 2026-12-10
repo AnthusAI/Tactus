@@ -147,6 +147,25 @@ class PolicyHistoryJournal:
             ),
         )
 
+    @property
+    def can_compact(self) -> bool:
+        return callable(getattr(self._storage_backend, "compact_policy_events", None))
+
+    def compact_events_older_than(self, oldest_timestamp_to_keep: int) -> int:
+        """Drop this run's policy events older than the timestamp; fingerprints and other runs stay."""
+        if not self.can_compact:
+            return 0
+        run_identifier = self._run_identifier
+
+        def keep_record(record: Mapping[str, Any]) -> bool:
+            if not isinstance(record, Mapping) or record.get("run_id") != run_identifier:
+                return True
+            if record.get("record_type") != POLICY_EVENT_RECORD_TYPE:
+                return True
+            return int(record.get("timestamp", 0)) >= oldest_timestamp_to_keep
+
+        return self._storage_backend.compact_policy_events(self._procedure_identifier, keep_record)
+
     def recorded_policy_events(self) -> list[RecordedPolicyEvent]:
         return [
             recorded_policy_event_from_record(record)
@@ -241,6 +260,7 @@ def restore_layered_history_from_journal(
     fingerprints_by_layer: Mapping[str, str],
     source_labels_by_layer: Mapping[str, str],
     accept_changed_policy: bool,
+    policy_changes_are_between_runs: bool = False,
 ) -> Sequence[str]:
     change_descriptions = policy_history_journal.check_and_record_fingerprints(
         fingerprints_by_layer,
@@ -248,16 +268,26 @@ def restore_layered_history_from_journal(
         source_labels_by_layer=source_labels_by_layer,
     )
     for change_description in change_descriptions:
-        logger.warning(
-            "[POLICY] Policy warning: %s Resuming under the new policy.", change_description
-        )
+        if policy_changes_are_between_runs:
+            logger.warning(
+                "[POLICY] Policy warning: %s This run uses the new policy.",
+                change_description.replace(
+                    "while this run was paused", "since this session's last run"
+                ),
+            )
+        else:
+            logger.warning(
+                "[POLICY] Policy warning: %s Resuming under the new policy.", change_description
+            )
     recorded_policy_events = policy_history_journal.recorded_policy_events()
     if not recorded_policy_events:
         return []
     verdict_mismatches = layered_decision_point.restore(recorded_policy_events)
-    for verdict_mismatch in verdict_mismatches:
+    # The policy change is recorded with the first run that sees it, so the history's old
+    # verdicts are reported once, not again on every later run.
+    for verdict_mismatch in verdict_mismatches if change_descriptions else []:
         logger.warning("[POLICY] Policy warning: %s", verdict_mismatch)
     logger.info(
-        "[POLICY] Restored %d policy events from the paused run", len(recorded_policy_events)
+        "[POLICY] Restored %d policy events recorded by earlier runs", len(recorded_policy_events)
     )
     return verdict_mismatches

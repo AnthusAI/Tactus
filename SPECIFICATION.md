@@ -418,7 +418,7 @@ This ensures type-safe, structured outputs from agents.
 **Aligned with pydantic-ai:** The Result object wraps pydantic-ai's `RunResult` and provides Lua-accessible properties.
 
 **Properties:**
-- `result.value` - The response value (string or structured data)
+- `result.output` - The response: the reply text, or a table when the agent has a structured output. An agent without its own `output` schema uses the procedure's `output` schema when that is a table of fields, so in such a procedure `result.output` is a table (for example `result.output.answer`), not text. (`result.value` is not available to procedure code.)
 - `result.usage` - Token usage stats (prompt_tokens, completion_tokens, total_tokens)
 
 **Methods:**
@@ -437,8 +437,8 @@ Procedure {
     function(input)
         local result = worker()
 
-        -- Access response value
-        Log.info("Response", {value = result.value})
+        -- Access the response
+        Log.info("Response", {output = result.output})
 
         -- Access token usage
         Log.info("Tokens used", {
@@ -469,8 +469,8 @@ Procedure {
 
         -- Access structured data fields
         Log.info("Extracted", {
-            city = result.value.city,
-            country = result.value.country
+            city = result.output.city,
+            country = result.output.country
         })
     end
 }

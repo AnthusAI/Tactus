@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "de3b2856-cdb3-4b07-9593-c95a5ff56d10",
+  "issue_id": "tcts-29f8132c-de52-4740-85de-0eb0c780c22d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T21:26:39.251Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Resume Procedure.defer on AgentCore with EventBridge Scheduler",
+    "description": "WAITING_FOR_TIME returns the resume time and a one-time Scheduler schedule invokes the session at that time. Verified on real AWS.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+    "labels": []
+  }
+}

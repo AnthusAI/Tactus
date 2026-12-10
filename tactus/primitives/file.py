@@ -198,6 +198,9 @@ class FilePrimitive:
         return file_size_bytes
 
     def _file_action_under_policy(self, action_name: str, path: str, perform_action: Any) -> Any:
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"File access ({action_name})")
         from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
         from tactus.policy.vocabulary import FILE_ACTION_GROUP
 

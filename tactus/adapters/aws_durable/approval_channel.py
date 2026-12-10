@@ -31,6 +31,7 @@ class ApprovalNotice:
     timeout_seconds: Optional[int] = None
     default_value: Any = None
     metadata: Dict[str, Any] = field(default_factory=dict)
+    execution_arn: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -54,7 +55,9 @@ class ApprovalDispatcher:
 
     def dispatch(self, notice: ApprovalNotice) -> None:
         logger.info(
-            "Durable approval requested: callback_id=%s action_key=%s type=%s message=%s",
+            "Durable approval requested: execution=%s callback_id=%s action_key=%s type=%s "
+            "message=%s",
+            notice.execution_arn,
             notice.callback_id,
             notice.action_key,
             notice.request_type,

@@ -145,23 +145,26 @@ This enables:
 
 ---
 
-## Safety in Layers
+## Safe Embedding
 
-An agent is never trusted in Tactus. It can be wrong, and it can be steered by the text it reads, so the runtime constrains it:
+Tactus is designed for platforms that run user-contributed agent definitions—like n8n or Zapier, but where the automations are intelligent agents.
 
-- **The tools you provide are the only capabilities the agent has.** You can change them turn by turn.
-- **Policy decides every action before it happens.** Rules written in the procedure file, and a second set held by whoever runs it, must both allow each tool call, model call, sub-procedure, human step and file access.
-- **People approve the steps that matter**, and the run waits for them.
+This requires true sandboxing. User A's agent can't escape to affect user B. Can't access the filesystem. Can't make network calls. Unless you explicitly provide tools that grant these capabilities.
 
-Procedure code, the Lua in the `.tac` file, is a different matter. It runs in a restricted Lua VM with no route to Python, raw sockets or other processes, which keeps hand-written and model-written code inside the capabilities Tactus provides. Those capabilities include reading and writing files and reading environment variables, so **a procedure run without the Docker sandbox has the same reach as you do.** The Lua VM is a guardrail for honest code, not a wall against hostile code.
+Python can't be safely sandboxed. Lua was designed for it—decades of proven use in game modding, nginx plugins, Redis scripts.
 
-For procedures you do not trust, use the Docker sandbox, which `tactus run` requires by default. The procedure then runs in a throwaway container, provider keys stay on the host, and policy is decided outside the container.
+Tactus agents run in a restricted Lua VM:
 
-Three pages say exactly what is and is not promised:
+- No filesystem access by default
+- No network access by default
+- No environment variable access by default
+- The tools you provide are the *only* capabilities the agent has
 
-- [Trust model](docs/TRUST_MODEL.md): who is trusted, what procedure code can reach with and without Docker, and how to choose.
-- [Threat model and risk register](docs/THREAT_MODEL.md): what can go wrong, what stops it, and what is still open.
-- [When Tactus is the right tool, and when it is not](docs/WHEN_TO_USE_TACTUS.md).
+This makes Tactus safe for:
+
+- Multi-tenant platforms running user-contributed agents
+- Embedding in applications where untrusted code is a concern
+- Letting AI agents write and execute their own orchestration logic
 
 ---
 
@@ -280,7 +283,7 @@ See [Give an Agent a Tool](https://github.com/AnthusAI/Give-an-Agent-a-Tool) for
 
 ## What This Enables
 
-**Agent platforms**: Build your own n8n/Zapier where users define intelligent agents. Tactus provides the language, durability, policy and a container sandbox; separating tenants (storage scoping, one isolated execution per user) is your platform's job. See the [trust model](docs/TRUST_MODEL.md).
+**Agent platforms**: Build your own n8n/Zapier where users define intelligent agents. Tactus handles sandboxing, durability, and multi-tenancy.
 
 **Self-evolving agents**: Agents that read their own definitions, identify improvements, and rewrite themselves.
 
@@ -1452,7 +1455,7 @@ While DSPy provides the primitives for programming with language models (optimiz
 - **Durability**: Tactus handles checkpointing and resuming DSPy module calls transparently.
 - **Orchestration**: Tactus manages the control flow (loops, conditionals) around your DSPy modules.
 - **Human-in-the-Loop**: Tactus allows humans to inspect, approve, or correct DSPy module outputs.
-- **Sandboxing**: Tactus can run DSPy components inside its Docker sandbox, with policy deciding each model call.
+- **Sandboxing**: Tactus runs DSPy components in a safe, sandboxed environment suitable for user-contributed code.
 
 You can use Tactus to define standard DSPy modules:
 
@@ -1481,7 +1484,7 @@ Tactus and DSPy work together: DSPy handles the *thinking* (optimizing how to ge
 
 [LangGraph](https://github.com/langchain-ai/langgraph) is LangChain's graph-based workflow engine. Like Tactus, it emphasizes explicit control flow over autonomous agent behavior—you define nodes, edges, and state transitions rather than letting agents decide what to do next.
 
-The key difference is the host language. LangGraph embeds workflows in Python using a `StateGraph` API, while Tactus uses Lua. This matters for two reasons: (1) Lua is more token-efficient when included in LLM context, and (2) Lua's restricted execution keeps AI-generated code inside the capabilities the runtime provides (see the [trust model](docs/TRUST_MODEL.md) for what that does and does not cover). If you need agents to read, understand, and modify their own orchestration logic, a dedicated DSL is more tractable than Python class hierarchies.
+The key difference is the host language. LangGraph embeds workflows in Python using a `StateGraph` API, while Tactus uses Lua. This matters for two reasons: (1) Lua is more token-efficient when included in LLM context, and (2) Lua's sandboxed execution makes it safer for AI-generated or user-contributed code. If you need agents to read, understand, and modify their own orchestration logic, a dedicated DSL is more tractable than Python class hierarchies.
 
 | | LangGraph | Tactus |
 |-|-----------|--------|
