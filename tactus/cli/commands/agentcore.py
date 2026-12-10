@@ -81,6 +81,13 @@ def deploy_command(
         help="Name of an environment variable to copy into the runtime, such as OPENAI_API_KEY. "
         "The value is read from this process and is never printed or saved in the record.",
     ),
+    short_run_session: bool = typer.Option(
+        False,
+        "--short-run-session",
+        help="Treat each invocation of a runtime session as one short run of a reactive agent. "
+        "The session keeps its State, conversation history and policy history between "
+        "invocations. See docs/REACTIVE_AGENTS.md.",
+    ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
 ):
     """Create the memory and runtime for a package and wait until it is ready."""
@@ -98,7 +105,10 @@ def deploy_command(
         bucket=bucket,
         label=Path(procedure).stem,
         scheduler_role_arn=scheduler_role,
-        extra_environment={name: os.environ[name] for name in environment_names},
+        extra_environment={
+            **{name: os.environ[name] for name in environment_names},
+            **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
+        },
     )
     record.save(record_path)
     console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")

@@ -111,6 +111,8 @@ class TactusRuntime:
         accept_changed_policy: bool = False,
         reactive_session_state: Optional[Any] = None,
         retain_message_history_across_handlers: bool = False,
+        short_run_session: bool = False,
+        saved_history_message_limit: int = 100,
     ):
         """
         Initialize the Tactus runtime.
@@ -157,6 +159,8 @@ class TactusRuntime:
 
         self.reactive_lua_binding = ReactiveLuaBinding()
         self.retain_message_history_across_handlers = retain_message_history_across_handlers
+        self.short_run_session = short_run_session
+        self.saved_history_message_limit = saved_history_message_limit
         self.reactive_cost_total = 0.0
         self.reactive_token_total = 0
         if operator_policy_file is not None and operator_policy_source is not None:
@@ -304,6 +308,70 @@ class TactusRuntime:
         self.python_modules[name] = module
         if self.lua_sandbox is not None:
             self.lua_sandbox.register_python_module(name, module)
+
+    def _begin_short_run(self) -> None:
+        """Start one short run of a session: fresh checkpoints, saved conversation restored."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        run_metadata = self.execution_context.metadata
+        previous_run_is_paused = run_metadata.status.startswith("WAITING")
+        if not previous_run_is_paused and run_metadata.execution_log:
+            self.execution_context.checkpoint_clear_all()
+        run_metadata.status = "RUNNING"
+        for agent_name, saved_messages in run_metadata.agent_histories.items():
+            agent_primitive = self.agents.get(agent_name)
+            agent_history = getattr(agent_primitive, "history", None)
+            if agent_history is not None and not len(agent_history):
+                agent_history.extend_with_saved_messages(saved_messages)
+
+    def _prune_policy_history_after_short_run(self) -> None:
+        """Drop policy history older than every policy's longest window, so a session stays small."""
+        if not hasattr(self.policy_decision_point, "layer_decision_points"):
+            return
+        import time
+
+        from tactus.policy.policy_history_pruning import prune_policy_history
+
+        try:
+            prune_policy_history(self.policy_decision_point, int(time.time()))
+        except Exception as pruning_error:
+            logger.warning("Could not prune policy history after a short run: %s", pruning_error)
+
+    def _pause_short_run(self, waiting_status: str) -> None:
+        """Keep the checkpoints of a run that paused so that the next run resumes it."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        if self.storage_backend is None:
+            return
+        run_metadata = self.execution_context.metadata
+        run_metadata.status = waiting_status
+        self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
+
+    def _finish_short_run(self, completed: bool) -> None:
+        """End one short run: save the conversation and state, and leave no checkpoints behind."""
+        if not self.short_run_session or self.execution_context is None:
+            return
+        if self.storage_backend is None:
+            return
+        from tactus.adapters.memory import _detach_lua_value
+        from tactus.dspy.history import trim_saved_messages
+
+        run_metadata = self.execution_context.metadata
+        if completed:
+            for agent_name, agent_primitive in self.agents.items():
+                get_history = getattr(agent_primitive, "get_history", None)
+                if callable(get_history):
+                    run_metadata.agent_histories[agent_name] = trim_saved_messages(
+                        _detach_lua_value(get_history()), self.saved_history_message_limit
+                    )
+        if completed:
+            self._prune_policy_history_after_short_run()
+        if self.state_primitive is not None:
+            run_metadata.state = _detach_lua_value(self.state_primitive.all())
+        run_metadata.execution_log.clear()
+        run_metadata.replay_index = 0
+        run_metadata.status = "COMPLETED" if completed else "FAILED"
+        self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
 
     def _reset_persisted_state(self) -> None:
         """Clear persisted mutable state for this procedure when requested."""
@@ -661,11 +729,26 @@ class TactusRuntime:
             logger.info("Step 10: Executing Lua workflow")
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
 
-            with procedure_code_governed_by(self.policy_decision_point):
-                if getattr(self.registry, "procedure_mode", "standard") == "reactive":
-                    workflow_result = self._execute_reactive_workflow()
-                else:
-                    workflow_result = self._execute_workflow()
+            self._begin_short_run()
+            try:
+                with procedure_code_governed_by(self.policy_decision_point):
+                    if getattr(self.registry, "procedure_mode", "standard") == "reactive":
+                        workflow_result = self._execute_reactive_workflow()
+                    else:
+                        workflow_result = self._execute_workflow()
+            except ProcedureWaitingForHuman:
+                self._pause_short_run("WAITING_FOR_HUMAN")
+                raise
+            except ProcedureWaitingForChildren:
+                self._pause_short_run("WAITING_FOR_CHILDREN")
+                raise
+            except ProcedureWaitingForTime:
+                self._pause_short_run("WAITING_FOR_TIME")
+                raise
+            except BaseException:
+                self._finish_short_run(completed=False)
+                raise
+            self._finish_short_run(completed=True)
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):

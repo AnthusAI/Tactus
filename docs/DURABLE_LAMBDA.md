@@ -1,5 +1,7 @@
 # Running a Procedure as an AWS Lambda Durable Function
 
+> **Durability is about one run pausing and resuming. It is not what makes an agent reactive.** Use a durable function when a procedure must stop partway through, keep its local context, and continue days later. An agent that reacts to events over time is usually built from short runs instead, with no function that stays alive: see [Reactive agents from short runs](REACTIVE_AGENTS.md). [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each fits, including when to prefer AgentCore.
+
 A Tactus procedure that waits for a person, waits for a date, or simply runs for a long time can run as an [AWS Lambda durable function](https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html). You do not change the procedure to do this. Finished steps are saved, so when the function is paused and later resumed, they are not run again. While the function waits, no compute is billed.
 
 This page is written for procedure authors and operators. It describes how the feature works from the outside: what you write, what you deploy, and what you can rely on.

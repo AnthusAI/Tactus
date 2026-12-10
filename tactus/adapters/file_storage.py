@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 from datetime import datetime
 
+from tactus.adapters.memory import _detach_lua_value
 from tactus.protocols.models import (
     ProcedureMetadata,
     CheckpointEntry,
@@ -141,6 +142,7 @@ class FileStorage:
             replay_index=data.get("replay_index", 0),
             state=data.get("state", {}),
             lua_state=data.get("lua_state", {}),
+            agent_histories=data.get("agent_histories", {}),
             status=data.get("status", "RUNNING"),
             waiting_on_message_id=data.get("waiting_on_message_id"),
         )
@@ -182,6 +184,7 @@ class FileStorage:
             "replay_index": metadata.replay_index,
             "state": metadata.state,
             "lua_state": metadata.lua_state,
+            "agent_histories": metadata.agent_histories,
             "status": metadata.status,
             "waiting_on_message_id": metadata.waiting_on_message_id,
         }
@@ -201,6 +204,12 @@ class FileStorage:
         """Get mutable state dictionary."""
         procedure_metadata = self.load_procedure_metadata(procedure_id)
         return procedure_metadata.state
+
+    def state_set(self, procedure_id: str, key: str, value: Any) -> None:
+        """Set one state key while preserving the procedure's other state."""
+        procedure_metadata = self.load_procedure_metadata(procedure_id)
+        procedure_metadata.state[key] = _detach_lua_value(value)
+        self.save_procedure_metadata(procedure_id, procedure_metadata)
 
     def set_state(self, procedure_id: str, state: dict[str, Any]) -> None:
         """Set mutable state dictionary."""
