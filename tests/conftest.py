@@ -6,9 +6,36 @@ Provides global fixtures and configuration for all tests.
 
 import os
 import logging
+import sys
 from pathlib import Path
 
 import pytest
+
+# The AWS durable execution SDK and its testing companion only install on
+# Python 3.11 and later, so the durable Lambda host is not available on 3.10.
+DURABLE_LAMBDA_HOST_SUPPORTS_THIS_PYTHON = sys.version_info >= (3, 11)
+
+TEST_MODULES_THAT_NEED_THE_DURABLE_LAMBDA_HOST = [
+    "adapters/aws_durable/test_approval_channel_execution_arn.py",
+    "adapters/aws_durable/test_callbacks.py",
+    "adapters/aws_durable/test_child_waits.py",
+    "adapters/aws_durable/test_lambda_handler.py",
+    "adapters/aws_durable/test_reactive_digest_and_archive.py",
+    "adapters/aws_durable/test_reactive_front_door_and_sinks.py",
+    "adapters/aws_durable/test_reactive_handlers.py",
+    "adapters/aws_durable/test_reactive_idle_wait.py",
+    "adapters/aws_durable/test_reactive_refund_desk.py",
+    "adapters/aws_durable/test_reactive_stores.py",
+    "adapters/aws_durable/test_reactive_timers_and_races.py",
+    "adapters/aws_durable/test_scheduled_waits.py",
+    "cli/test_durable_commands.py",
+]
+
+collect_ignore = (
+    []
+    if DURABLE_LAMBDA_HOST_SUPPORTS_THIS_PYTHON
+    else TEST_MODULES_THAT_NEED_THE_DURABLE_LAMBDA_HOST
+)
 
 
 @pytest.fixture(autouse=True)
