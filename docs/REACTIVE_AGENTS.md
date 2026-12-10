@@ -92,6 +92,10 @@ local function handle_tick(input)
 end
 ```
 
+To test the alarm without waiting 15 minutes, send the tick with an explicit clock yourself: `{"kind": "tick", "now_epoch": <a time more than 15 minutes after the last email>}`. The host only fills in `now_epoch` when you leave it out. The scheduler's tick bodies must differ from one another, because FIFO queues drop repeated identical bodies; on AWS include `"scheduled_time": "<aws.scheduler.scheduled-time>"` in the schedule's target input.
+
+Allowed tool calls are not logged on the hosted runtimes, only denials are (`[POLICY] deny ...` lines in CloudWatch). The allows are in the saved policy history: the `policy` item of the session in the DynamoDB table, or the session's Memory events on AgentCore.
+
 Send a tick every minute or so. A tick that finds nothing to do costs one very short run. The same pattern gives you a morning digest (a tick that checks whether it is past 08:00 and the digest has not gone out today), a follow-up after three days of silence, or any other rule based on the clock.
 
 ## What the host supplies

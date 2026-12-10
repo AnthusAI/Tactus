@@ -300,6 +300,14 @@ cdk destroy
 
 This removes the functions, the endpoint, the token secret, and their logs. It does not remove anything your procedure created outside the stack.
 
+## Redeploying while executions are paused
+
+A paused durable execution is pinned to the function version that started it. If you redeploy with a tighter policy, an execution that is waiting for approval resumes on the old version and the old policy: in testing, a refund of 900 went through on a resumed run that the new cap denies. Stop or finish in-flight executions before you tighten a policy (`aws lambda stop-durable-execution --durable-execution-arn <arn>`). A redeploy while an execution is paused also delays CloudFormation's cleanup of the old version until the execution ends.
+
+## Model key from Secrets Manager
+
+Set `TACTUS_MODEL_KEY_SECRET_ID` to the name of a secret whose plain-text value is the OpenAI key. The handler reads it once per cold start into `OPENAI_API_KEY`, so the key is not in the function configuration. Grant the function role `secretsmanager:GetSecretValue` on that secret.
+
 ## Installing
 
 Tactus does not depend on AWS. The durable execution SDK is an optional extra:
