@@ -21,6 +21,7 @@ idle, and ends when the store records a stop request.
 import os
 from typing import Any, Callable, Mapping, Optional
 
+from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 from tactus.adapters.aws_durable.approval_channel import ApprovalDispatcher
 from tactus.adapters.aws_durable.lambda_handler import (
     APPROVAL_HANDLER_ENVIRONMENT_VARIABLE,
@@ -59,6 +60,7 @@ def build_reactive_handler_from_environment(
     which keeps tests off the network and keeps boto3 out of every other import.
     """
     environment = os.environ if environment is None else environment
+    load_model_key_from_secret_when_configured(environment)
     procedure_path = resolve_procedure_path(environment)
     table_name = required_environment_value(environment, TABLE_NAME_ENVIRONMENT_VARIABLE)
     queue_url = required_environment_value(environment, OUTBOUND_QUEUE_URL_ENVIRONMENT_VARIABLE)
