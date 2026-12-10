@@ -77,6 +77,16 @@ def _tool_call_name_and_args(tc: Any) -> tuple[Any, Any]:
     return name, args
 
 
+def _tool_result_as_text(tool_result: Any) -> str:
+    """Text for a tool result in the conversation, with Lua tables written out as JSON."""
+    from tactus.adapters.memory import _detach_lua_value
+
+    detached_result = _detach_lua_value(tool_result)
+    if isinstance(detached_result, (dict, list)):
+        return json.dumps(detached_result, default=str)
+    return str(detached_result)
+
+
 def _tool_call_id_for_history(tc: Any) -> str:
     """Stable unique id for OpenAI tool rounds; reuse provider id when present."""
     if isinstance(tc, dict):
@@ -1321,9 +1331,7 @@ class DSPyAgentHandle:
                     tool_name
                 )
 
-            tool_result_str = (
-                json.dumps(tool_result) if isinstance(tool_result, dict) else str(tool_result)
-            )
+            tool_result_str = _tool_result_as_text(tool_result)
             tool_result_msg = {
                 "role": "tool",
                 "tool_call_id": tool_id,
