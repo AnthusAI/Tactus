@@ -8,15 +8,15 @@ Everything on this page is in [`examples/87-short-run-support-agent.tac`](../exa
 
 ## The idea in one minute
 
-Run the same procedure twice with the same session name:
+Run the same procedure twice with the same session name (`--no-sandbox` runs without Docker, which most procedures do):
 
 ```bash
-tactus run examples/87-short-run-support-agent.tac --session support-desk \
+tactus run examples/87-short-run-support-agent.tac --session support-desk --no-sandbox \
   --param kind=email --param id=m-1 --param from=ada@example.org \
   --param subject="Refund please" --param body="Order A100 arrived broken." \
   --param now_epoch=1700000000
 
-tactus run examples/87-short-run-support-agent.tac --session support-desk \
+tactus run examples/87-short-run-support-agent.tac --session support-desk --no-sandbox \
   --param kind=email --param id=m-2 --param from=ada@example.org \
   --param subject="Any news?" --param body="Did you refund my order?" \
   --param now_epoch=1700000300
