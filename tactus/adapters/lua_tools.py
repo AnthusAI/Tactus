@@ -16,6 +16,20 @@ from pydantic import BaseModel, Field, create_model
 logger = logging.getLogger(__name__)
 
 
+def lua_tool_result_as_text(result):
+    """Text for a Lua tool's result: strings as they are, tables written out as JSON."""
+    import json
+
+    from tactus.adapters.memory import _detach_lua_value
+
+    if result is None:
+        return ""
+    detached_result = _detach_lua_value(result)
+    if isinstance(detached_result, (dict, list)):
+        return json.dumps(detached_result, default=str)
+    return str(detached_result)
+
+
 class LuaToolsAdapter:
     """Adapter to create Pydantic AI toolsets from Lua function definitions."""
 
@@ -207,7 +221,7 @@ class LuaToolsAdapter:
                 result = lua_handler(kwargs)
 
                 # Convert result to string
-                result_str = str(result) if result is not None else ""
+                result_str = lua_tool_result_as_text(result)
 
                 # Record tool call
                 if self.tool_primitive:

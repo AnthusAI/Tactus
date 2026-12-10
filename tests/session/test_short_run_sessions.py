@@ -249,3 +249,17 @@ def test_policy_history_from_one_run_governs_the_next_run_of_the_session(tmp_pat
         if event.get("action_name") == "refund" and event.get("kind") == "request"
     ]
     assert refund_verdicts == ["allow", "deny"]
+
+
+def test_lua_tool_results_that_are_tables_are_saved_in_history_as_json_not_as_addresses(tmp_path):
+    from lupa import LuaRuntime
+
+    from tactus.adapters.lua_tools import lua_tool_result_as_text
+
+    lua_table = LuaRuntime().eval('{status = "completed", reason = "Your refund is on its way."}')
+    assert json.loads(lua_tool_result_as_text(lua_table)) == {
+        "status": "completed",
+        "reason": "Your refund is on its way.",
+    }
+    assert lua_tool_result_as_text("plain text") == "plain text"
+    assert lua_tool_result_as_text(None) == ""
