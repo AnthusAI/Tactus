@@ -6,7 +6,7 @@ This page is written for procedure authors and operators. It describes how the f
 
 ## Status
 
-The design on this page is the contract. The runtime adapter that makes it work is built in follow-up work. The adapter runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, and the example stack deploys it.
+The adapter described on this page is built. It runs procedures with human approvals, timed waits and child waits locally under the SDK's test runner, and the example stack deploys it.
 
 | Part | State |
 | --- | --- |
@@ -16,7 +16,7 @@ The design on this page is the contract. The runtime adapter that makes it work 
 | The mapping of `Human.*`, `Procedure.defer` and `Procedure.await_children` onto durable callbacks, waits and invokes | Done (task A3), with local replay tests for callback success and timeout, response schema checks, timed waits, continuation conflicts, and all/any child waits. An approval notice carrying the `callback_id` goes to a pluggable `ApprovalDispatcher` (it logs by default and takes your own handlers). The example stack's approval endpoint forwards answers to the callback (see below). |
 | Policy history stored and restored across pauses on Lambda | Done (task A4). The history each saved step recorded is saved with that step's result and put back, with its original timestamps, when the step is replayed. The policy layer fingerprints are saved in their own step. Resuming under a changed policy fails closed unless `accept_changed_policy` is set, and it must be set again on every later resume. Replay tests with a pause of hours run locally. The policy behavior itself is described in [Pausing and resuming](POLICY.md#pausing-and-resuming). |
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
-| The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5): the stack synthesizes and its tests pass. It has not been deployed to a real AWS account yet, so the deploy, invoke and approve steps below are unverified against AWS. |
+| The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5) and run on real AWS (us-east-2, 9 December 2026): deploy, invoke through the `live` alias, approval through the endpoint, the timed wait, and the callback timeout all worked. The drafting agent step with a real model also ran once and was not repeated on replay. Not yet run on AWS: executions that last for days. See the stack's README for the exact list. |
 | `tactus.adapters.aws_durable.lambda_handler`, the ready-made Lambda entry point | Done (task A5). |
 | Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stacks that deploy it are the other half of B7 and have not run against a real AWS account. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
 
@@ -64,6 +64,8 @@ It has three steps that matter: an agent turn, a person's approval with a one-da
 ```bash
 tactus test examples/85-durable-long-running.tac --mock
 ```
+
+The example file lives in the Tactus repository, not in the installed package, so run this from a clone (`git clone https://github.com/AnthusAI/Tactus && cd Tactus`). To run the procedure itself on your machine, `tactus run examples/85-durable-long-running.tac --param topic="the 2.0 release" --no-sandbox` asks for the approval at the terminal and then reports the timed wait. This needs a working OpenAI key for the drafting turn. Run it again with `--storage file` and the finished steps are not run again.
 
 The specifications cover the pause for approval, the resume, and the rejection path. The mock runner has no step for the timed wait, so the example gives `cooling_off_until` a date in the past in the approval scenario, which makes the wait finish at once.
 
@@ -239,7 +241,7 @@ The adapter checks the size of each result before it saves it. If a result is to
 
 ## Deploy, run, approve, and tear down
 
-The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. You need an AWS account with credentials configured, Docker, Node.js, and the AWS CDK CLI.
+The commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`).
 
 ### Your own handler
 
@@ -256,6 +258,8 @@ cdk bootstrap
 cdk deploy -c openai_secret_id=<name of a Secrets Manager secret holding your OpenAI key>
 ```
 
+The CDK command-line tool must be at least as new as the `aws-cdk-lib` package from `requirements.txt`, or `cdk` stops with a "Cloud assembly schema version mismatch" error. Upgrade it with `npm install -g aws-cdk@latest`. Until a Tactus release contains the durable adapter, add `-c tactus_requirement="tactus[aws-durable] @ git+https://github.com/AnthusAI/Tactus@feature/durable-lambda-track-a"` to the `cdk deploy` command.
+
 The stack packages the procedure with `tactus[aws-durable]` as a container image (Tactus is larger than the zip size limit), creates the durable Lambda function with an alias named `live`, and creates the approval endpoint. It prints these stack outputs: `FunctionName`, `FunctionQualifier`, `ApprovalEndpointUrl`, and `ApprovalTokenSecretArn`.
 
 ### Start an execution
@@ -269,10 +273,10 @@ aws lambda invoke \
   response.json
 ```
 
-Durable functions are invoked by a version or alias, not by the bare name. The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
+Durable functions are invoked by a version or alias, not by the bare name (listing executions is the reverse: it takes the bare function name and rejects an alias). The payload is the procedure's input. The execution runs the drafting turn, then pauses at the approval and stops costing compute. List the executions to find it and its state:
 
 ```bash
-aws lambda list-durable-executions-by-function --function-name "<FunctionName>:live"
+aws lambda list-durable-executions-by-function --function-name "<FunctionName>"
 ```
 
 ### Approve
@@ -280,7 +284,7 @@ aws lambda list-durable-executions-by-function --function-name "<FunctionName>:l
 The approval request, with its `callback_id`, is written to the function's log as a `Durable approval requested` line. Approve it through the endpoint, using the bearer token stored in the secret named by `ApprovalTokenSecretArn`:
 
 ```bash
-curl -X POST "<ApprovalEndpointUrl>/callbacks/<callback_id>" \
+curl -X POST "<ApprovalEndpointUrl without its trailing slash>/callbacks/<callback_id>" \
   -H "authorization: Bearer <token>" \
   -H "content-type: application/json" \
   -d '{"approved": true}'
