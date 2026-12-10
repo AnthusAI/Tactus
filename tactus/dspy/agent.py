@@ -549,7 +549,8 @@ class DSPyAgentHandle:
             text = prediction.message
 
         # If output schema is configured, prefer structured JSON when possible
-        if self.output_schema and isinstance(text, str) and text.strip():
+        # Without a declared schema the reply is text, even when the model wrote JSON.
+        if self._explicit_output_schema and isinstance(text, str) and text.strip():
             candidate = text.strip()
             if candidate.startswith("```"):
                 candidate = candidate.split("\n", 1)[1] if "\n" in candidate else ""

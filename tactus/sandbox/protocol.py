@@ -13,6 +13,19 @@ from typing import Any, Optional
 from pydantic import BaseModel
 
 
+def _plain_data(value: Any) -> Any:
+    """Turn Lua tables (for example a table kept in State) into dicts and lists."""
+    if "lupa" in type(value).__module__:
+        from tactus.core.dsl_stubs import lua_table_to_dict
+
+        return _plain_data(lua_table_to_dict(value))
+    if isinstance(value, dict):
+        return {key: _plain_data(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_data(item) for item in value]
+    return value
+
+
 def _json_serializer(obj: Any) -> Any:
     """Custom JSON serializer for objects not natively serializable."""
     if isinstance(obj, BaseModel):
@@ -123,7 +136,10 @@ class ExecutionResult:
 
     def to_json(self) -> str:
         """Serialize to JSON string."""
-        data = asdict(self)
+        data = {
+            result_field: _plain_data(getattr(self, result_field))
+            for result_field in self.__dataclass_fields__
+        }
         # Convert enum to string for JSON
         data["status"] = self.status.value
         return json.dumps(data, indent=None, separators=(",", ":"), default=_json_serializer)

@@ -4,19 +4,19 @@ A reactive agent answers events as they arrive: an email, a webhook, a clock tic
 
 You do not need a long-running process, a durable function or a reactive event loop to build a reactive agent. They are separate tools for separate jobs, and [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each is worth having.
 
-Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`. `tactus run` uses the Docker sandbox unless you add `--no-sandbox`.
+Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`. A session lives in storage on your machine, which the Docker sandbox cannot reach, so `tactus run --session` needs `--no-sandbox` (without it the command stops with an error).
 
 ## The idea in one minute
 
 Run the same procedure twice with the same session name:
 
 ```bash
-tactus run examples/87-short-run-support-agent.tac --session support-desk \
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk \
   --param kind=email --param id=m-1 --param from=ada@example.org \
   --param subject="Refund please" --param body="Order A100 arrived broken." \
   --param now_epoch=1700000000
 
-tactus run examples/87-short-run-support-agent.tac --session support-desk \
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk \
   --param kind=email --param id=m-2 --param from=ada@example.org \
   --param subject="Any news?" --param body="Did you refund my order?" \
   --param now_epoch=1700000300
@@ -114,7 +114,7 @@ If two runs of one session ever overlapped, they would both load the same saved 
 
 ```bash
 # every minute: the clock tick
-* * * * * cd /srv/desk && flock .tac/desk.lock tactus run examples/87-short-run-support-agent.tac --session support-desk --param kind=tick --param now_epoch=$(date +%s)
+* * * * * cd /srv/desk && flock .tac/desk.lock tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk --param kind=tick --param now_epoch=$(date +%s)
 ```
 
 Wrap every invocation of a session in the same `flock` so events run one at a time.
@@ -201,7 +201,7 @@ You can also invoke the function directly with that JSON, which is handy for a f
 
 **Which Tactus to install.** The handler is in `tactus.session`, which is not yet in a PyPI release (0.54.2 does not have it; the function then fails with `No module named 'tactus.session'`). Until a release ships it, install from the source branch, for example `tactus[aws] @ git+https://github.com/AnthusAI/Tactus@claude/project-thread-leer3n`, or build a wheel from a checkout (`uv build --wheel`) and install that in the image.
 
-**Where to look.** Each run's outcome, and every policy denial (`[POLICY] deny <action> requested by ...` with the deciding rules), is in the function's CloudWatch log group. The session's policy history is in the session's table item.
+**Where to look.** Each run's outcome, and every policy denial (`[POLICY] deny <action> requested by ...` with the deciding rules), is in the function's CloudWatch log group, at INFO level: set the function's logging to JSON format with application log level INFO (`--logging-config LogFormat=JSON,ApplicationLogLevel=INFO`; the CDK stack does this). With Lambda's default text logging at WARNING you see neither. The session's policy history is in the session's table item.
 
 A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`. Until it is merged to `main`, it is on the branch `claude/project-thread-wsl36j` (pull request 11).
 

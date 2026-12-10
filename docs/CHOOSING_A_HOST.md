@@ -59,7 +59,7 @@ Two other designs exist, for narrower reasons:
 
 | Combination | Example |
 | --- | --- |
-| Short runs on a local machine | `tactus run --session` behind cron and a mail filter |
+| Short runs on a local machine | `tactus run --no-sandbox --session` behind cron and a mail filter |
 | Short runs on AgentCore | `tactus agentcore deploy --short-run-session`, ticks from EventBridge Scheduler |
 | Short runs on plain Lambda | SQS FIFO into `tactus.session.lambda_handler.handler`, DynamoDB for memory |
 | Short runs with a durable event | The agent's handler calls `Human.approve`; that one run pauses and resumes while other events queue behind it |

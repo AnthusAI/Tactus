@@ -8,13 +8,13 @@ so a series of short runs behaves like one agent that has been working all day.
 Usage page: docs/REACTIVE_AGENTS.md
 
 To handle one event from the command line:
-tactus run examples/87-short-run-support-agent.tac --session support-desk --param kind=email --param id=m-1 --param from=ada@example.org --param subject="Refund please" --param body="Order A100 arrived broken." --param now_epoch=1700000000
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk --param kind=email --param id=m-1 --param from=ada@example.org --param subject="Refund please" --param body="Order A100 arrived broken." --param now_epoch=1700000000
 
 Send a second event to the same session and the agent remembers the first:
-tactus run examples/87-short-run-support-agent.tac --session support-desk --param kind=email --param id=m-2 --param from=ada@example.org --param subject="Any news?" --param body="Did you refund my order?" --param now_epoch=1700000300
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk --param kind=email --param id=m-2 --param from=ada@example.org --param subject="Any news?" --param body="Did you refund my order?" --param now_epoch=1700000300
 
 Send a clock tick, which raises the silence alarm when no email arrived for 15 minutes:
-tactus run examples/87-short-run-support-agent.tac --session support-desk --param kind=tick --param now_epoch=1700003600
+tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk --param kind=tick --param now_epoch=1700003600
 
 To run its specifications without a model:
 tactus test examples/87-short-run-support-agent.tac --mock

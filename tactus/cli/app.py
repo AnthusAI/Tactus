@@ -1057,6 +1057,14 @@ def run(
     # Determine if we should use sandbox
     use_sandbox = sandbox_config.should_use_sandbox(docker_available)
 
+    if use_sandbox and session:
+        console.print(
+            "[red]Error:[/red] --session keeps the session on this machine, which the Docker "
+            "sandbox cannot reach, so every run would start with an empty session. "
+            "Add --no-sandbox to run a session."
+        )
+        raise typer.Exit(1)
+
     if not use_sandbox:
         if sandbox_config.is_explicitly_disabled():
             # User explicitly disabled sandbox - show notice
