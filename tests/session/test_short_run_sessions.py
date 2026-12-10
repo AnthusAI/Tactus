@@ -249,3 +249,51 @@ def test_policy_history_from_one_run_governs_the_next_run_of_the_session(tmp_pat
         if event.get("action_name") == "refund" and event.get("kind") == "request"
     ]
     assert refund_verdicts == ["allow", "deny"]
+
+
+POLICED_PROCEDURE = """
+Policy([[
+@id("baseline")
+permit (principal, action, resource);
+%s
+]])
+
+Procedure {
+    function(input)
+        State.increment("runs")
+        return { runs = State.get("runs") }
+    end
+}
+"""
+
+
+def test_a_policy_changed_between_finished_runs_applies_to_the_next_run(tmp_path):
+    procedure_path = write_procedure(tmp_path, POLICED_PROCEDURE % "")
+    first = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert first.completed
+    procedure_path.write_text(
+        POLICED_PROCEDURE
+        % '@id("no_file_writes")\nforbid (principal, action == Tactus::Action::"file.write", resource);'
+    )
+    second = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert second.completed, second
+    assert second.result["runs"] == 2
+
+
+def test_a_policy_changed_while_a_short_run_is_paused_is_still_refused(tmp_path):
+    procedure_path = write_procedure(
+        tmp_path, (POLICED_PROCEDURE % "").replace(
+            'State.increment("runs")',
+            'State.increment("runs")\n        Procedure.defer({key = "k", resume_at = "2999-01-01T00:00:00Z", reason = "wait"})',
+        )
+    )
+    paused = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert paused.status == "WAITING_FOR_TIME"
+    procedure_path.write_text(
+        procedure_path.read_text().replace(
+            "permit (principal, action, resource);",
+            'permit (principal, action, resource);\n@id("extra")\nforbid (principal, action == Tactus::Action::"file.write", resource);',
+        )
+    )
+    resumed = ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {})
+    assert not resumed.completed
