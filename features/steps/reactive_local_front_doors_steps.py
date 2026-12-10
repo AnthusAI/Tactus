@@ -52,9 +52,8 @@ def _desk_source():
 
 
 def _start_desk(context, **options):
-    context.desk_clock = AdvancingClock()
+    context.desk_clock = options.setdefault("outbox_clock", AdvancingClock())
     context.desk_delivered = []
-    options.setdefault("outbox_clock", context.desk_clock)
     context.desk = RunningReactiveProcedure(
         source=_desk_source(), procedure_id="local-desk", **options
     )
