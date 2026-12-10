@@ -142,6 +142,9 @@ def destroy_command(
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
 
+    if not record_path.exists():
+        console.print(f"Nothing to delete: {record_path} does not exist.")
+        return
     record = DeploymentRecord.load(record_path)
     AgentCoreDeployer(record.region).destroy(record)
     record_path.unlink()

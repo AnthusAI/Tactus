@@ -6,7 +6,9 @@ resource. Set TACTUS_AGENTCORE_RUNTIME_ARN to let the procedure start children (
 and, with TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN, to schedule timers and request timeouts.
 Set TACTUS_SHORT_RUN_SESSION=true to treat each invocation of a runtime session as one short run of
 a reactive agent: the session keeps State, conversation history and policy history, and every
-invocation starts with fresh checkpoints (see docs/REACTIVE_AGENTS.md). The HTTP contract is the runtime's own: POST /invocations and GET /ping.
+invocation starts with fresh checkpoints (see docs/REACTIVE_AGENTS.md). In that mode the runtime also
+fills the procedure input named by TACTUS_CLOCK_INPUT_NAME (default now_epoch) with the current time
+in seconds when the invocation does not carry one; set it to an empty string to turn that off. The HTTP contract is the runtime's own: POST /invocations and GET /ping.
 
 Run it as the runtime entry point with: python -m tactus.adapters.agentcore.runtime_app
 """
@@ -36,6 +38,8 @@ RUNTIME_ARN_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_RUNTIME_ARN"
 SCHEDULER_ROLE_ARN_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN"
 SHORT_RUN_SESSION_ENVIRONMENT_VARIABLE = "TACTUS_SHORT_RUN_SESSION"
 SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE = "TACTUS_SAVED_HISTORY_MESSAGE_LIMIT"
+CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
+DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +79,7 @@ def build_runtime_app(
     scheduler_role_arn: Optional[str] = None,
     short_run_session: bool = False,
     saved_history_message_limit: int = 100,
+    clock_input_name: Optional[str] = None,
 ) -> BedrockAgentCoreApp:
     handler_options: dict = {"memory_id": memory_id, "region_name": region_name}
     if short_run_session:
@@ -82,6 +87,7 @@ def build_runtime_app(
             "short_run_session": True,
             "saved_history_message_limit": saved_history_message_limit,
         }
+        handler_options["clock_input_name"] = clock_input_name
     if runtime_arn:
         handler_options["child_starter"] = AgentCoreRuntimeChildStarter(
             runtime_arn, region_name=region_name
@@ -124,6 +130,7 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
         short_run_session=environment.get(SHORT_RUN_SESSION_ENVIRONMENT_VARIABLE, "").lower()
         in ("1", "true", "yes"),
         saved_history_message_limit=int(environment.get(SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE, "100")),
+        clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME) or None,
     )
 
 
