@@ -197,6 +197,9 @@ def destroy_command(
 
     from tactus.adapters.agentcore.deployment import DeploymentError
 
+    if not record_path.exists():
+        console.print(f"Nothing to delete: {record_path} does not exist (already destroyed?).")
+        return
     record = DeploymentRecord.load(record_path)
     try:
         AgentCoreDeployer(record.region).destroy(record)

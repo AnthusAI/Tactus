@@ -285,8 +285,16 @@ class TactusRuntime:
         self.user_dependencies: dict[str, Any] = {}
         self.dependency_manager: Optional[Any] = None  # ResourceManager for cleanup
 
-        # Mock manager for testing
+        # Mock manager for testing. A host started with TACTUS_MOCK_MODE=1 (a deployed
+        # AgentCore runtime or Lambda function used for a smoke test without a model key)
+        # honours the procedure's Mocks {} block, as `tactus run` does.
         self.mock_manager: Optional[Any] = None  # MockManager instance
+        import os as _os
+
+        if _os.environ.get("TACTUS_MOCK_MODE") == "1":
+            from tactus.core.mocking import MockManager
+
+            self.mock_manager = MockManager()
         self.external_agent_mocks: Optional[Dict[str, List[Dict[str, Any]]]] = None
         self.mock_all_agents: bool = False
 

@@ -410,3 +410,33 @@ def test_the_runtime_app_applies_an_operator_policy_named_in_its_environment(tmp
     assert allowed["result"]["ok"] is True
     assert denied["result"]["ok"] is False
     assert "operator_refund_cap" in denied["result"]["result"]
+
+
+MOCKED_AGENT_PROCEDURE = """
+greeter = Agent {
+    model = "openai/gpt-4o-mini",
+    system_prompt = "Greet the user."
+}
+
+Mocks {
+    greeter = { message = "Hello from the mock" }
+}
+
+Procedure {
+    function(input)
+        local reply = greeter()
+        return { said = reply.output or reply.message or tostring(reply) }
+    end
+}
+"""
+
+
+def test_mock_mode_runs_mocked_agents_on_the_host_without_a_model_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("TACTUS_MOCK_MODE", "1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, "greeting", MOCKED_AGENT_PROCEDURE)
+    )
+    outcome = handler({"input": {}}, "session-one")
+    assert outcome["status"] == "COMPLETED", outcome
+    assert "Hello from the mock" in json.dumps(outcome["result"])

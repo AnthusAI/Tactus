@@ -33,6 +33,7 @@ class OutputValidator:
         "string": str,
         "number": (int, float),
         "boolean": bool,
+        "integer": int,
         "object": dict,
         "array": list,
     }
@@ -252,6 +253,11 @@ class OutputValidator:
         if expected_type in ("object", "array"):
             if hasattr(value, "items") or hasattr(value, "__iter__"):
                 return True
+        if expected_type == "integer":
+            # Lua may hand a whole number over as a float (3.0).
+            if isinstance(value, bool):
+                return False
+            return isinstance(value, int) or (isinstance(value, float) and value.is_integer())
 
         return isinstance(value, python_type)
 

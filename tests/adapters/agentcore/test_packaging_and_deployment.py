@@ -225,7 +225,12 @@ def test_an_existing_bucket_is_used_and_kept(tmp_path):
 
 def test_destroy_removes_an_empty_tagged_bucket_but_not_one_in_use_or_untagged():
     record = DeploymentRecord(
-        region="us-east-2", name="n", architecture="arm64", bucket="b", code_key="k"
+        region="us-east-2",
+        name="n",
+        architecture="arm64",
+        bucket="b",
+        code_key="k",
+        bucket_created=True,
     )
     emptied = FakeStorage(bucket_exists=True)
     make_deployer(FakeControl(), emptied).destroy(record)
@@ -458,3 +463,12 @@ def test_package_refuses_an_operator_policy_that_does_not_parse(tmp_path, proced
         packaging.build_code_package(
             [procedure_file], tmp_path / "code.zip", operator_policy_file=policy_file
         )
+
+
+def test_destroy_keeps_a_bucket_this_deployment_did_not_create():
+    storage = FakeStorage(bucket_exists=True)
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", bucket="b", code_key="k"
+    )
+    make_deployer(FakeControl(), storage).destroy(record)
+    assert "delete_bucket" not in [name for name, _ in storage.calls]
