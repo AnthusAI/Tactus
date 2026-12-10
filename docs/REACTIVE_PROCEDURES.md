@@ -4,6 +4,22 @@
 
 A normal procedure runs once, returns, and exits. A **reactive procedure** stays running. It waits for events (an email arrives, a webhook fires, a clock reaches 08:00), decides which of its rules the event matches, runs that rule's handler, and goes back to waiting. Replies leave through an outbox that paces them and asks the policy before each send. This suits an agent that works a support inbox for months.
 
+## Try it in two minutes
+
+You need Python 3.10 to 3.13. The example file is in the Tactus repository, not in the installed package, so clone it next to your install:
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install tactus
+git clone https://github.com/AnthusAI/Tactus
+cd Tactus
+tactus test examples/86-reactive-refund-desk.tac --mock
+echo '{"source": "email", "id": "m-1", "subject": "Refund please", "from": "ada@example.org"}' \
+  | tactus run examples/86-reactive-refund-desk.tac --reactive --events -
+```
+
+The first command runs the specifications with no model and no network. The second prints one JSON line, the reply the refund rule queued. The example uses no model, so it needs no API key. Diagnostic logs go to standard error, so standard output carries only outbound messages and can be piped.
+
 ## The example in one file
 
 The file below is the whole procedure: a refund desk that answers refund emails, escalates urgent senders, archives everything else, sends a digest of the archive every morning and raises an alarm if the mail feed goes quiet. The full file, with its specifications, is [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac).
@@ -365,6 +381,7 @@ running.stop()
 | `tactus.start(path)` | Loads and starts the procedure in the background and returns a handle. |
 | `running.send(event)` | Delivers one event (a dict). Returns once the event is accepted, not once it is handled. |
 | `running.on_outbound(callback)` | Calls `callback(message)` for every message the outbox dispatches. |
+| `tactus.start(path, on_outbound=callback)` | The same, registered before the procedure starts. Use it with a named, file-backed run, so messages left queued by an earlier run are delivered to your callback and not only logged. |
 | `running.stop()` | Stops the procedure; waits for the handler in flight, then returns the final execution result. |
 | `running.resume()` | Continues a procedure that paused inside a handler. |
 | `running.archived_events()` | The events no rule matched (the most recent 1000). |
@@ -428,7 +445,7 @@ On.event "refund_request" (source: email)
     - subject starts with "re: refund" (ignoring case)
 ```
 
-A rule whose `when` is a plain function is marked `custom function (uninspectable)`. Timer and silence rules are listed once they exist. `--json` prints the rules as data.
+A rule whose `when` is a plain function is marked `custom function (uninspectable)`. `tactus inbox show` and `tactus inbox test` cover `On.event` rules only. `On.timer` and `On.silence` rules are not listed. `--json` prints the rules as data.
 
 `tactus inbox test` evaluates one sample event, a JSON file, against every rule and reports which rules matched and which leaf conditions were true. It never runs a handler. `--dry-run` is accepted to make the intent explicit. Each rule prints its verdict and its leaves with what was observed, for example `subject contains any of "refund" (ignoring case): true (found "refund")`; `--json` prints the same as data.
 
@@ -485,4 +502,4 @@ Use `Specifications` with `tactus test --mock` for deterministic checks. The two
 
 ## What lands when
 
-This page describes the shipped surface for B1 to B6 of epic `tcts-b5d473`. If this page and the shipped behaviour differ, fix the page in the same change.
+This page describes the shipped surface for B1 to B7 of epic `tcts-b5d473`. If this page and the shipped behaviour differ, fix the page in the same change.

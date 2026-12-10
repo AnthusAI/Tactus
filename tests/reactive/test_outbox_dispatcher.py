@@ -232,3 +232,26 @@ def test_background_thread_dispatches_new_messages_and_stops_cleanly():
     assert delivery_seen.wait(timeout=5)
     dispatcher.stop(timeout_seconds=5)
     assert [sent["id"] for sent in delivered] == ["m-1"]
+
+
+def test_recovered_queue_waits_until_channels_are_declared_before_dispatching(tmp_path):
+    journal_path = tmp_path / "outbox.jsonl"
+    clock = ManualClock()
+    first_run, _ = build_dispatcher(FileOutbox(journal_path), clock)
+    first_run.send(message("sent-before-restart"))
+    first_run.send(message("queued-before-restart"))
+    first_run.dispatch_due_messages()
+    first_run.outbox.close()
+
+    second_run = OutboxDispatcher(outbox=FileOutbox(journal_path), clock=clock)
+    delivered_after = []
+    second_run.add_sink(delivered_after.append)
+    assert second_run.dispatch_due_messages() == 0
+    assert second_run.seconds_until_next_dispatch() is None
+    assert delivered_after == []
+
+    second_run.configure_channels(PACED_CHANNELS)
+    assert second_run.dispatch_due_messages() == 0
+    clock.advance(60)
+    assert second_run.dispatch_due_messages() == 1
+    assert [sent["id"] for sent in delivered_after] == ["queued-before-restart"]

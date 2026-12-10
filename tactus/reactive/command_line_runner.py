@@ -58,10 +58,11 @@ def run_reactive_from_command_line(
         run_name,
         error_stream,
         running_procedure_options,
+        outbound_file,
+        output_stream,
     )
     if running is None:
         return 1
-    _attach_outbound_sinks(running, outbound_file, output_stream)
 
     socket_front_door = None
     if run_name is not None:
@@ -114,6 +115,8 @@ def _start_procedure(
     run_name: Optional[str],
     error_stream: TextIO,
     running_procedure_options: dict[str, Any],
+    outbound_file: Optional[Path],
+    output_stream: TextIO,
 ) -> Optional[RunningReactiveProcedure]:
     running = RunningReactiveProcedure(
         source=procedure_file.read_text(encoding="utf-8"),
@@ -123,6 +126,7 @@ def _start_procedure(
         run_name=run_name,
         **running_procedure_options,
     )
+    _attach_outbound_sinks(running, outbound_file, output_stream)
     try:
         return running.start()
     except (RuntimeError, TimeoutError) as start_error:

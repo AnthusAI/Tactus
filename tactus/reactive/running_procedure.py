@@ -38,6 +38,7 @@ class RunningReactiveProcedure:
         reactive_inbox: Optional[Any] = None,
         authorize_timer_fire: Optional[TimerFireAuthorizer] = None,
         authorize_before_dispatch: Optional[PreDispatchAuthorizer] = None,
+        on_outbound: Optional[OutboundSink] = None,
         **runtime_options: Any,
     ):
         self._source = source
@@ -61,6 +62,8 @@ class RunningReactiveProcedure:
             on_denied_send=self._raise_outbox_denial_event,
             on_dispatched_send=policy_gate.record_outbox_dispatched,
         )
+        if on_outbound is not None:
+            self._outbox_dispatcher.add_sink(on_outbound)
         self._session_state = ReactiveSessionState(
             inbox=reactive_inbox,
             outbox_dispatcher=self._outbox_dispatcher,
