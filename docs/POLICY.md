@@ -642,6 +642,8 @@ A relative path in a configuration file is relative to that configuration file. 
 
 Applications that embed Tactus get exactly the operator policy they pass; the runtime does not read configuration files on its own. To apply the same policy `tactus run` would, call `operator_policy_file_from_configuration()` from `tactus.policy.operator_policy_sources` and pass the result as `operator_policy_file`.
 
+The ready-made AWS entry points (the durable, reactive and short-run Lambda handlers, and the AgentCore runtime) read one environment variable instead: `TACTUS_OPERATOR_POLICY_PATH`, a policy file packaged with the code. `tactus agentcore package --operator-policy FILE` checks the file against each procedure, packages it and sets the variable; on Lambda, copy the file into the image and set the variable yourself (see [Durable Lambda](DURABLE_LAMBDA.md#your-own-handler)). A variable that names a missing file stops the host instead of running without the policy.
+
 ```python
 from tactus.core.runtime import TactusRuntime
 
