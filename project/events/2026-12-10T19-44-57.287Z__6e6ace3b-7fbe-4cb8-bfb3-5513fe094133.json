@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "6e6ace3b-7fbe-4cb8-bfb3-5513fe094133",
+  "issue_id": "tcts-9b665a46-ac24-4301-90e2-74992ec4049b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:57.287Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A sidecar file cannot weaken the sandbox unless the operator opts in",
+    "description": "A procedure's .tac.yml can mount host folders, change network mode and change Lua limits. Ignore security-relevant keys from sidecar files by default (as operator_policy already is), warn when a sidecar is loaded, and document the opt-in.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

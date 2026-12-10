@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "19169d32-f656-4ef9-8de9-32070f2ecb35",
+  "issue_id": "tcts-c286eb1c-8a77-45b4-951f-89a98e442ba3",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:03.399Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A first run that needs no model key, in the README and on the site",
+    "description": "Agent-free hello world with --no-sandbox, then the same procedure with a mocked agent under tactus test --mock, then a real model. Three steps that each work.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

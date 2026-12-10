@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ed5cbb31-c25d-44cd-9edb-71b59da5eff7",
+  "issue_id": "tcts-a76a19a2-679f-475e-84f7-51b3b82309c9",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:58.128Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Security review and hardening of every local listener (broker, IDE backend, control channel)",
+    "description": "Review who can connect to each service Tactus starts locally and make each accept only its intended client. Details are held privately with the maintainers until fixed. Covers red-team exercise 4 in docs/THREAT_MODEL.md.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

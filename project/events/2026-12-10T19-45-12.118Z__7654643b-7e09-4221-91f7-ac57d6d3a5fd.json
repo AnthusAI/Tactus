@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "7654643b-7e09-4221-91f7-ac57d6d3a5fd",
+  "issue_id": "tcts-cd121409-200b-40dd-ba02-75c4983efb4f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:12.118Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "State file says RUNNING after completion and checkpoint locations point at runtime internals",
+    "description": "status stays RUNNING; explicit checkpoints record lua_object_boundary.py:269 instead of the .tac line; HITL checkpoints report line 0.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-8cfab723-f61f-478d-b03e-4a91693aa0fc",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

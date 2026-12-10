@@ -1,0 +1,25 @@
+{
+  "id": "tcts-b65d8390-d16e-4a03-a22c-991cb0929bee",
+  "title": "Publish SECURITY.md with a private reporting contact and supported versions",
+  "description": "The project has no private channel for vulnerability reports. Add SECURITY.md, enable GitHub private vulnerability reporting, and link it from the threat model.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:44:58.605142Z",
+  "updated_at": "2026-12-10T19:44:58.605516Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

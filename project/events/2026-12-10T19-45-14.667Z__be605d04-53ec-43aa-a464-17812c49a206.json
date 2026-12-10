@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "be605d04-53ec-43aa-a464-17812c49a206",
+  "issue_id": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:14.667Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "validate catches mistakes and the CLI explains them",
+    "description": "tactus validate accepts misspelled blocks, unknown field types and undefined tools because the meaning of a file comes from executing it.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

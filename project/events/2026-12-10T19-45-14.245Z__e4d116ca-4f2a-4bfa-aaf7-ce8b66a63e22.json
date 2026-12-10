@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e4d116ca-4f2a-4bfa-aaf7-ce8b66a63e22",
+  "issue_id": "tcts-ca9c573a-bc74-4485-b057-dc16f0f632fe",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:14.245Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tool results and logs can be redacted before they reach the provider or the log",
+    "description": "Also rename PRIMUS_DEBUG_LLM to a TACTUS_ name and document it.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

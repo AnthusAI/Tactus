@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "cc3975c6-fb47-424d-99e8-9a40d722b854",
+  "issue_id": "tcts-01a2d887-897e-4151-9883-983f79397089",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:18.266Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "One documentation home, with every listing tested",
+    "description": "Seven places teach Tactus and they contradict each other. Structural fix, not more writing.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

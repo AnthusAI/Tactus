@@ -1,5 +1,7 @@
 # Sandboxing & Security
 
+> Start with the [trust model](TRUST_MODEL.md) for who is trusted and what each layer promises, and the [threat model](THREAT_MODEL.md) for what can go wrong and what is still open. This page explains how the layers are built and configured.
+
 Tactus provides **three layers of sandboxing** to protect against different threat models. This defense-in-depth approach keeps procedure code to the capabilities Tactus provides, contains untrusted procedures when the Docker sandbox is used, and is designed to support secure multi-tenant AI systems.
 
 ## Current Status (What Works Today)
@@ -47,7 +49,9 @@ Each layer addresses a different security concern:
 
 **Purpose:** Limit procedure code to the primitives and modules Tactus deliberately hands it, so that mistakes in hand-written or LLM-written procedures cannot reach the host by accident.
 
-**What it promises:** every action procedure code can take goes through a Tactus primitive, a Tactus standard library module, a host-registered module or a declared tool. Procedure code has no direct route to Python, the filesystem, the network, environment variables or other processes.
+**What it promises:** every action procedure code can take goes through a Tactus primitive, a Tactus standard library module, a host-registered module or a declared tool. Procedure code has no direct route to Python, raw sockets or other processes.
+
+**What those capabilities include:** files and environment variables. The `File` primitive reads and writes files, including by absolute path, and the safe `os` table includes `os.getenv`. Without the Docker sandbox, procedure code can therefore read any file and any environment variable the operator's user can. The [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) has the full table, and shows a policy rule that confines file paths.
 
 **What it does not promise:** containment of a determined attacker. The Lua sandbox runs inside the host Python process, so a memory-safety bug in Lua or lupa, or a capability that does more than it should, can still be abused. For untrusted procedures, also run them in the Docker sandbox (Layer 2), which is the only containment boundary.
 
@@ -128,7 +132,7 @@ result = await runtime.execute(
 )
 ```
 
-Procedure code in `user_submitted_procedure` cannot open files, make network requests, run commands, read environment variables or reach Python except through the capabilities listed above.
+Procedure code in `user_submitted_procedure` cannot reach Python, raw sockets or other processes except through the capabilities listed above. Those capabilities are broad: `File` and `os.getenv` give it the host application's files and environment. Do not run a procedure submitted by someone you do not trust this way. Embedding never starts a container, so for untrusted procedures run the whole embedding process inside your own isolation (a container or a per-invocation host), with only the files and environment variables it should see. See the [trust model](TRUST_MODEL.md).
 
 ## Host-Registered Python Modules
 

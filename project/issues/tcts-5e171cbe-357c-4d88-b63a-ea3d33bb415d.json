@@ -1,0 +1,25 @@
+{
+  "id": "tcts-5e171cbe-357c-4d88-b63a-ea3d33bb415d",
+  "title": "Sweep model names in docs and examples to the current default",
+  "description": "gpt-4o, gpt-4o-mini, gpt-5, gpt-5-mini and gpt-6-luna are mixed. PR 147 fixes the code defaults.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:22.186746Z",
+  "updated_at": "2026-12-10T19:45:22.187114Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

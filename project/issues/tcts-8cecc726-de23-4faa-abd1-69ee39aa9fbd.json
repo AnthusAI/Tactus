@@ -1,0 +1,25 @@
+{
+  "id": "tcts-8cecc726-de23-4faa-abd1-69ee39aa9fbd",
+  "title": "One shared source for facts that appear in many places",
+  "description": "Version, default model, CLI flags, primitive list: generated into README, site and books so they cannot drift.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-a58c8a50-d4b5-41ec-9e7a-05ee8f75607b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:30.638170Z",
+  "updated_at": "2026-12-10T19:45:30.638457Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

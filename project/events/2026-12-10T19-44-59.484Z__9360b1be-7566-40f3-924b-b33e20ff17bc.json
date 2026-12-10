@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9360b1be-7566-40f3-924b-b33e20ff17bc",
+  "issue_id": "tcts-36e3fe64-a75b-4eb2-9990-23a2e53ab99d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:59.484Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Carry the trust model into the website and the three books",
+    "description": "Learning Tactus chapters 3, 12 and 13 and the site's Sandboxing page say procedure code has no file or environment access. Replace with the table from docs/TRUST_MODEL.md and add the when-to-use page to the site.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

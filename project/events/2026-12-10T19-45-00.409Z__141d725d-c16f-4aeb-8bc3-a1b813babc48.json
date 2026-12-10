@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "141d725d-c16f-4aeb-8bc3-a1b813babc48",
+  "issue_id": "tcts-b05c8f2d-a399-41de-9b85-95ac98e7c960",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:00.409Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Human.approve crashes on a clean install: No module named 'dateutil'",
+    "description": "tactus/adapters/control_loop.py imports dateutil.parser but python-dateutil is not a declared dependency. Declare it or remove the import. Add a test that runs a HITL procedure in an environment built from the wheel's declared dependencies only.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

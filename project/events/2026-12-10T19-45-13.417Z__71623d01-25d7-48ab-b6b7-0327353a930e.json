@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "71623d01-25d7-48ab-b6b7-0327353a930e",
+  "issue_id": "tcts-275f53b7-3215-4ecf-afe1-2e6da945a8c8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:13.417Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Trace docs use --checkpoint; the CLI flag is --position",
+    "description": "Tactus in a Nutshell chapters 14 and 15.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

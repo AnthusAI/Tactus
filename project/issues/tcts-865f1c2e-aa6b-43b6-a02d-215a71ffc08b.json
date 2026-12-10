@@ -1,0 +1,25 @@
+{
+  "id": "tcts-865f1c2e-aa6b-43b6-a02d-215a71ffc08b",
+  "title": "Sort docs/ into guides, reference and design notes; remove status and plan files",
+  "description": "IMPLEMENTATION.md claims 146/146 pytest and December 2024.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:20.903538Z",
+  "updated_at": "2026-12-10T19:45:20.903925Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

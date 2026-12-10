@@ -1,0 +1,25 @@
+{
+  "id": "tcts-1a070e8d-7e1e-4f70-ab84-1b4487245dba",
+  "title": "Coverage badge says 100% from a hand-committed file; measured coverage is 93.4%",
+  "description": "Run coverage in CI, generate the badge from it, and set fail_under to the measured number as a ratchet.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:05.057183Z",
+  "updated_at": "2026-12-10T19:45:05.057489Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}
