@@ -3,7 +3,7 @@
   "title": "Track A: durable Lambda support for any Tactus procedure",
   "description": "Intent: As a Tactus author and operator, I want any Tactus procedure (plain or long-running, with no event-driven features required) to run unchanged as an AWS Lambda durable function, so that agent steps are checkpointed and human approvals, timed continuations, and child waits suspend at zero Lambda compute cost.\n\nSource plan, section \"Track A\": https://claude.ai/artifact/FFgYMsi9cm5t7pEL4pwtHK\n\nOperation Mapping onto aws-durable-execution-sdk-python (DurableContext):\n- checkpoint(fn) around agent turns, model calls, tool calls -> context.step(...) (1 MB max saved payload per step).\n- Human.approve / input / review / select / escalate / multiple / custom -> Durable callback (context.wait_for_callback / context.create_callback); callback_id sent to approval channel, resumes via SendDurableExecutionCallbackSuccess, request timeout -> callback timeout.\n- Procedure.defer ({ key, resume_at, reason }) -> Durable wait (context.wait) until resume_at at zero compute cost.\n- Procedure.await_children ({ children, mode = \"all\"|\"any\" }) -> Durable child invoke (context.invoke) or child-completed callbacks, awaiting all/any.\n- In-process sub-procedures (Procedure.run) -> Child context (context.run_in_child_context) replayed with parent.\n- Dogwood policy history -> Stored and restored with original recorded timestamps across pauses so temporal limits hold without requiring DynamoDB in Track A.\n\nHard AWS Quotas Shaping Implementation:\n- 30,000 durable operations per execution, 100 MB total persisted data, 1 MB per saved step result, 1,000 pause/resume requests (none raisable). Keep oversized model transcripts out of step payloads or fail with clear diagnostics before hitting opaque SDK serialization errors.\n\nDefinition of Done:\n- Zero AWS imports in base tactus; SDK isolated behind optional extra tactus[aws-durable], with local replay tests running in CI via aws-durable-execution-sdk-python-testing (DurableFunctionTestRunner) without AWS credentials.\n- All Track A Gherkin stories pass 100% in automated tests; CDK demo stack + approval callback endpoint documented and verified in AnthusAI/Tactus-examples (deploy/aws-cdk/).",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -12,14 +12,14 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-09T02:11:06.789888Z",
-  "updated_at": "2026-12-09T05:11:34.518210Z",
-  "closed_at": null,
+  "updated_at": "2026-12-10T12:49:00.497227Z",
+  "closed_at": "2026-12-10T12:49:00.496877Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
