@@ -141,23 +141,26 @@ def version_of_execution(durable_execution_arn: str) -> str:
 
 def in_flight_runs(client: Any, function_name: str) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
-    request: dict[str, Any] = {"FunctionName": function_name, "Statuses": IN_FLIGHT_STATUSES}
-    while True:
-        page = client.list_durable_executions_by_function(**request)
-        for execution in page.get("DurableExecutions", []):
-            runs.append(
-                {
-                    "name": execution.get("DurableExecutionName"),
-                    "arn": execution["DurableExecutionArn"],
-                    "status": execution.get("Status"),
-                    "version": version_of_execution(execution["DurableExecutionArn"]),
-                    "started": str(execution.get("StartTimestamp")),
-                }
-            )
-        marker = page.get("NextMarker")
-        if not marker:
-            return runs
-        request["Marker"] = marker
+    # The API filters by one status per call.
+    for status in IN_FLIGHT_STATUSES:
+        request: dict[str, Any] = {"FunctionName": function_name, "Statuses": [status]}
+        while True:
+            page = client.list_durable_executions_by_function(**request)
+            for execution in page.get("DurableExecutions", []):
+                runs.append(
+                    {
+                        "name": execution.get("DurableExecutionName"),
+                        "arn": execution["DurableExecutionArn"],
+                        "status": execution.get("Status"),
+                        "version": version_of_execution(execution["DurableExecutionArn"]),
+                        "started": str(execution.get("StartTimestamp")),
+                    }
+                )
+            marker = page.get("NextMarker")
+            if not marker:
+                break
+            request["Marker"] = marker
+    return runs
 
 
 def runs_with_current_version(client: Any, function_name: str, alias: str) -> tuple[str, list]:

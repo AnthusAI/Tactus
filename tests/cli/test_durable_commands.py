@@ -41,6 +41,9 @@ class DurableRunsClient:
         return {"FunctionVersion": "2"}
 
     def list_durable_executions_by_function(self, FunctionName, Statuses, Marker=None):
+        assert len(Statuses) == 1, "the API filters by one status per call"
+        if Statuses != ["RUNNING"]:
+            return {"DurableExecutions": []}
         base = "arn:aws:lambda:us-east-2:1:function:desk:{v}/durable-execution/{n}/id-{n}"
         if Marker is None:
             return {
