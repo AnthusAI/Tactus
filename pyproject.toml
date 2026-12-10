@@ -59,6 +59,9 @@ dependencies = [
 aws = [
     "boto3>=1.28.0",
 ]
+aws-durable = [
+    "aws-durable-execution-sdk-python>=3.1.0,<4; python_version >= '3.11'",
+]
 cli = [
     "typer>=0.20,<0.21",
     # Allow current Kanbus CLI releases (0.18.x requires click 8.3.1).
@@ -101,6 +104,7 @@ dev = [
     "antlr4-tools>=0.2.1",
     "pydantic-evals==1.56.0",
     "moto>=5.0",
+    "aws-durable-execution-sdk-python-testing>=1.5.0,<2; python_version >= '3.11'",
     "mlflow>=2.16",
     # kanbus requires Python >=3.11
     "kanbus>=0.18.3; python_version >= '3.11'",
