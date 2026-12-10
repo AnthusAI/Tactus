@@ -112,6 +112,19 @@ The policy history is saved with the run and restored when it resumes. A daily l
 
 If the author or operator policy has changed while the run was paused, the resume fails with a policy-changed error, unless the operator resumes it on purpose with `accept_changed_policy` set. The policy history needs no database; it is part of the saved run.
 
+**A redeploy does not change the policy of runs already in flight.** That check only catches a policy that changes within one function version. A durable execution is pinned to the version it started on, and the policy is part of that version (the `.tac` file and the operator policy file are baked into the code). When you deploy a tighter policy and move the alias, a run that is paused on the old version resumes on the old version, under the old policy, and finishes there, possibly days later. In the acceptance test, a run started before a refund cap was added approved a refund of 900 after the redeploy that the new cap denies.
+
+So, after you tighten a policy, list the runs still in flight and decide what to do with those on older versions:
+
+```bash
+tactus durable runs --function <function name> --alias live --region us-east-2
+tactus durable stop-runs --function <function name> --older-than-alias --region us-east-2
+```
+
+`runs` shows every running or paused execution, the version it will resume on, and whether that is the alias's current version. `stop-runs --older-than-alias` stops the others (it asks first; pass `--yes` in scripts, or `--execution <name>` to stop one). A stopped execution does not resume; start a new one on the alias if the work still has to be done. The commands need `lambda:GetAlias`, `lambda:ListDurableExecutionsByFunction` and `lambda:StopDurableExecution`.
+
+While a run is paused on an old version, CloudFormation cannot delete that version, so a CDK redeploy waits in `UPDATE_COMPLETE_CLEANUP_IN_PROGRESS` until the run ends. Stopping the old runs also lets the deploy finish.
+
 ## Reactive procedures on Lambda
 
 A reactive procedure ([REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md)) is a procedure that never returns: it waits for events and timers. The unchanged file [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) runs as one long-lived durable execution, and it costs nothing while it waits. Nothing in the `.tac` file mentions AWS.

@@ -453,6 +453,8 @@ Policy error in examples/83-policy-history-across-a-pause.tac:
   --accept-changed-policy to resume under the new policy.
 ```
 
+On durable Lambda, this check does not cover a redeploy. A paused execution is pinned to the function version it started on, and that version contains the old policy, so it resumes under the old policy with no error. After tightening a policy there, run `tactus durable runs` and stop the runs on older versions with `tactus durable stop-runs --older-than-alias` (see [Policy across pauses](DURABLE_LAMBDA.md#policy-across-pauses)). On AgentCore, `tactus agentcore stop-session` does the same for a warm session after `update`.
+
 A short-run session is different between runs: once a run has finished, the next event starts a new run, so it runs under the policy deployed now without the flag, and the session's saved history still counts toward rules such as `one_refund_per_order_per_day`. Only a short run that paused (waiting for a person or a time) and resumes is refused. The first run under the new policy logs one warning per changed layer ("changed since this session's last run") and one for each saved decision the new policy would have made differently; later runs do not repeat them.
 
 To resume anyway, pass `--accept-changed-policy` to `tactus run`, or `accept_changed_policy=True` to `TactusRuntime`. Tactus then applies the new rules to the recorded history and logs a warning for every recorded decision the new policy would have made differently, for example:
