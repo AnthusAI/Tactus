@@ -11,3 +11,6 @@ import logging
 def send_policy_decisions_to_the_host_log() -> None:
     logging.basicConfig(level=logging.WARNING)
     logging.getLogger("tactus.policy").setLevel(logging.INFO)
+    # Each short run's outcome line ("session <id> outcome: ...") is the only record of the
+    # reply on a queue-driven function, so it is shown at the host's default level too.
+    logging.getLogger("tactus.session.lambda_handler").setLevel(logging.INFO)
