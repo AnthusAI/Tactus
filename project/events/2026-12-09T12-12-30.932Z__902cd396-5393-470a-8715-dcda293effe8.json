@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "event_id": "69072b52-e51f-4a68-9777-8b9292262d09",
-  "issue_id": "tcts-8c89b77c-c94e-4bb8-aaca-b204831d7ade",
+  "event_id": "902cd396-5393-470a-8715-dcda293effe8",
+  "issue_id": "tcts-f18a0f1f-4aac-43de-92a3-bcaaa2532c47",
   "event_type": "state_transition",
-  "occurred_at": "2026-12-10T12:48:59.936Z",
+  "occurred_at": "2026-12-09T12:12:30.932Z",
   "actor_id": "unknown",
   "payload": {
     "from_status": "open",

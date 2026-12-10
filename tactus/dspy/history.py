@@ -142,6 +142,10 @@ class TactusHistory:
         """Clear all messages from the history."""
         self._messages.clear()
 
+    def extend_with_saved_messages(self, saved_messages: List[Dict[str, Any]]) -> None:
+        """Put messages saved by an earlier run in front of this run's messages."""
+        self._messages[:0] = [dict(saved_message) for saved_message in saved_messages]
+
     def truncate(self, length: int) -> None:
         """Truncate history to a given length."""
         if length < 0:
@@ -204,3 +208,14 @@ def create_history(messages: Optional[List[Dict[str, Any]]] = None) -> TactusHis
         A TactusHistory instance
     """
     return TactusHistory(messages=messages)
+
+
+def trim_saved_messages(messages: List[Dict[str, Any]], message_limit: int) -> List[Dict[str, Any]]:
+    """Keep the newest messages, starting at a user message so no tool reply loses its call."""
+    if len(messages) <= message_limit:
+        return list(messages)
+    newest_messages = messages[-message_limit:]
+    for index, message in enumerate(newest_messages):
+        if message.get("role") == "user":
+            return newest_messages[index:]
+    return []

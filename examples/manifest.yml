@@ -68,6 +68,9 @@ examples:
   - 72-mocking-conditional.tac
   - 73-biblicus-text-redact.tac
 
+  # Reactive procedures
+  - 86-reactive-refund-desk.tac
+
   # HITL & control loop
   - 90-hitl-simple.tac
   - 91-control-loop-demo.tac

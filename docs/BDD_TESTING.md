@@ -104,6 +104,8 @@ Mock mode is also how you test procedure logic that depends on **Models** (class
 
 Use a `Mocks { ... }` block in the same `.tac` file to provide deterministic model outputs:
 
+> **A `Mocks {}` block is used by `tactus run` too, not only by `tactus test --mock`.** While the block is in the file, `tactus run` answers those agents and tools from the mocks and makes no model call. For a real run, remove the block (or keep the mocks in the spec steps instead). Deployed hosts ignore the block unless `TACTUS_MOCK_MODE=1` is set.
+
 ```lua
 Mocks {
   imdb_nb = {

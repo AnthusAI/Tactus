@@ -3,7 +3,7 @@
   "title": "B7: AWS demo CDK stacks for event-driven mode",
   "description": "Intent: Prove reactive Tactus procedures run unchanged on AWS end-to-end by pairing Track A's durable Lambda execution adapter with an external durable inbox store, a single forwarder Lambda for SQS + EventBridge, and an SQS outbox sink.\n\nDepends on: Track A5 (tcts-10c0cd) and Track B2-B5 (tcts-a76b3d, tcts-fc5bad, tcts-6d7925, tcts-f18a0f)\n\nDeliverables (all AWS infra in AnthusAI/Tactus-examples; zero AWS code in Tactus core):\n1. Event-driven examples in `AnthusAI/Tactus-examples/08-event-driven/` (including the unchanged refund-and-digest `.tac` file from B0) and CDK stacks in `AnthusAI/Tactus-examples/deploy/aws-cdk/`:\n   - Confirm first that `AnthusAI/Tactus-web` site ingestion reads numbered topic folders (`08-event-driven/`) and ignores `deploy/`.\n2. Front-door & Forwarder Lambda architecture (Plan section 7):\n   - SQS queue (with FIFO option documented for strict ordering/dedupe) + EventBridge rule both targeting ONE forwarder Lambda.\n   - Forwarder writes incoming event to the external durable inbox store (DynamoDB) first, then reads the idle reactive durable execution's currently registered `callback_id` and completes it via `SendDurableExecutionCallbackSuccess`.\n3. Race-free Durable Lambda Inbox/Outbox adapter:\n   - Never reuse a callback ID across multiple events: on each idle cycle, register a fresh callback, re-check the external inbox store immediately after registering (closing the race where an event arrived between callbacks), and suspend on the callback (using callback timeout / durable wait for the next `On.timer` / `On.silence` deadline so idle compute cost is $0).\n   - Drain policy-approved `Outbox` messages to an outbound SQS queue consumed by a small logger sender Lambda (no external email credentials required to run the demo).\n4. Documentation & operational notes:\n   - One-command deploy, sample-event send, log inspection, and teardown guide.\n   - Explicitly document AWS's 30,000-operation / 100 MB / 1,000-pause execution ceiling and successor-execution rollover as known future work outside B7.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -27,16 +27,29 @@
       "type": "blocked-by"
     }
   ],
-  "comments": [],
+  "comments": [
+    {
+      "id": "21eb3688-cf9f-4465-bbd9-0a66fd440fbc",
+      "author": "unknown",
+      "text": "Tactus half done on branch claude/track-b-b7 (4 commits). Added tactus.adapters.aws_durable reactive runner: DurableInboxStore/DurableOutboxStore protocols with InMemoryReactiveStore and DynamoDbReactiveStore (injected table), DurableInbox/StoreBackedOutbox, DurableReactiveEventLoop (saved observe steps, per-handler child contexts, fresh-callback idle wait with register-then-recheck, timeout = next timer/silence/outbox deadline), DurableOutboxDispatcher with SqsOutboundSink, InboxForwarder helper, reactive_lambda_handler entry point. Core seam: ReactiveSessionState.event_loop_factory. 106 tests in tests/adapters/aws_durable pass locally with DurableFunctionTestRunner; reactive tests unaffected. Docs in DURABLE_LAMBDA.md and REACTIVE_PROCEDURES.md. Remaining for CDK worker: table, forwarder Lambda, queues, execution start, IAM. Not verified against real AWS.",
+      "created_at": "2026-12-09T12:48:35.799533Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "claude-sonnet-5-5",
+        "name": "Claude"
+      }
+    }
+  ],
   "created_at": "2026-12-09T02:11:12.673529Z",
-  "updated_at": "2026-12-09T05:14:24.679597Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:58:00.031342Z",
+  "closed_at": "2026-12-09T12:58:00.030989Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

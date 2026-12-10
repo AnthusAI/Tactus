@@ -2,7 +2,7 @@
 Core Pydantic models used across Tactus protocols.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from enum import Enum
 from pydantic import BaseModel, Field, model_validator
 from datetime import datetime, timezone
@@ -65,6 +65,10 @@ class ProcedureMetadata(BaseModel):
     state: Dict[str, Any] = Field(default_factory=dict, description="Mutable state dictionary")
     lua_state: Dict[str, Any] = Field(
         default_factory=dict, description="Lua-specific state (preserved across execution)"
+    )
+    agent_histories: Dict[str, List[Dict[str, Any]]] = Field(
+        default_factory=dict,
+        description="Saved conversation history per agent, kept between short runs of one session",
     )
     status: str = Field(
         default="RUNNING",

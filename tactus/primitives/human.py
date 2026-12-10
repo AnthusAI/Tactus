@@ -1066,6 +1066,9 @@ class HumanPrimitive:
     def _interaction_under_policy(
         self, interaction_kind: str, options_or_items: Any, interact: Any
     ) -> Any:
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"Human.{interaction_kind}")
         from tactus.policy.procedure_code_actions import run_procedure_code_action_under_policy
         from tactus.policy.vocabulary import HUMAN_ACTION_GROUP, human_interaction_action
 
