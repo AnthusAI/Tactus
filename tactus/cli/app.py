@@ -30,6 +30,7 @@ from rich.prompt import Prompt, Confirm
 from rich.table import Table
 from tactus.cli.commands import models
 from tactus.cli.commands import inbox as inbox_commands
+from tactus.cli.commands import agentcore as agentcore_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -757,6 +758,20 @@ def run(
         "--outbound-file",
         help="With --reactive: also append every dispatched outbound message to this file.",
     ),
+    session: Optional[str] = typer.Option(
+        None,
+        "--session",
+        help=(
+            "Run as one short run of a named session. Runs with the same session name share "
+            "State and each agent's saved conversation history, kept in file storage, and each "
+            "run starts with fresh checkpoints unless the previous run paused."
+        ),
+    ),
+    session_history_limit: int = typer.Option(
+        100,
+        "--session-history-limit",
+        help="With --session: the most recent messages saved per agent between runs.",
+    ),
 ):
     """
     Run a Tactus workflow.
@@ -916,6 +931,9 @@ def run(
                 f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
             )
             context = _prompt_for_inputs(console, input_schema, context)
+
+    if session and storage == "memory":
+        storage = "file"
 
     # Setup storage backend
     if storage == "memory":
@@ -1086,7 +1104,7 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = f"cli-{workflow_file.stem}"
+    procedure_id = session if session else f"cli-{workflow_file.stem}"
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
@@ -1146,6 +1164,8 @@ def run(
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
+        short_run_session=bool(session),
+        saved_history_message_limit=session_history_limit,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1361,8 +1381,10 @@ def run(
                 state_table.add_column("Key", style="cyan")
                 state_table.add_column("Value", style="magenta")
 
+                from tactus.adapters.memory import _detach_lua_value
+
                 for key, value in result["state"].items():
-                    state_table.add_row(key, str(value))
+                    state_table.add_row(key, str(_detach_lua_value(value)))
 
                 console.print(state_table)
 
@@ -1413,6 +1435,7 @@ app.add_typer(sandbox_app, name="sandbox")
 app.add_typer(models.app, name="models")
 app.add_typer(policy_commands.app, name="policy")
 app.add_typer(inbox_commands.app, name="inbox")
+app.add_typer(agentcore_commands.app, name="agentcore")
 
 
 @sandbox_app.command("status")

@@ -59,6 +59,10 @@ dependencies = [
 aws = [
     "boto3>=1.28.0",
 ]
+agentcore = [
+    "boto3>=1.40.0",
+    "bedrock-agentcore>=1.30.0",
+]
 aws-durable = [
     "aws-durable-execution-sdk-python>=3.1.0,<4; python_version >= '3.11'",
 ]
@@ -186,6 +190,7 @@ markers = [
     "bdd: Behavior-driven (Gherkin) tests",
     "examples: Example procedure tests",
     "docker: Requires a running Docker daemon (opt-in; see TACTUS_RUN_DOCKER_TESTS)",
+    "real_aws: Deploys to real AWS (opt-in; see tests/acceptance/agentcore/conftest.py)",
     "xdist_group: pytest-xdist grouping marker",
 ]
 filterwarnings = [

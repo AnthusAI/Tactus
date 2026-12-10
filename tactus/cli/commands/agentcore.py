@@ -1,0 +1,151 @@
+"""
+CLI commands that package, deploy, invoke and delete a procedure on Amazon Bedrock AgentCore.
+"""
+
+import json
+import os
+import uuid
+from pathlib import Path
+from typing import List, Optional
+
+import typer
+from rich.console import Console
+
+app = typer.Typer(help="Package, deploy, invoke and delete a procedure on AgentCore Runtime")
+console = Console()
+
+DEFAULT_DEPLOYMENT_RECORD = Path("agentcore-deployment.json")
+ARCHITECTURE_HELP = "CPU architecture of the runtime: arm64 (default, cheaper) or x86_64"
+
+
+def exit_with_error(message: str) -> None:
+    console.print(f"[red]Error:[/red] {message}")
+    raise typer.Exit(1)
+
+
+def adapter_or_exit():
+    try:
+        import tactus.adapters.agentcore  # noqa: F401
+    except ImportError as import_error:
+        exit_with_error(str(import_error))
+
+
+@app.command("package")
+def package_command(
+    procedure_files: List[Path] = typer.Argument(..., help="Procedure files to include"),
+    output: Path = typer.Option(Path("tactus-agentcore.zip"), "--output", "-o"),
+    architecture: str = typer.Option("arm64", "--arch", help=ARCHITECTURE_HELP),
+    python_version: str = typer.Option("3.12", "--python"),
+    tactus_requirement: Optional[str] = typer.Option(
+        None,
+        "--tactus",
+        help="pip requirement for Tactus, such as a wheel path. Default: the installed version.",
+    ),
+):
+    """Build the direct-code zip for AgentCore Runtime."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.packaging import PackagingError, build_code_package
+
+    try:
+        result = build_code_package(
+            procedure_files,
+            output,
+            architecture=architecture,
+            python_version=python_version,
+            tactus_requirement=tactus_requirement,
+        )
+    except PackagingError as error:
+        exit_with_error(str(error))
+    console.print(
+        f"Built {result.path} for {result.architecture}: "
+        f"{result.size_bytes / 1_000_000:.1f} MB, {result.file_count} files"
+    )
+    for procedure_path in result.procedure_paths:
+        console.print(f"  procedure: {procedure_path}")
+
+
+@app.command("deploy")
+def deploy_command(
+    package: Path = typer.Argument(..., help="Zip built by `tactus agentcore package`"),
+    procedure: str = typer.Option(
+        ..., "--procedure", help="Path inside the zip, such as procs/a.tac"
+    ),
+    runtime_role: str = typer.Option(..., "--runtime-role", help="ARN of the execution role"),
+    bucket: str = typer.Option(..., "--bucket", help="S3 bucket for the code zip"),
+    region: str = typer.Option(..., "--region"),
+    architecture: str = typer.Option("arm64", "--arch", help=ARCHITECTURE_HELP),
+    scheduler_role: Optional[str] = typer.Option(None, "--scheduler-role"),
+    environment_names: List[str] = typer.Option(
+        [],
+        "--env",
+        help="Name of an environment variable to copy into the runtime, such as OPENAI_API_KEY. "
+        "The value is read from this process and is never printed or saved in the record.",
+    ),
+    short_run_session: bool = typer.Option(
+        False,
+        "--short-run-session",
+        help="Treat each invocation of a runtime session as one short run of a reactive agent. "
+        "The session keeps its State, conversation history and policy history between "
+        "invocations. See docs/REACTIVE_AGENTS.md.",
+    ),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Create the memory and runtime for a package and wait until it is ready."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import AgentCoreDeployer
+
+    missing = [name for name in environment_names if name not in os.environ]
+    if missing:
+        exit_with_error(f"environment variables not set: {missing}")
+    record = AgentCoreDeployer(region).deploy(
+        package,
+        procedure,
+        architecture=architecture,
+        runtime_role_arn=runtime_role,
+        bucket=bucket,
+        label=Path(procedure).stem,
+        scheduler_role_arn=scheduler_role,
+        extra_environment={
+            **{name: os.environ[name] for name in environment_names},
+            **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
+        },
+    )
+    record.save(record_path)
+    console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")
+    console.print(f"  runtime: {record.runtime_arn}")
+
+
+@app.command("invoke")
+def invoke_command(
+    payload: str = typer.Argument("{}", help="JSON invocation payload"),
+    session: Optional[str] = typer.Option(None, "--session", help="Session id (default: new)"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Invoke the deployed runtime and print the outcome."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
+
+    record = DeploymentRecord.load(record_path)
+    session_id = session or str(uuid.uuid4())
+    outcome = AgentCoreDeployer(record.region).invoke(
+        record.runtime_arn, session_id, json.loads(payload)
+    )
+    console.print(f"session: {session_id}")
+    console.print_json(json.dumps(outcome))
+
+
+@app.command("destroy")
+def destroy_command(
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Delete the runtime, memory and code that a deployment created."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
+
+    if not record_path.exists():
+        console.print(f"Nothing to delete: {record_path} does not exist.")
+        return
+    record = DeploymentRecord.load(record_path)
+    AgentCoreDeployer(record.region).destroy(record)
+    record_path.unlink()
+    console.print(f"Deleted {record.name}")

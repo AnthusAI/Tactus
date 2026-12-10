@@ -1,5 +1,7 @@
 # Running a Procedure as an AWS Lambda Durable Function
 
+> **Durability is about one run pausing and resuming. It is not what makes an agent reactive.** Use a durable function when a procedure must stop partway through, keep its local context, and continue days later. An agent that reacts to events over time is usually built from short runs instead, with no function that stays alive: see [Reactive agents from short runs](REACTIVE_AGENTS.md). [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each fits, including when to prefer AgentCore.
+
 A Tactus procedure that waits for a person, waits for a date, or simply runs for a long time can run as an [AWS Lambda durable function](https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html). You do not change the procedure to do this. Finished steps are saved, so when the function is paused and later resumed, they are not run again. While the function waits, no compute is billed.
 
 This page is written for procedure authors and operators. It describes how the feature works from the outside: what you write, what you deploy, and what you can rely on.
@@ -301,6 +303,14 @@ cdk destroy
 ```
 
 This removes the functions, the endpoint, the token secret, and their logs. It does not remove anything your procedure created outside the stack.
+
+## Redeploying while executions are paused
+
+A paused durable execution is pinned to the function version that started it. If you redeploy with a tighter policy, an execution that is waiting for approval resumes on the old version and the old policy: in testing, a refund of 900 went through on a resumed run that the new cap denies. Stop or finish in-flight executions before you tighten a policy (`aws lambda stop-durable-execution --durable-execution-arn <arn>`). A redeploy while an execution is paused also delays CloudFormation's cleanup of the old version until the execution ends.
+
+## Model key from Secrets Manager
+
+Set `TACTUS_MODEL_KEY_SECRET_ID` to the name of a secret whose plain-text value is the OpenAI key. The handler reads it once per cold start into `OPENAI_API_KEY`, so the key is not in the function configuration. Grant the function role `secretsmanager:GetSecretValue` on that secret.
 
 ## Installing
 
