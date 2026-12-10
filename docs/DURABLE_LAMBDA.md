@@ -154,7 +154,7 @@ cdk bootstrap
 cdk deploy -c openai_secret_id=<name of a Secrets Manager secret holding your OpenAI key>
 ```
 
-The CDK command-line tool must be at least as new as the `aws-cdk-lib` package from `requirements.txt`, or `cdk` stops with a "Cloud assembly schema version mismatch" error. Upgrade it with `npm install -g aws-cdk@latest`. Until a Tactus release contains the durable adapter, add `-c tactus_requirement="tactus[aws-durable] @ git+https://github.com/AnthusAI/Tactus@feature/durable-lambda-track-a"` to the `cdk deploy` command.
+The CDK command-line tool must be at least as new as the `aws-cdk-lib` package from `requirements.txt`, or `cdk` stops with a "Cloud assembly schema version mismatch" error. Upgrade it with `npm install -g aws-cdk@latest`. Until a Tactus release contains the durable adapter, add `-c tactus_requirement="tactus[aws-durable] @ git+https://github.com/AnthusAI/Tactus@develop"` to the `cdk deploy` command.
 
 The stack packages the procedure with `tactus[aws-durable]` as a container image (Tactus is larger than the zip size limit), creates the durable Lambda function with an alias named `live`, and creates the approval endpoint. It prints these stack outputs: `FunctionName`, `FunctionQualifier`, `ApprovalEndpointUrl`, and `ApprovalTokenSecretArn`.
 
