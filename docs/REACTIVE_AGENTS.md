@@ -184,7 +184,7 @@ A plain Lambda function with a DynamoDB table and an SQS FIFO queue is the light
 | `TACTUS_PROCEDURE_PATH` | The procedure file packaged with the function |
 | `TACTUS_SESSION_TABLE` | A DynamoDB table with string keys `inbox_id` (partition) and `record_key` (sort) |
 | `TACTUS_CLOCK_INPUT_NAME` | Optional. The input that receives the current time, `now_epoch` by default. Empty turns it off. A procedure that does not declare that input simply ignores it. |
-| Model key | `OPENAI_API_KEY` (or your provider's variable) in the function's environment. Keep the key in Secrets Manager and let your deployment tool resolve it into the variable (the example stack takes `-c openai_secret_id=<secret name>`); anyone who can read the function's configuration can then read the key. |
+| Model key | Set `TACTUS_MODEL_KEY_SECRET_ID` to a Secrets Manager secret whose plain-text value is the OpenAI key, and give the function `secretsmanager:GetSecretValue` on it. The handler reads it once per cold start into `OPENAI_API_KEY`, so the key is not in the function's configuration (the example stack does this with `-c openai_secret_id=<secret name>`). Setting `OPENAI_API_KEY` directly also works, but then anyone who can read the function's configuration can read the key. |
 | Operator policy (optional) | Copy the `.dw` file into the package and set `TACTUS_OPERATOR_POLICY_PATH` to its path relative to the package root. |
 | Event source | An SQS FIFO queue, batch size 1 to 10, with **report batch item failures** on |
 | Message | `{"session_id": "support-desk", "input": {...}}`. Send it with `MessageGroupId` set to the session id. |
