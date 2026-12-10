@@ -179,3 +179,15 @@ def test_snapshots_written_without_compression_still_load():
             },
         )
     assert storage.get_state("proc-1") == {"v": 7}
+
+
+def test_saved_conversation_history_round_trips_through_memory():
+    storage, _ = build_storage()
+    saved_messages = [
+        {"role": "user", "content": "Any news?"},
+        {"role": "assistant", "content": "Your refund is on its way."},
+    ]
+    storage.save_procedure_metadata(
+        "proc-1", ProcedureMetadata(procedure_id="proc-1", agent_histories={"desk": saved_messages})
+    )
+    assert storage.load_procedure_metadata("proc-1").agent_histories == {"desk": saved_messages}
