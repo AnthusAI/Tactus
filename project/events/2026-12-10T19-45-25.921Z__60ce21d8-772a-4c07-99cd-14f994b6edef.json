@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "60ce21d8-772a-4c07-99cd-14f994b6edef",
+  "issue_id": "tcts-29427467-d6d1-4a78-aaa6-aac642b0b295",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:25.921Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Fix button scale and the hero buttons on desktop and mobile",
+    "description": "Buttons are 24 to 31 px bold while h2 is 27 px.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f5da5dae-4e3a-46ef-8a2d-316b09a397e5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

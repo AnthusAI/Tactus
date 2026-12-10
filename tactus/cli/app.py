@@ -2569,8 +2569,8 @@ def eval(
 
     except ImportError as e:
         console.print(f"[red]✗ Error:[/red] {e}")
-        console.print("\n[yellow]Install pydantic-evals:[/yellow]")
-        console.print("  pip install pydantic-evals")
+        console.print("\n[yellow]Install the evaluations extra:[/yellow]")
+        console.print("  pip install 'tactus\\[evals]'")
         raise typer.Exit(1)
     except Exception as e:
         console.print(f"[red]✗ Error:[/red] {e}")

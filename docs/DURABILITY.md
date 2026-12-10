@@ -342,7 +342,7 @@ output {
     result = field.string{required = true}
 }
 
-done = tactus.done
+local done = require("tactus.tools.done")
 
 worker = Agent {
     provider = "openai",

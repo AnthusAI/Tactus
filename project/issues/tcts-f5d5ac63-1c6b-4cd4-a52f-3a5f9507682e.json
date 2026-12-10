@@ -1,0 +1,25 @@
+{
+  "id": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "title": "Hardening: the first hour works and every published claim is true",
+  "description": "Intent: act on the top-to-bottom review of 2026-12-10 (report: https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G). A newcomer following the published docs on the released package must succeed in the first hour, and every claim in the README, docs, website and books must match what the runtime enforces. Security work follows the risk register in docs/THREAT_MODEL.md. Ryan agreed with the review's findings and asked for the full surface (IDE, desktop, extension, books, hosts) to be sustained, not pruned; the last epic covers how.",
+  "type": "initiative",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:43:41.578135Z",
+  "updated_at": "2026-12-10T19:43:41.579232Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

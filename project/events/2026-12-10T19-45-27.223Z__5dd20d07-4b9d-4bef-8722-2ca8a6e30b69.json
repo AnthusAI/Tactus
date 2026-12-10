@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5dd20d07-4b9d-4bef-8722-2ca8a6e30b69",
+  "issue_id": "tcts-9d8ea7f0-f0e2-4a83-bc6f-79be9703479f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:27.223Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Render the install command and diagram fallbacks without JavaScript and in the Markdown twins",
+    "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-f5da5dae-4e3a-46ef-8a2d-316b09a397e5",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

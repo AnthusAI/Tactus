@@ -156,6 +156,16 @@ def register_tool_steps(registry: StepRegistry) -> None:
     )
 
     registry.register(
+        r"the (?P<tool>[-\w]+) tool should be called at least once",
+        step_tool_called_at_least_once,
+    )
+
+    registry.register(
+        r"the (?P<tool>[-\w]+) tool should be called exactly once",
+        step_tool_called_exactly_once,
+    )
+
+    registry.register(
         r"the (?P<tool>[-\w]+) tool should be called with (?P<param>\w+)=(?P<value>.+)",
         step_tool_called_with_param,
     )
@@ -293,6 +303,16 @@ def step_tool_called_exactly(context: Any, tool: str, n: str) -> None:
     count = context.tool_call_count(tool)
     expected = int(n)
     assert count == expected, f"Tool '{tool}' called {count} times, expected exactly {expected}"
+
+
+def step_tool_called_at_least_once(context: Any, tool: str) -> None:
+    """Check if tool was called at least one time."""
+    step_tool_called_at_least(context, tool, "1")
+
+
+def step_tool_called_exactly_once(context: Any, tool: str) -> None:
+    """Check if tool was called exactly one time."""
+    step_tool_called_exactly(context, tool, "1")
 
 
 def step_tool_called_with_param(context: Any, tool: str, param: str, value: str) -> None:

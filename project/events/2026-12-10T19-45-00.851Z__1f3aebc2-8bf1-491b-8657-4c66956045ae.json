@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "1f3aebc2-8bf1-491b-8657-4c66956045ae",
+  "issue_id": "tcts-b09a2221-0ee4-4361-a524-b913c7a4c630",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:00.851Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "tactus eval cannot run as installed and its suggested fix breaks the install",
+    "description": "pydantic-evals is not installed by pip install tactus. The error suggests pip install pydantic-evals, which upgrades pydantic-ai-slim past the ==1.56.0 pin. Ship a tactus[evals] extra with a compatible pin and name it in the error. Also: with pydantic-evals 1.56.0 the shipped 01-simple-eval.tac scores 50% (contains evaluator reports a missing 'value' field; equals_expected compares a wrapped {'__output__':...} value).\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

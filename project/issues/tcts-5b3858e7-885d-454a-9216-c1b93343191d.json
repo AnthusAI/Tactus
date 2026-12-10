@@ -1,0 +1,25 @@
+{
+  "id": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
+  "title": "CI, badges and release workflow tell the truth",
+  "description": "Two feature stacks of over 20,000 lines each are open with no CI. Fix before they merge.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "epic",
+  "status": "open",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:03.817797Z",
+  "updated_at": "2026-12-10T19:45:03.818183Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

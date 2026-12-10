@@ -30,6 +30,14 @@ from tactus.protocols.storage import StorageBackend
 logger = logging.getLogger(__name__)
 
 
+def parse_iso_8601_timestamp(timestamp_text: str) -> datetime:
+    """Parse an ISO 8601 timestamp, accepting the trailing "Z" that Python 3.10 rejects."""
+    normalized_timestamp_text = timestamp_text.strip()
+    if normalized_timestamp_text.endswith(("Z", "z")):
+        normalized_timestamp_text = normalized_timestamp_text[:-1] + "+00:00"
+    return datetime.fromisoformat(normalized_timestamp_text)
+
+
 class ControlLoopHandler:
     """
     Sends control requests to all enabled channels simultaneously.
@@ -628,10 +636,7 @@ class ControlLoopHandler:
             if runtime_context.get("started_at"):
                 started_at_str = runtime_context["started_at"]
                 if isinstance(started_at_str, str):
-                    from datetime import datetime as _datetime
-
-                    # python-dateutil is not a Tactus dependency (the sandbox image lacks it).
-                    started_at_dt = _datetime.fromisoformat(started_at_str.replace("Z", "+00:00"))
+                    started_at_dt = parse_iso_8601_timestamp(started_at_str)
                 else:
                     started_at_dt = started_at_str
 

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-d33b645f-47f7-45ee-b399-28bcf4b29ba1",
+  "title": "Standard library section lists four modules and links a page that does not exist",
+  "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5da5dae-4e3a-46ef-8a2d-316b09a397e5",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:28.539228Z",
+  "updated_at": "2026-12-10T19:45:28.539581Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

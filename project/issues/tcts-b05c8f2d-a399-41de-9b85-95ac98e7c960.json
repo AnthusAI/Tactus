@@ -1,0 +1,33 @@
+{
+  "id": "tcts-b05c8f2d-a399-41de-9b85-95ac98e7c960",
+  "title": "Human.approve crashes on a clean install: No module named 'dateutil'",
+  "description": "tactus/adapters/control_loop.py imports dateutil.parser but python-dateutil is not a declared dependency. Declare it or remove the import. Add a test that runs a HITL procedure in an environment built from the wheel's declared dependencies only.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "in_progress",
+  "priority": 0,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "7ee719d1-332b-455b-9121-5aab82550ca1",
+      "author": "unknown",
+      "text": "Fixed on branch claude/project-thread-5wg0z6: control_loop.py no longer imports dateutil; it parses ISO 8601 with datetime.fromisoformat through parse_iso_8601_timestamp (accepts a trailing Z on Python 3.10). Tests added in tests/adapters/test_control_loop.py.",
+      "created_at": "2026-12-10T21:21:06.475066Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-10T19:45:00.409524Z",
+  "updated_at": "2026-12-10T21:21:06.485041Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

@@ -348,3 +348,24 @@ def test_regex_steps_invalid_pattern():
 
     with pytest.raises(AssertionError):
         step_output_matches_pattern(ctx, "text", "[")
+
+
+def test_tool_called_once_steps_accept_the_word_once():
+    from tactus.testing.steps.builtin import (
+        step_tool_called_at_least_once,
+        step_tool_called_exactly_once,
+    )
+
+    class ContextWithOneSearchCall:
+        def tool_call_count(self, tool_name):
+            return 1 if tool_name == "search" else 0
+
+    context_with_one_search_call = ContextWithOneSearchCall()
+
+    step_tool_called_at_least_once(context_with_one_search_call, "search")
+    step_tool_called_exactly_once(context_with_one_search_call, "search")
+
+    with pytest.raises(AssertionError, match="expected exactly 1"):
+        step_tool_called_exactly_once(context_with_one_search_call, "missing")
+    with pytest.raises(AssertionError, match="expected at least 1"):
+        step_tool_called_at_least_once(context_with_one_search_call, "missing")

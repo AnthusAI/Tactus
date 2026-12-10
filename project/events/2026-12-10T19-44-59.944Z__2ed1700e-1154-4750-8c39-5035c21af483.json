@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2ed1700e-1154-4750-8c39-5035c21af483",
+  "issue_id": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:59.944Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "First-hour breakers on the released package",
+    "description": "Each of these stops a newcomer on day one with pip install tactus 0.54.2.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-d91b49c4-30d1-4f32-aba4-19629cd236e1",
+  "title": "Turn the review's twelve newcomer challenges into a scripted blind-agent run for each release candidate",
+  "description": "With a real model (gpt-6-luna) and without.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-a58c8a50-d4b5-41ec-9e7a-05ee8f75607b",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:29.827039Z",
+  "updated_at": "2026-12-10T19:45:29.827320Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

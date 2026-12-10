@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "fe08fbb8-6763-43b7-b806-4a12b65e06ad",
+  "issue_id": "tcts-4cef16ec-8434-469a-b540-3c531198c7ca",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:44:56.494Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "File is confined to the procedure's folder unless the operator widens it",
+    "description": "Today File.read, File.write, File.exists and File.size accept absolute paths (tactus/primitives/file.py), so a procedure run without Docker reads and writes any file the operator can. tactus.io already refuses absolute paths. Make File refuse paths outside the base directory by default, add an operator-level setting to allow named directories, keep policy file.read/file.write decisions, and give a clear error that names the setting. Breaking change: needs a changelog entry and a migration note.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 0,
+    "assignee": null,
+    "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

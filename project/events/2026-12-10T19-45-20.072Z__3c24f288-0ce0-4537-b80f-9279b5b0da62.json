@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3c24f288-0ce0-4537-b80f-9279b5b0da62",
+  "issue_id": "tcts-0b3535f4-f7a0-4c35-a189-1ff56c180996",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:20.072Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "A 'Testing human-in-the-loop' section with approve and reject steps and tactus control -r",
+    "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

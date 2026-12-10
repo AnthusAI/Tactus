@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "9a2488cf-a1bd-4a6c-bd4d-f474847c6ccc",
+  "issue_id": "tcts-2a700a13-7673-4b70-bde3-b576ef2fc3d8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-10T19:45:15.541Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Failed runs print 'Procedure completed' above 'Workflow failed' and leak 'Execution error: 1'",
+    "description": "Clean up the final status lines.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

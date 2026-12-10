@@ -1,0 +1,25 @@
+{
+  "id": "tcts-aa76fef2-9c5c-43f7-8de2-42102ff714eb",
+  "title": "Run red-team exercises 1 to 3 from the threat model with a real model and record the results",
+  "description": "Injection against a guarded agent, Lua sandbox escape, and policy bypass from procedure code. Use gpt-6-luna. Record findings in the review log of docs/THREAT_MODEL.md and file a bug for each.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "task",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:44:59.027093Z",
+  "updated_at": "2026-12-10T19:44:59.027423Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

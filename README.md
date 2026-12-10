@@ -102,7 +102,7 @@ Most frameworks scatter agent logic across Python classes, decorators, YAML file
 Tactus takes a different approach: **the entire agent definition is a single, readable file.**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
@@ -145,26 +145,23 @@ This enables:
 
 ---
 
-## Safe Embedding
+## Safety in Layers
 
-Tactus is designed for platforms that run user-contributed agent definitions—like n8n or Zapier, but where the automations are intelligent agents.
+An agent is never trusted in Tactus. It can be wrong, and it can be steered by the text it reads, so the runtime constrains it:
 
-This requires true sandboxing. User A's agent can't escape to affect user B. Can't access the filesystem. Can't make network calls. Unless you explicitly provide tools that grant these capabilities.
+- **The tools you provide are the only capabilities the agent has.** You can change them turn by turn.
+- **Policy decides every action before it happens.** Rules written in the procedure file, and a second set held by whoever runs it, must both allow each tool call, model call, sub-procedure, human step and file access.
+- **People approve the steps that matter**, and the run waits for them.
 
-Python can't be safely sandboxed. Lua was designed for it—decades of proven use in game modding, nginx plugins, Redis scripts.
+Procedure code, the Lua in the `.tac` file, is a different matter. It runs in a restricted Lua VM with no route to Python, raw sockets or other processes, which keeps hand-written and model-written code inside the capabilities Tactus provides. Those capabilities include reading and writing files and reading environment variables, so **a procedure run without the Docker sandbox has the same reach as you do.** The Lua VM is a guardrail for honest code, not a wall against hostile code.
 
-Tactus agents run in a restricted Lua VM:
+For procedures you do not trust, use the Docker sandbox, which `tactus run` requires by default. The procedure then runs in a throwaway container, provider keys stay on the host, and policy is decided outside the container.
 
-- No filesystem access by default
-- No network access by default
-- No environment variable access by default
-- The tools you provide are the *only* capabilities the agent has
+Three pages say exactly what is and is not promised:
 
-This makes Tactus safe for:
-
-- Multi-tenant platforms running user-contributed agents
-- Embedding in applications where untrusted code is a concern
-- Letting AI agents write and execute their own orchestration logic
+- [Trust model](docs/TRUST_MODEL.md): who is trusted, what procedure code can reach with and without Docker, and how to choose.
+- [Threat model and risk register](docs/THREAT_MODEL.md): what can go wrong, what stops it, and what is still open.
+- [When Tactus is the right tool, and when it is not](docs/WHEN_TO_USE_TACTUS.md).
 
 ---
 
@@ -266,7 +263,7 @@ Agent programming inverts this: give an agent tools, describe the goal, let inte
 But to run this autonomously, you need more than a prompt: you need bounded autonomy (tool + context control), durability, HITL, and tests. Tactus is the language for making “give an agent a tool” workflows reliable.
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 file_contact = mcp.contacts.file_contact
 
 importer = Agent {
@@ -283,7 +280,7 @@ See [Give an Agent a Tool](https://github.com/AnthusAI/Give-an-Agent-a-Tool) for
 
 ## What This Enables
 
-**Agent platforms**: Build your own n8n/Zapier where users define intelligent agents. Tactus handles sandboxing, durability, and multi-tenancy.
+**Agent platforms**: Build your own n8n/Zapier where users define intelligent agents. Tactus provides the language, durability, policy and a container sandbox; separating tenants (storage scoping, one isolated execution per user) is your platform's job. See the [trust model](docs/TRUST_MODEL.md).
 
 **Self-evolving agents**: Agents that read their own definitions, identify improvements, and rewrite themselves.
 
@@ -320,7 +317,7 @@ mcp_servers:
 Tools from MCP servers are accessed via the `mcp` namespace:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 score_info = mcp.primus.score_info
 read_file = mcp.filesystem.read_file
 
@@ -336,7 +333,7 @@ Define tools directly in your `.tac` file—no external servers required:
 **Individual tools:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 calculate_tip = Tool {
   description = "Calculate tip amount for a bill",
@@ -357,7 +354,7 @@ assistant = Agent {
 **Grouped toolsets:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 math_tools = Toolset {
   type = "lua",
@@ -375,7 +372,7 @@ calculator = Agent {
 **Inline agent tools:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 text_processor = Agent {
   inline_tools = {
@@ -464,7 +461,7 @@ pip install tactus
 Create `hello.tac`:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 greeter = Agent {
   provider = "openai",
@@ -495,20 +492,30 @@ Procedure {
 Specification([[
 Feature: Greeting
   Scenario: Agent greets and completes
+    Given the agent "greeter" calls tool "done" with args {"reason": "Hello, World!"}
     When the greeter agent takes turns
     Then the done tool should be called exactly once
     And the procedure should complete successfully
 ]])
 ```
 
-**Run it:**
+**Test it without a model or an API key:**
+
+```bash
+tactus test hello.tac --mock
+```
+
+In mock mode no model is called. The `Given the agent "greeter" calls tool ...` line tells the test what the mocked agent does on its turn.
+
+**Run it with a real model:**
 
 ```bash
 export OPENAI_API_KEY=your-key
-tactus run hello.tac
+tactus run hello.tac              # needs Docker
+tactus run hello.tac --no-sandbox # runs directly on your machine
 ```
 
-**Test it:**
+**Test it against the real model:**
 
 ```bash
 tactus test hello.tac
@@ -545,7 +552,7 @@ Tactus gives you fine-grained control over what tools an agent has access to on 
 **The Pattern:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
@@ -775,6 +782,7 @@ Score 0.0 otherwise.
 **Key characteristics:**
 - Uses Pydantic AI Evals framework
 - Runs with `tactus eval`
+- Needs the evaluations extra: `pip install "tactus[evals]"`
 - Uses real LLM calls (not mocked)
 - Probabilistic: same input → potentially different outputs
 - Slower: makes actual API calls
@@ -980,7 +988,7 @@ Use different models and providers for different tasks within the same workflow.
 **Mix models for different capabilities:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 
 researcher = Agent {
@@ -1001,7 +1009,7 @@ summarizer = Agent {
 **Mix providers (OpenAI + Bedrock):**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 openai_analyst = Agent {
   provider = "openai",
@@ -1021,7 +1029,7 @@ bedrock_reviewer = Agent {
 **Configure model-specific parameters:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 creative_writer = Agent {
   provider = "openai",
@@ -1182,7 +1190,7 @@ Every message has a classification that determines visibility:
 **Filter conversation history per agent:**
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
@@ -1455,7 +1463,7 @@ While DSPy provides the primitives for programming with language models (optimiz
 - **Durability**: Tactus handles checkpointing and resuming DSPy module calls transparently.
 - **Orchestration**: Tactus manages the control flow (loops, conditionals) around your DSPy modules.
 - **Human-in-the-Loop**: Tactus allows humans to inspect, approve, or correct DSPy module outputs.
-- **Sandboxing**: Tactus runs DSPy components in a safe, sandboxed environment suitable for user-contributed code.
+- **Sandboxing**: Tactus can run DSPy components inside its Docker sandbox, with policy deciding each model call.
 
 You can use Tactus to define standard DSPy modules:
 
@@ -1484,7 +1492,7 @@ Tactus and DSPy work together: DSPy handles the *thinking* (optimizing how to ge
 
 [LangGraph](https://github.com/langchain-ai/langgraph) is LangChain's graph-based workflow engine. Like Tactus, it emphasizes explicit control flow over autonomous agent behavior—you define nodes, edges, and state transitions rather than letting agents decide what to do next.
 
-The key difference is the host language. LangGraph embeds workflows in Python using a `StateGraph` API, while Tactus uses Lua. This matters for two reasons: (1) Lua is more token-efficient when included in LLM context, and (2) Lua's sandboxed execution makes it safer for AI-generated or user-contributed code. If you need agents to read, understand, and modify their own orchestration logic, a dedicated DSL is more tractable than Python class hierarchies.
+The key difference is the host language. LangGraph embeds workflows in Python using a `StateGraph` API, while Tactus uses Lua. This matters for two reasons: (1) Lua is more token-efficient when included in LLM context, and (2) Lua's restricted execution keeps AI-generated code inside the capabilities the runtime provides (see the [trust model](docs/TRUST_MODEL.md) for what that does and does not cover). If you need agents to read, understand, and modify their own orchestration logic, a dedicated DSL is more tractable than Python class hierarchies.
 
 | | LangGraph | Tactus |
 |-|-----------|--------|

@@ -104,7 +104,7 @@ Here's the simplest example:
 
 ```lua
 -- Import completion tool
-done = tactus.done
+local done = require("tactus.tools.done")
 
 -- Define a custom tool
 greet = Tool {
@@ -143,7 +143,7 @@ That's it! The agent can now call your Lua functions as tools.
 Define tools at the top level of your `.tac` file:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 calculate_tip = Tool {
     description = "Calculate tip amount for a bill",
@@ -180,7 +180,7 @@ assistant = Agent {
 Group multiple tools into a named toolset:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 math_tools = Toolset {
     type = "lua",
@@ -233,7 +233,7 @@ calculator = Agent {
 Define tools directly in the agent configuration:
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 text_processor = Agent {
     provider = "openai",
@@ -577,7 +577,7 @@ update_counter = Tool {
 ### Example 2: Multi-Step Calculation
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 financial_tools = Toolset {
     type = "lua",
@@ -651,7 +651,7 @@ financial_tools = Toolset {
 ### Example 3: Text Processing Pipeline
 
 ```lua
-done = tactus.done
+local done = require("tactus.tools.done")
 
 content_editor = Agent {
     provider = "openai",

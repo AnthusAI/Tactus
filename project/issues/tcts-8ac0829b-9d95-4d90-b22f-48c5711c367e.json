@@ -1,0 +1,25 @@
+{
+  "id": "tcts-8ac0829b-9d95-4d90-b22f-48c5711c367e",
+  "title": "Tactus-web Download page still says 'Warning: Alpha Version'",
+  "description": "content/download.md lines 14-20. The fix is inside Tactus-web PR 26; split it out and merge it.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "bug",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:02.942954Z",
+  "updated_at": "2026-12-10T19:45:02.943290Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

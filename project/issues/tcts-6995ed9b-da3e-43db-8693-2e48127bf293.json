@@ -1,0 +1,25 @@
+{
+  "id": "tcts-6995ed9b-da3e-43db-8693-2e48127bf293",
+  "title": "The books are true and finished",
+  "description": "Learning Tactus is unfinished, Programming Tactus is mostly an outline, Tactus in a Nutshell is stale.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "epic",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:45:22.605393Z",
+  "updated_at": "2026-12-10T19:45:22.605741Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

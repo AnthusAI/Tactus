@@ -1,0 +1,25 @@
+{
+  "id": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
+  "title": "Trust model enforced without Docker",
+  "description": "Procedure code must not reach the operator's files or secrets by default when no container is used. Follows risks R1, R2, R5, R6, R7 in docs/THREAT_MODEL.md and the table in docs/TRUST_MODEL.md.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
+  "type": "epic",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-10T19:44:56.078387Z",
+  "updated_at": "2026-12-10T19:44:56.079417Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "tactus-review"
+  }
+}

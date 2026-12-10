@@ -25,7 +25,7 @@ try:
     PYDANTIC_EVALS_AVAILABLE = True
 except ImportError:
     PYDANTIC_EVALS_AVAILABLE = False
-    logger.warning("pydantic_evals not installed. Install with: pip install pydantic-evals")
+    logger.warning("pydantic_evals not installed. Install with: pip install 'tactus[evals]'")
 
 
 class TactusPydanticEvalRunner:
@@ -53,7 +53,7 @@ class TactusPydanticEvalRunner:
         if not PYDANTIC_EVALS_AVAILABLE:
             raise ImportError(
                 "pydantic_evals is required for evaluations. "
-                "Install with: pip install pydantic-evals"
+                "Install with: pip install 'tactus[evals]'"
             )
 
         self.procedure_file = procedure_file
@@ -281,13 +281,13 @@ class TactusPydanticEvalRunner:
         Returns:
             List of Pydantic Evals Evaluator instances
         """
-        from .evaluators import create_evaluator
+        from .evaluators import create_evaluator, judge_bare_procedure_output
 
         evaluators = []
         for config in self.eval_config.evaluators:
             try:
                 evaluator = create_evaluator(config)
-                evaluators.append(evaluator)
+                evaluators.append(judge_bare_procedure_output(evaluator))
             except Exception as e:
                 logger.warning(f"Failed to create evaluator {config.type}: {e}")
 

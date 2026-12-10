@@ -116,6 +116,10 @@ dev = [
 docs = [
     "markdown>=3.0",
 ]
+evals = [
+    # Must match the pydantic-ai-slim pin above; a newer pydantic-evals upgrades it and breaks the install.
+    "pydantic-evals==1.56.0",
+]
 files = [
     "pyarrow>=14.0",
     "h5py>=3.10",
