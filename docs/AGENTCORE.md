@@ -1,0 +1,263 @@
+# Running a Procedure on Amazon Bedrock AgentCore
+
+A Tactus procedure can run on [Amazon Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agents-tools-runtime.html) without any change to the `.tac` file. Each AgentCore runtime session is one run of the procedure. The run's saved steps and policy history are kept in [AgentCore Memory](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory.html), so a run that waits for a person, a timer or other runs can stop, release its compute, and continue later.
+
+This page is written for procedure authors and operators. The adapter is optional: base Tactus never imports it, and everything it adds is behind the `tactus[agentcore]` extra.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| `AgentCoreMemoryStorage`: checkpoints and policy history as AgentCore Memory events | Built and run on real AWS (us-east-2, 9 December 2026). |
+| The runtime app (`tactus.adapters.agentcore.runtime_app`) | Built and run on real AWS as a direct-code deployment, no container. |
+| `Human.*` that stops the run and resumes on a later invocation, with timeouts | Built and run on real AWS, including a timeout resumed by an EventBridge Scheduler schedule that the runtime created. |
+| `Procedure.defer` resumed by EventBridge Scheduler | Built and run on real AWS: the schedule fired by itself and the run completed. |
+| `Procedure.await_children` with children that are other runtime sessions | Built and run on real AWS with a parent and two children. |
+| `tactus agentcore package`, `deploy`, `invoke`, `destroy` for Arm64 and x86_64 | Built and run on real AWS for both architectures. |
+| A Policy block that forbids `File.write`, in a deployed runtime, with a real model call | Run on real AWS (OpenAI `gpt-6-luna`). |
+| Least-privilege IAM roles | Built, and every permission tested by removing it. Policies are in [`docs/agentcore-iam/`](agentcore-iam/README.md). |
+| Not built | Long-running `/ping` sessions, decision logs from AgentCore Policy, what a runtime session receives as an IAM agent identity, a repeatable acceptance suite, and the provider-neutral host contract in core. |
+
+## The same procedure runs everywhere
+
+The `.tac` file has no host in it. There is no AgentCore primitive, no Lambda primitive and no AWS import. A procedure written for the command line runs unchanged on a durable Lambda function and on AgentCore. What differs is the host: where the run's saved steps live, how a waiting run is continued, and what the machine around it can do.
+
+| | Local (`tactus run`) | Durable Lambda ([`aws-durable`](DURABLE_LAMBDA.md)) | AgentCore Runtime (`agentcore`) |
+| --- | --- | --- | --- |
+| The same `.tac` file | Yes | Yes | Yes |
+| Agents, tools, MCP, state | Yes | Yes | Yes |
+| Author and operator Dogwood policy | Yes | Yes | Yes |
+| Saved steps and replay | Storage backend (memory or file) | The Lambda durable execution service | AgentCore Memory events |
+| Policy history across pauses | Storage backend | Saved with each step | One Memory event per policy event, readable as an audit trail |
+| `Human.*` waits for a person | Terminal, IDE or channel | Durable callback, no compute while waiting | The run returns `WAITING_FOR_HUMAN`; you invoke the session again with the answer |
+| Timeout on a person's answer | Handler decides | Callback timeout | A Scheduler schedule resumes the session; the default value is used |
+| `Procedure.defer` | The process waits or exits | Durable wait, no compute | The run returns `WAITING_FOR_TIME`; a Scheduler schedule resumes it at that time |
+| `Procedure.await_children` | Host callback you supply | Durable invokes of other functions | Other runtime sessions that report back to the parent |
+| How a run is started | Command line | `lambda invoke` | `InvokeAgentRuntime` with a session id |
+| How a waiting run continues | You rerun it | The service replays it | You invoke the same session id again with a `resume` list |
+| Limits | None of its own | 30,000 operations, 100 MB, 1 MB per step | 100 KB per Memory event (chunked), 100 MB per invocation, 33 character session ids |
+| Isolation | Your machine | One function instance | One microVM per session |
+| Waiting costs | Your machine | No compute billed | No compute billed once the session idles |
+
+Two things are not the same, and the difference is in the host, not in your procedure:
+
+- The AgentCore adapter has no durable execution service under it. Tactus replays its own saved steps from Memory. A run whose host is lost mid-step repeats that step.
+- A run that waits on AgentCore does not hold a connection. Each invocation returns an outcome, and the caller, a schedule, or another run, invokes the session again.
+
+## Which controls each layer covers
+
+Tactus checks a [policy](POLICY.md) inside the runtime, before an action happens, wherever it runs. AgentCore Policy decides at an AgentCore Gateway. They answer different questions, and both can apply to one run.
+
+| Control | Tactus policy (in the runtime) | AgentCore Policy (at a Gateway) | AgentCore network mode |
+| --- | --- | --- | --- |
+| An agent's tool call | Yes | Only when the tool is reached through a Gateway | No |
+| An MCP tool call | Yes | Yes, when the MCP server is a Gateway target | No |
+| A model call | Yes | No | No |
+| A sub-procedure call | Yes | No | No |
+| A question to a person | Yes | No | No |
+| Procedure code reading or writing a file through Tactus (`File.*`, `tactus.io`) | Yes | No | No |
+| Rules over what already happened in the run | Yes, for the whole run, including across pauses | Yes, within one policy session, 24 hours at most | No |
+| Whether the host can reach the network at all | No | No | Yes: PUBLIC, or a VPC you control |
+| Code that goes around Tactus (raw sockets, Python code run from Lua) | Not blocked | Not blocked | Network only |
+
+Tactus policy is a check on actions that pass through Tactus, not an operating system firewall. The hard boundary on AgentCore is the runtime's network mode and the execution role's IAM permissions.
+
+To put AgentCore Policy in front of the tools a procedure uses, run those tools behind a Gateway and give the procedure the Gateway as an MCP server. AgentCore Policy then decides on every call, outside the procedure, and Tactus policy still decides first inside it. AgentCore has no API for asking it for a decision, so Tactus cannot call it for actions that do not pass through a Gateway.
+
+## Deploying
+
+The runtime is a direct-code deployment: a zip of Tactus and your procedure, no container.
+
+Install the extra and give yourself a bucket for the code, an execution role for the runtime, and (only if the procedure defers or has timeouts on `Human.*`) a scheduler role. The three roles are in [`docs/agentcore-iam/`](agentcore-iam/README.md).
+
+```bash
+pip install "tactus[agentcore]"
+
+tactus agentcore package examples/85-durable-long-running.tac --arch arm64 -o app.zip
+
+tactus agentcore deploy app.zip \
+  --procedure procs/85-durable-long-running.tac \
+  --runtime-role arn:aws:iam::123456789012:role/tactus-agentcore-runtime-execution \
+  --scheduler-role arn:aws:iam::123456789012:role/tactus-agentcore-scheduler \
+  --bucket my-tactus-agentcore-code --region us-east-2 \
+  --arch arm64 --env OPENAI_API_KEY
+
+tactus agentcore invoke '{"input": {"topic": "the 2.0 release"}}'
+tactus agentcore destroy
+```
+
+What each command does:
+
+| Command | Effect |
+| --- | --- |
+| `package` | Installs Tactus and its dependencies as wheels for the chosen architecture and Python version into a zip, adds your procedure files under `procs/` and a `main.py` that starts the runtime app. It installs wheels only, so nothing is compiled on your machine. If a dependency has no wheel for the architecture, or a compiled file is for the other architecture, the build fails. The zip is about 90 to 100 MB. |
+| `deploy` | Uploads the zip, creates an AgentCore Memory resource, creates the runtime with that memory, its own ARN and the scheduler role in its environment, and waits until it is ready, which takes about four minutes. Everything is named `tactus_agentcore_...` and tagged `purpose=tactus-agentcore`. A failed deploy deletes what it created. It writes `agentcore-deployment.json`. |
+| `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. |
+| `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket if it is empty and was tagged by Tactus. It is safe to run twice. |
+
+Notes:
+
+- `--arch` is `arm64` (the default) or `x86_64`. It selects the wheels and sets the runtime's CPU architecture, which cannot change after the runtime is created. The procedure is the same for both. Arm64 costs about 15% less per hour.
+- `--env NAME` copies a variable from your shell into the runtime's environment, such as a model key. The value is never printed or written to the deployment record. It stays on the runtime until the runtime is deleted.
+- Until the extra is published to PyPI, build from a checkout: make a wheel with `pip wheel --no-deps . -w dist` and pass `--tactus "tactus[agentcore] @ file:///path/to/dist/tactus-<version>-py3-none-any.whl"` to `package`.
+- The service does not delete a runtime's log groups under `/aws/bedrock-agentcore/runtimes/`. Delete them yourself.
+- The runtime's code directory is read-only. A procedure that writes files must write under `/tmp`.
+- Only a `Policy` block and the runtime role's IAM permissions limit what a procedure can do. See [Which controls each layer covers](#which-controls-each-layer-covers).
+
+## Invoking a procedure
+
+The invocation payload is JSON. Every key is optional.
+
+```json
+{
+  "input": {"topic": "the 2.0 release"},
+  "resume": [],
+  "parent": {"runtime_arn": "...", "session_id": "...", "child_id": "..."}
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `input` | The procedure's input table. |
+| `resume` | A list of events for a run that is waiting. See [Continuing a waiting run](#continuing-a-waiting-run). |
+| `parent` | Set by a parent run that started this session as a child. You do not write it yourself. |
+
+The `runtimeSessionId` is the run. Use a new id for a new run and the same id to continue one. AgentCore requires at least 33 characters, so use a UUID. Invocations of one session run one at a time; a second one waits for the first.
+
+Every invocation returns one outcome document:
+
+| `status` | Other fields | Meaning |
+| --- | --- | --- |
+| `COMPLETED` | `result` | The procedure finished and returned `result`. |
+| `FAILED` | `error` | The procedure raised an error. |
+| `WAITING_FOR_HUMAN` | `request` | A `Human.*` call is waiting. `request` holds `request_id`, `request_type`, `message`, `options`, `timeout_seconds`, `expires_at` and `created_at`. |
+| `WAITING_FOR_TIME` | `resume_at`, `continuation_key`, `reason` | A `Procedure.defer` is waiting until `resume_at`. |
+| `WAITING_FOR_CHILDREN` | `children` | A `Procedure.await_children` is waiting. Each child has `id`, `terminal` and `status`. |
+
+A failed run is an outcome with HTTP 200, not an HTTP error, so a caller or a schedule can tell a procedure failure from an infrastructure failure.
+
+## Continuing a waiting run
+
+Invoke the same session id with a `resume` list. The run replays its saved steps and continues from the first step that has no result.
+
+| Event | Fields | Use it to |
+| --- | --- | --- |
+| `{"kind": "human_response", ...}` | `request_id`, `value` | Answer the `Human.*` call named by `request.request_id`. |
+| `{"kind": "child_result", ...}` | `id`, `status` (`succeeded` or `failed`), `result` or `error` | Report a child's result. Children do this themselves. |
+| none, `"resume": []` | | Replay without new information. A timer that came due, or a request timeout that passed. |
+
+A person's answer, a timer, and a child's result can be sent in one list. An event kind that does not exist is an error.
+
+If the runtime has `TACTUS_AGENTCORE_RUNTIME_ARN` and `TACTUS_AGENTCORE_SCHEDULER_ROLE_ARN` set, a run that returns `WAITING_FOR_TIME`, or `WAITING_FOR_HUMAN` with a timeout, creates a one-time EventBridge Scheduler schedule that invokes the session with `{"resume": []}` at that time. The schedule deletes itself afterwards. EventBridge Scheduler needs the payload as raw JSON text, not base64, and fires at least about a minute ahead.
+
+### Children
+
+```lua
+local wait = Procedure.await_children({
+    mode = "all",
+    children = {
+        {id = "alpha", payload = {count = 3}},
+        {id = "beta", payload = {count = 4}, runtime_arn = "arn:aws:bedrock-agentcore:..."},
+    },
+})
+```
+
+Each child is another runtime session, on this runtime or on the runtime in `runtime_arn`. The first time the wait is reached, every child that has not been started is started with `payload` as its `input` and a `parent` link. A child that is started this way returns `{"status": "ACCEPTED"}` at once, keeps running in the background, and when it finishes invokes the parent session with a `child_result` event. `mode = "any"` continues as soon as one child is done.
+
+## Specification: how a run is stored
+
+This is the contract of `AgentCoreMemoryStorage`. A procedure is one Memory session. The actor is `tactus` unless you set another. The session id is the procedure id when that is a valid session id (letters, digits, `-` and `_`, at most 100 characters), and otherwise a readable prefix plus a SHA-256 digest of the procedure id.
+
+Every record is one immutable Memory event with one JSON payload `{"content": ...}`, at most 102,400 bytes. The event metadata key `record_type` names the kind. Memory returns events newest first, so readers sort by the number in the record, never by position in the response.
+
+| `record_type` | Content | Written when |
+| --- | --- | --- |
+| `snapshot_chunk` | `{"chunk_index": n, "text": "..."}`, metadata `snapshot_id` | Every time the saved steps, state or status change. |
+| `snapshot_commit` | `{"snapshot_id", "chunk_count", "encoding"}` | After all chunks of a snapshot. |
+| `policy_event` | `{"sequence_number", "record"}` | Every action the policy decided, with its verdicts. |
+| `human_request` | `{"sequence_number", "record": {request_id, request_type, message, options, timeout_seconds, expires_at, created_at}}` | A `Human.*` call that has to wait. |
+| `human_response` | `{"sequence_number", "record": {request_id, value, responded_at}}` | A `human_response` resume event. |
+| `child_started` | `{"sequence_number", "record": {id}}` | A child was started. |
+| `child_result` | `{"sequence_number", "record": {id, status, result or error}}` | A `child_result` resume event. |
+| `parent_link` | `{"sequence_number", "record": {runtime_arn, session_id, child_id}}` | This session was started as a child. |
+
+A snapshot is the whole procedure metadata (saved steps, state, status, waiting message) as JSON, compressed with zlib and base64 encoded (`encoding: "zlib+base64"`; `json` for an uncompressed one), split into chunks of 60,000 characters. A snapshot exists only when its commit event exists, so a reader that finds chunks without a commit ignores them. The newest commit wins. A save that would write the same document as the last save is skipped.
+
+Guarantees you can rely on:
+
+- A reader never sees half of a snapshot.
+- Policy events, human records and child records come back in the order they were written.
+- Events are never changed. A procedure's status moves forward by new snapshots, so an older snapshot still reads `RUNNING` after the run completed.
+- Procedures are isolated: a session only reads its own events.
+
+Limits you plan for: the memory resource expires events after the `eventExpiryDuration` you choose when you create it (7 to 365 days). A run that waits longer than that loses its saved steps. Writes to one session must come from one invocation at a time; the runtime enforces that for one microVM. Each saved step rewrites a snapshot, so the number of events grows with the number of steps. Compression keeps a typical snapshot to one chunk.
+
+## What was verified on real AWS
+
+All runs were on 9 and 10 December 2026 in one account in us-east-2, through the least-privilege deployer role, and everything created was deleted afterwards.
+
+| Behavior | Result |
+| --- | --- |
+| Deploy with `package` and `deploy`, Arm64 and x86_64 | Both worked. `platform.machine()` inside the runtime reported `aarch64` and `x86_64`. |
+| Invoke, two calls on one session and one on a new session | `COMPLETED`; the second call on a session replays from Memory. |
+| Cold start and warm call | A runtime that only sums numbers: about 3 to 5 seconds cold and under one second warm, measured on the server. With a real model and the OpenAI client imported, the first call took about 20 seconds, almost all of it start-up and imports, and the model call itself took about 2 seconds. |
+| `Human.approve` | Returned `WAITING_FOR_HUMAN`; a `human_response` resume completed the run. |
+| Approval timeout | The runtime created a Scheduler schedule; it fired with no one invoking and the run completed with the default value about 15 seconds after the schedule time. |
+| `Procedure.defer` | `WAITING_FOR_TIME`; the schedule fired by itself and the run completed. |
+| `Procedure.await_children` | A parent and two children as three sessions; both children reported back and the parent completed. |
+| A real model call with `gpt-6-luna` | Answered, and the agent turn was replayed from its checkpoint on the second call, with no second model call recorded. |
+| `Policy` forbidding `File.write` in the runtime | Denied with `Denied by policy`. The same procedure without the policy wrote the file. |
+| Lua `io`, `os.execute` and `require("socket")` | Not available, with or without a policy. |
+| Runtime role reading another memory | Denied by IAM. |
+
+Problems found by these runs and fixed: a resume that carried no input lost it (the first invocation's input is now stored and reused); a child's accepted response was blocked by its own work (children now run in a worker thread); a procedure that started itself recursively created hundreds of sessions (children are now limited to a depth of 3 and 20 children per wait); and `destroy` failed when two deployments shared a bucket and could not be repeated.
+
+Not verified: a session that stays busy for more than 15 minutes (`/ping` handling), what AgentCore Policy's decision log contains, what a runtime session receives under the IAM agent identity preview, and a real bill.
+
+## Choosing between Lambda and AgentCore
+
+Rates read on 9 December 2026 for us-east-1. Check the [AgentCore](https://aws.amazon.com/bedrock/agentcore/pricing/) and [Lambda](https://aws.amazon.com/lambda/pricing/) pricing pages before you budget.
+
+| | Arm64 | x86_64 |
+| --- | --- | --- |
+| AgentCore CPU, per vCPU-hour | $0.1276 | $0.1505 |
+| AgentCore memory, per GB-hour | $0.0169 | $0.0199 |
+| Lambda duration, per GB-second | $0.0000133334 | $0.0000166667 |
+
+AgentCore bills per second from the time the session is ready. It does not bill CPU while the session waits on I/O, such as a model call, and it reclaims memory after 120 seconds idle. Lambda bills the whole duration of a running step. Durable functions add $8.00 per million operations and $0.25 per GB written. AgentCore Memory bills each event at a 12 KB minimum, $1.00 per GB.
+
+An illustration, not a measured bill: a ten-minute run with 30 seconds of CPU, the rest spent waiting on a model, with 2 GB of memory on Arm64.
+
+| Host | Arithmetic | Cost |
+| --- | --- | --- |
+| AgentCore | 30 s of 1 vCPU, plus 600 s of 2 GB | about $0.0067 |
+| Lambda durable | 600 s of 2 GB, plus 20 operations | about $0.016 |
+
+Choose AgentCore when runs spend most of their time waiting on models or tools, when you want a managed per-session sandbox, a Gateway with AgentCore Policy in front of your tools, or Memory and identity from the same service. Choose Lambda when runs are short and CPU-bound, when you want the service to own durability and replay, or when your tools already run as Lambda functions. A run that waits a day for a person costs close to nothing on either.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| One Memory JSON event | 102,400 bytes; larger snapshots are split into chunks |
+| Memory event lifetime | 7 to 365 days, chosen when the memory is created; a run that waits longer loses its saved steps |
+| One invocation payload | 100 MB |
+| Session id | At least 33 characters |
+| A wait for children | At most 20 children, nested at most 3 deep |
+| Direct-code zip | About 90 to 100 MB for Tactus with its dependencies |
+| Code directory | Read-only; write under `/tmp` |
+| Resume schedule | Created at least about a minute ahead; fires within about 15 seconds of its time |
+
+## Installing
+
+```bash
+pip install "tactus[agentcore]"
+```
+
+The extra adds `boto3` and `bedrock-agentcore`. Base Tactus never imports them.
+
+## See also
+
+- [Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md)
+- [Policy](POLICY.md)
+- [IAM policies for the AgentCore adapter](agentcore-iam/README.md)

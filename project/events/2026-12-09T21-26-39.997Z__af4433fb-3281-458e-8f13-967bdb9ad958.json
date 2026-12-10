@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "af4433fb-3281-458e-8f13-967bdb9ad958",
+  "issue_id": "tcts-332bc41f-27eb-4a8c-b49d-0b941f9e874b",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T21:26:39.997Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Verify a real model call and a file policy inside a deployed AgentCore Runtime",
+    "description": "Run a procedure with a real model (Luna, Papyrus key as in the Track A run) and a Policy block that forbids file.write, in a deployed Runtime. Record what is enforced.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+    "labels": []
+  }
+}

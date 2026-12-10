@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "7099e268-02e1-4a24-a925-0b898f19aa4f",
+  "issue_id": "tcts-cef4a97d-a8d2-4e3a-b59e-e727d6e63aad",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T21:26:30.640Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "AgentCore adapter: make Tactus run solidly on Amazon Bedrock AgentCore",
+    "description": "Intent: any Tactus procedure runs unchanged on AgentCore Runtime (optional tactus[agentcore] extra, draft PR 148), with checkpoints and policy history in AgentCore Memory, least-privilege IAM, suspend and resume for waits, a real-model run, and documentation plus specifications. Findings doc: https://claude.ai/artifact/VPE6HUwb6uhvbjyZfhTbmS. Dogwood stays enforced in the Tactus runtime; AgentCore Policy is an extra operator layer at a Gateway only.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+    "labels": []
+  }
+}
