@@ -211,6 +211,15 @@ class AgentCoreDeployer:
             self._sleep(self._poll_seconds)
             waited += self._poll_seconds
 
+    def _delete_bucket_if_ours_and_empty(self, bucket: str) -> None:
+        listing = self._storage.list_objects_v2(Bucket=bucket, MaxKeys=1)
+        if listing.get("KeyCount", 0) > 0:
+            return
+        tag_set = self._storage.get_bucket_tagging(Bucket=bucket).get("TagSet", [])
+        if {"Key": TAG_KEY, "Value": TAG_VALUE} not in tag_set:
+            return
+        self._storage.delete_bucket(Bucket=bucket)
+
     def invoke(self, runtime_arn: str, session_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         response = self._data.invoke_agent_runtime(
             agentRuntimeArn=runtime_arn,
@@ -242,7 +251,9 @@ class AgentCoreDeployer:
                 "delete code",
                 lambda: self._storage.delete_object(Bucket=record.bucket, Key=record.code_key),
             )
-        if record.bucket and record.bucket_created:
-            attempt("delete bucket", lambda: self._storage.delete_bucket(Bucket=record.bucket))
+        if record.bucket:
+            attempt(
+                "delete empty bucket", lambda: self._delete_bucket_if_ours_and_empty(record.bucket)
+            )
         if failures:
             raise DeploymentError("; ".join(failures))

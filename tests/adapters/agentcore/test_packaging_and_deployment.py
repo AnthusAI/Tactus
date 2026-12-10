@@ -134,6 +134,17 @@ class FakeStorage:
 
     def delete_object(self, **request):
         self.calls.append(("delete_object", request))
+        self.object_count = 0
+
+    object_count = 0
+    tagged_for_tactus = True
+
+    def list_objects_v2(self, **request):
+        return {"KeyCount": self.object_count}
+
+    def get_bucket_tagging(self, **request):
+        tags = [{"Key": "purpose", "Value": "tactus-agentcore"}] if self.tagged_for_tactus else []
+        return {"TagSet": tags}
 
     def delete_bucket(self, **request):
         self.calls.append(("delete_bucket", request))
@@ -196,6 +207,7 @@ def test_a_failed_deploy_cleans_up_what_it_created(tmp_path):
 
 def test_an_existing_bucket_is_used_and_kept(tmp_path):
     control, storage = FakeControl(), FakeStorage(bucket_exists=True)
+    storage.tagged_for_tactus = False
     record = make_deployer(control, storage).deploy(
         tmp_path / "code.zip",
         "procs/hello.tac",
@@ -205,8 +217,27 @@ def test_an_existing_bucket_is_used_and_kept(tmp_path):
     )
     make_deployer(control, storage).destroy(record)
     assert "create_bucket" not in [name for name, _ in storage.calls]
-    assert "delete_bucket" not in [name for name, _ in storage.calls]
     assert "delete_object" in [name for name, _ in storage.calls]
+    assert "delete_bucket" not in [name for name, _ in storage.calls]
+
+
+def test_destroy_removes_an_empty_tagged_bucket_but_not_one_in_use_or_untagged():
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", bucket="b", code_key="k"
+    )
+    emptied = FakeStorage(bucket_exists=True)
+    make_deployer(FakeControl(), emptied).destroy(record)
+    assert "delete_bucket" in [name for name, _ in emptied.calls]
+
+    in_use = FakeStorage(bucket_exists=True)
+    in_use.delete_object = lambda **request: setattr(in_use, "object_count", 1)
+    make_deployer(FakeControl(), in_use).destroy(record)
+    assert "delete_bucket" not in [name for name, _ in in_use.calls]
+
+    untagged = FakeStorage(bucket_exists=True)
+    untagged.tagged_for_tactus = False
+    make_deployer(FakeControl(), untagged).destroy(record)
+    assert "delete_bucket" not in [name for name, _ in untagged.calls]
 
 
 def test_invoke_sends_json_and_returns_the_outcome():
@@ -261,6 +292,9 @@ def test_destroy_treats_gone_deleting_and_shared_resources_as_deleted():
     class SharedBucket(FakeStorage):
         def delete_bucket(self, **request):
             raise CodedError("BucketNotEmpty")
+
+        def delete_object(self, **request):
+            self.object_count = 0
 
     record = DeploymentRecord(
         region="us-east-2",

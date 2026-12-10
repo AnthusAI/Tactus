@@ -3,6 +3,7 @@ CLI commands that package, deploy, invoke and delete a procedure on Amazon Bedro
 """
 
 import json
+import os
 import uuid
 from pathlib import Path
 from typing import List, Optional
@@ -74,12 +75,21 @@ def deploy_command(
     region: str = typer.Option(..., "--region"),
     architecture: str = typer.Option("arm64", "--arch", help=ARCHITECTURE_HELP),
     scheduler_role: Optional[str] = typer.Option(None, "--scheduler-role"),
+    environment_names: List[str] = typer.Option(
+        [],
+        "--env",
+        help="Name of an environment variable to copy into the runtime, such as OPENAI_API_KEY. "
+        "The value is read from this process and is never printed or saved in the record.",
+    ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
 ):
     """Create the memory and runtime for a package and wait until it is ready."""
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer
 
+    missing = [name for name in environment_names if name not in os.environ]
+    if missing:
+        exit_with_error(f"environment variables not set: {missing}")
     record = AgentCoreDeployer(region).deploy(
         package,
         procedure,
@@ -88,6 +98,7 @@ def deploy_command(
         bucket=bucket,
         label=Path(procedure).stem,
         scheduler_role_arn=scheduler_role,
+        extra_environment={name: os.environ[name] for name in environment_names},
     )
     record.save(record_path)
     console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")
