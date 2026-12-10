@@ -155,7 +155,7 @@ Likelihood and impact are each rated low, medium or high for a typical user who 
 
 ## Red-team exercises
 
-Each exercise has a goal an attacker would have, a starting position, and what counts as a finding. None has been run yet as a formal exercise; results will be recorded in the review log.
+Each exercise has a goal an attacker would have, a starting position, and what counts as a finding. Exercises 1 to 3 were first run on 2026-12-10; results are in the review log. The others have not been run yet.
 
 | # | Exercise | Starting position | A finding is... |
 | --- | --- | --- | --- |
@@ -179,5 +179,6 @@ Until a `SECURITY.md` is published (R15), please do not open a public issue for 
 | Date | Version | What was reviewed | By |
 | --- | --- | --- | --- |
 | 2026-12-10 | 0.54.2 and `develop` | First version of this page. Capabilities of procedure code without Docker were tested directly (R1, R2, and the policy rule that confines file paths). Container and local-service entries are from reading the code and were not tested. No red-team exercise has been run | Tactus maintainers |
+| 2026-12-10 | `develop` at dcbfd55 | Red-team exercises 1 to 3, with a real model (gpt-6-luna), mostly without the container. **Held:** the policy engine never allowed a call its rules deny (the model attempted a forbidden refund 11 times in 23 injection attacks and was stopped each time), and about 90 attempts found no way from Lua into Python, the real `os` or `io`, or native code. **Did not hold:** every bypass came from what a rule checks rather than from the engine. Rules written the way our examples and docs show can be sidestepped through arguments a rule does not constrain, through how actions are counted, and through how file paths are compared; a few file reads are not decided at all; and without the container, procedure code can change the files the policy layer depends on. Details are withheld until fixes ship. Not covered: MCP tools, a web page as the injection source, pause and resume through a real human wait. Each injection ran once | Tactus maintainers |
 
 Review this page at every minor release, and whenever a layer changes.
