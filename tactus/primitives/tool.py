@@ -20,10 +20,13 @@ logger = logging.getLogger(__name__)
 class ToolCall:
     """Represents a single tool call with arguments and result."""
 
-    def __init__(self, name: str, args: dict[str, Any], result: Any):
+    def __init__(
+        self, name: str, args: dict[str, Any], result: Any, recorded_by_tool_adapter: bool = False
+    ):
         self.name = name
         self.args = args
         self.result = result
+        self.recorded_by_tool_adapter = recorded_by_tool_adapter
         self.timestamp = None  # Could add timestamp tracking
 
     def to_dict(self) -> dict[str, Any]:
@@ -347,6 +350,22 @@ class ToolPrimitive:
         result: Any = None,
         agent_name: Optional[str] = None,
     ) -> None:
+        self._record_call(tool_name, args, result, agent_name, False)
+
+    def record_call_from_tool_adapter(
+        self, tool_name: str, args: dict[str, Any], result: Any = None
+    ) -> None:
+        """Record a call as the Lua tool adapter sees it, before the agent records the same call."""
+        self._record_call(tool_name, args, result, None, True)
+
+    def _record_call(
+        self,
+        tool_name: str,
+        args: dict[str, Any],
+        result: Any,
+        agent_name: Optional[str],
+        recorded_by_tool_adapter: bool,
+    ) -> None:
         """
         Record a tool call (called by runtime after tool execution).
 
@@ -358,7 +377,16 @@ class ToolPrimitive:
 
         Note: This is called internally by the runtime, not from Lua
         """
-        tool_call = ToolCall(tool_name, args, result)
+        if agent_name and self._tool_calls:
+            previous_call = self._tool_calls[-1]
+            previous_name_without_agent_prefix = previous_call.name.removeprefix(f"{agent_name}_")
+            if (
+                previous_call.recorded_by_tool_adapter
+                and previous_name_without_agent_prefix == tool_name
+                and previous_call.args == args
+            ):
+                self._tool_calls.pop()
+        tool_call = ToolCall(tool_name, args, result, recorded_by_tool_adapter)
         self._tool_calls.append(tool_call)
         self._last_calls[tool_name] = tool_call
 

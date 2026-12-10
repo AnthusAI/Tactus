@@ -288,6 +288,6 @@ def restore_layered_history_from_journal(
     for verdict_mismatch in verdict_mismatches if change_descriptions else []:
         logger.warning("[POLICY] Policy warning: %s", verdict_mismatch)
     logger.info(
-        "[POLICY] Restored %d policy events saved earlier in this run or session", len(recorded_policy_events)
+        "[POLICY] Restored %d policy events recorded by earlier runs", len(recorded_policy_events)
     )
     return verdict_mismatches

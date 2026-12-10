@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 from tactus.adapters.aws_durable.approval_channel import ApprovalDispatcher, ApprovalNotice
 from tactus.adapters.aws_durable.errors import DurableAdapterError
 from tactus.adapters.aws_durable.handler import create_durable_handler
@@ -78,6 +79,7 @@ def build_handler_from_environment(
 
     send_policy_decisions_to_the_host_log()
     environment = os.environ if environment is None else environment
+    load_model_key_from_secret_when_configured(environment)
     procedure_path = resolve_procedure_path(environment)
     notice_handlers = list(approval_handlers or [])
     configured_reference = environment.get(APPROVAL_HANDLER_ENVIRONMENT_VARIABLE)

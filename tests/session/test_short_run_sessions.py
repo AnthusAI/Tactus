@@ -317,3 +317,27 @@ def test_a_policy_change_between_short_runs_is_reported_once_and_as_between_runs
     caplog.clear()
     assert ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path))).handle("desk", {}).completed
     assert not [r for r in caplog.records if "Policy warning" in r.getMessage()]
+
+
+def test_lua_tool_results_that_are_tables_are_saved_in_history_as_json_not_as_addresses(tmp_path):
+    from lupa import LuaRuntime
+
+    from tactus.adapters.lua_tools import lua_tool_result_as_text
+
+    lua_table = LuaRuntime().eval('{status = "completed", reason = "Your refund is on its way."}')
+    assert json.loads(lua_tool_result_as_text(lua_table)) == {
+        "status": "completed",
+        "reason": "Your refund is on its way.",
+    }
+    assert lua_tool_result_as_text("plain text") == "plain text"
+    assert lua_tool_result_as_text(None) == ""
+
+
+def test_a_tool_call_recorded_by_the_tool_adapter_and_then_by_the_agent_counts_once():
+    from tactus.primitives.tool import ToolPrimitive
+
+    tool_primitive = ToolPrimitive()
+    tool_primitive.record_call_from_tool_adapter("done", {"reason": "ok"}, "{}")
+    tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
+    tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
+    assert [call.name for call in tool_primitive.get_all_calls()] == ["done", "done"]

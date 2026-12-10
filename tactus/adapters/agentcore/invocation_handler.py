@@ -110,6 +110,7 @@ class ProcedureInvocationHandler:
         parent_notifier: Optional[ParentNotifier] = None,
         human_request_notifiers: Optional[List[HumanRequestNotifier]] = None,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+        clock_input_name: Optional[str] = None,
     ):
         self._procedure_path = procedure_path
         self._source = procedure_path.read_text()
@@ -123,6 +124,7 @@ class ProcedureInvocationHandler:
         self._parent_notifier = parent_notifier
         self._human_request_notifiers = human_request_notifiers or []
         self._clock = clock
+        self._clock_input_name = clock_input_name
         self._storage_backend_by_session: Dict[str, Any] = {}
         self._host_records_by_session: Dict[str, HostRecordLog] = {}
         self._lock_by_session: Dict[str, threading.Lock] = {}
@@ -208,7 +210,9 @@ class ProcedureInvocationHandler:
         self, procedure_identifier: str, host_records: HostRecordLog, payload: Dict[str, Any]
     ) -> Dict[str, Any]:
         if INVOCATION_INPUT_KEY in payload:
-            procedure_input = payload[INVOCATION_INPUT_KEY]
+            procedure_input = dict(payload[INVOCATION_INPUT_KEY])
+            if self._clock_input_name and self._clock_input_name not in procedure_input:
+                procedure_input[self._clock_input_name] = int(self._clock().timestamp())
             host_records.append_record(
                 procedure_identifier, INVOCATION_INPUT_RECORD_TYPE, {"input": procedure_input}
             )

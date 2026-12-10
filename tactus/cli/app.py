@@ -1399,8 +1399,10 @@ def run(
                 state_table.add_column("Key", style="cyan")
                 state_table.add_column("Value", style="magenta")
 
+                from tactus.adapters.memory import _detach_lua_value
+
                 for key, value in result["state"].items():
-                    state_table.add_row(key, str(value))
+                    state_table.add_row(key, str(_detach_lua_value(value)))
 
                 console.print(state_table)
 

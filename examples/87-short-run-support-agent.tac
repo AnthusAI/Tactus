@@ -29,9 +29,10 @@ desk = Agent {
     provider = "openai",
     model = "gpt-6-luna",
     system_prompt = [[You work a support inbox. Customers write about orders.
-Refund an order with the refund tool when the customer asks for one, then call done with
-the reply to send. If the customer asks about an earlier message, answer from the
-conversation so far. Keep replies to two sentences.]],
+Refund an order with the refund tool when the customer asks for one. Leave the amount out to
+refund the whole order. Then call done with reason set to the exact reply to send to the
+customer, written to the customer, in two sentences at most. If the customer asks about an
+earlier message, answer from the conversation so far.]],
     tools = { done },
     inline_tools = {
         {
@@ -39,9 +40,12 @@ conversation so far. Keep replies to two sentences.]],
             description = "Refund an order",
             input = {
                 order_id = field.string{required = true},
-                amount = field.number{required = true}
+                amount = field.number{description = "Leave out to refund the whole order"}
             },
             handler = function(arguments)
+                if arguments.amount == nil then
+                    return "Refunded the whole of order " .. arguments.order_id
+                end
                 return "Refunded " .. arguments.amount .. " on order " .. arguments.order_id
             end
         },
@@ -79,6 +83,13 @@ local function event_was_already_handled(event_id)
     return false
 end
 
+local function reply_text_from(agent_output)
+    if type(agent_output) == "table" then
+        return tostring(agent_output.reply_body or Json.encode(agent_output))
+    end
+    return tostring(agent_output or "")
+end
+
 local function handle_email(input)
     if event_was_already_handled(input.id) then
         return { action = "duplicate", reply_to = "", reply_body = "" }
@@ -90,10 +101,7 @@ local function handle_email(input)
         message = "Email " .. input.id .. " from " .. input.from .. "\nSubject: " .. input.subject .. "\n\n" .. input.body
     })
     remember_event_id(input.id)
-    local reply_body = tostring(turn.output or "")
-    if reply_body == "" then
-        reply_body = ((done.last_call() or {}).args or {}).reason or ""
-    end
+    local reply_body = ((done.last_call() or {}).args or {}).reason or reply_text_from(turn.output)
     return { action = "replied", reply_to = input.from, reply_body = reply_body }
 end
 

@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional
 
+from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 from tactus.session.dynamodb_storage import DynamoDbSessionStorage
 from tactus.session.short_run_host import ShortRunHost
 
@@ -63,20 +64,6 @@ def open_session_table(table_name: str) -> Any:
     import boto3
 
     return boto3.resource("dynamodb").Table(table_name)
-
-
-def read_secret_string(secret_id: str) -> str:
-    import boto3
-
-    return boto3.client("secretsmanager").get_secret_value(SecretId=secret_id)["SecretString"]
-
-
-def load_model_key_from_secret_when_configured(
-    environment: Dict[str, str], secret_reader: Callable[[str], str] = read_secret_string
-) -> None:
-    secret_id = environment.get(MODEL_KEY_SECRET_ENVIRONMENT_VARIABLE)
-    if secret_id and not environment.get(MODEL_KEY_ENVIRONMENT_VARIABLE):
-        environment[MODEL_KEY_ENVIRONMENT_VARIABLE] = secret_reader(secret_id)
 
 
 def build_handler(

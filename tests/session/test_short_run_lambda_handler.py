@@ -75,7 +75,7 @@ def test_the_handler_is_built_from_environment_variables(tmp_path, monkeypatch):
 
 
 def test_model_key_is_read_from_the_configured_secret_when_not_already_set():
-    from tactus.session.lambda_handler import load_model_key_from_secret_when_configured
+    from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 
     environment = {"TACTUS_MODEL_KEY_SECRET_ID": "my/secret"}
     load_model_key_from_secret_when_configured(environment, secret_reader=lambda secret_id: f"key-for-{secret_id}")
@@ -83,7 +83,7 @@ def test_model_key_is_read_from_the_configured_secret_when_not_already_set():
 
 
 def test_model_key_secret_is_not_read_when_the_key_is_already_present_or_not_configured():
-    from tactus.session.lambda_handler import load_model_key_from_secret_when_configured
+    from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 
     def reader_that_must_not_run(secret_id):
         raise AssertionError("secret should not be read")

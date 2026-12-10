@@ -8,7 +8,7 @@ Everything on this page is in [`examples/87-short-run-support-agent.tac`](../exa
 
 ## The idea in one minute
 
-Run the same procedure twice with the same session name:
+Run the same procedure twice with the same session name (`--no-sandbox` runs without Docker, which most procedures do):
 
 ```bash
 tactus run examples/87-short-run-support-agent.tac --no-sandbox --session support-desk \
@@ -165,14 +165,14 @@ AgentCore Runtime does not bill for CPU while your agent waits on a model, a ses
 One AgentCore runtime session is one agent. Deploy with the `--short-run-session` flag and every invocation of a session becomes one short run of the agent:
 
 ```bash
-tactus agentcore package examples/87-short-run-support-agent.tac --output desk.zip
+tactus agentcore package examples/87-short-run-support-agent.tac -o desk.zip
 tactus agentcore deploy desk.zip --procedure procs/87-short-run-support-agent.tac \
     --runtime-role <role-arn> --bucket <bucket> --region us-east-2 \
     --env OPENAI_API_KEY --short-run-session
 tactus agentcore invoke '{"input": {"kind": "email", "id": "m-1", "from": "ada@example.org", "subject": "Refund please", "body": "Order A100 arrived broken.", "now_epoch": 1700000000}}' --session support-desk-0000000000000000000000000001
 ```
 
-The runtime session id is the agent's identity. AgentCore requires at least 33 characters, so give each agent a long, stable id. State, conversation history and policy history live in AgentCore Memory, and the runtime serializes invocations of one session. Ticks come from an EventBridge schedule that invokes the same session. The full AgentCore guide, with the IAM role, costs and limits, is [AGENTCORE.md](AGENTCORE.md).
+The runtime session id is the agent's identity. AgentCore requires at least 33 characters, so give each agent a long, stable id. State, conversation history and policy history live in AgentCore Memory, and the runtime serializes invocations of one session. A tick is an invocation of the same session with `{"input": {"kind": "tick"}}`. The runtime adds `now_epoch` when it is missing, so any caller can send it: `tactus agentcore invoke '{"input": {"kind": "tick"}}' --session <the session id>`. A recurring schedule that makes the same invocation has not yet been run on real AWS. Before you deploy you need an execution role and a bucket, and until the `agentcore` extra with this feature is published you build `package` from a wheel with `--tactus`. The full AgentCore guide, with the IAM roles, costs and limits, is [AGENTCORE.md](AGENTCORE.md), and its first sections are the ones to follow.
 
 ### Plain Lambda
 
