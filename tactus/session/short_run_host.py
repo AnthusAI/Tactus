@@ -32,6 +32,8 @@ class ShortRunOutcome:
             document["result"] = self.result
         if self.error:
             document["error"] = self.error
+        if self.waiting_status:
+            document["waiting_status"] = self.waiting_status
         return document
 
 

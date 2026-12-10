@@ -4,7 +4,7 @@ A reactive agent answers events as they arrive: an email, a webhook, a clock tic
 
 You do not need a long-running process, a durable function or a reactive event loop to build a reactive agent. They are separate tools for separate jobs, and [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each is worth having.
 
-Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`.
+Everything on this page is in [`examples/87-short-run-support-agent.tac`](../examples/87-short-run-support-agent.tac), and the local host in [`examples/short-run/local_host.py`](../examples/short-run/local_host.py). Both run without a model when you add `--mock-all` or `--mock`. `tactus run` uses the Docker sandbox unless you add `--no-sandbox`.
 
 ## The idea in one minute
 
@@ -144,7 +144,7 @@ if outcome.completed:
     print(outcome.result["reply_body"])
 ```
 
-`handle` returns a `ShortRunOutcome`: `completed`, `result` (the procedure's output), `status`, and `error` for a failure. A run that paused reports its waiting status, for example `WAITING_FOR_HUMAN`.
+`handle` returns a `ShortRunOutcome`: `completed`, `result` (the procedure's output), `status`, and `error` for a failure. A run that paused reports its waiting status, for example `WAITING_FOR_HUMAN`, in `status` and `waiting_status`.
 
 [`examples/short-run/local_host.py`](../examples/short-run/local_host.py) is a complete small host with three commands:
 
@@ -197,7 +197,7 @@ A tick is a message that EventBridge Scheduler puts on the same queue every minu
 
 You can also invoke the function directly with that JSON, which is handy for a first test. For a host without a FIFO queue, `DynamoDbSessionLock` is a lease in the same table that you pass to `ShortRunHost`.
 
-A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk-short-run/`.
+A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`.
 
 The table item for a session holds the state, the saved history and the policy history, and DynamoDB limits an item to 400 KB. At the default of 100 messages per agent that is comfortable for chat-sized messages. If your agents exchange long documents, lower `saved_history_message_limit` or keep the documents out of the conversation.
 
@@ -225,6 +225,8 @@ When you want the agent to remember more than a window of messages, summarize: h
 ## When a single event needs durability
 
 Most events finish in seconds. If handling one event needs a person's approval or a long wait, that event's run can pause like any procedure: call `Human.approve`, `Procedure.defer` or `Procedure.await_children` inside the handler. The run reports a waiting status, keeps its checkpoints, and the host resumes it later. On AgentCore you resume by invoking the same session with a `resume` payload; on Lambda you run the procedure as a [durable function](DURABLE_LAMBDA.md), which pauses and resumes natively. Events that arrive for the same session while it is paused wait their turn behind the paused run.
+
+The plain Lambda entry point in this page does not resume a paused run: it treats a pause as a failed message, so SQS redelivers it and the run starts over. Use AgentCore, or a durable function, for events that may pause.
 
 ## How this differs from the other two options
 
