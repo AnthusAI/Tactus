@@ -109,6 +109,8 @@ class TactusRuntime:
         operator_policy_source_label: Optional[str] = None,
         caller_policy_decision_point: Optional[Any] = None,
         accept_changed_policy: bool = False,
+        reactive_session_state: Optional[Any] = None,
+        retain_message_history_across_handlers: bool = False,
     ):
         """
         Initialize the Tactus runtime.
@@ -146,7 +148,17 @@ class TactusRuntime:
             operator_policy_source_label: Optional name for operator_policy_source in errors.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            reactive_session_state: Inbox and loop state for a reactive procedure.
+            retain_message_history_across_handlers: Keep agent conversation history between
+                reactive handlers instead of clearing it after each one.
         """
+        self.reactive_session_state = reactive_session_state
+        from tactus.reactive.lua_binding import ReactiveLuaBinding
+
+        self.reactive_lua_binding = ReactiveLuaBinding()
+        self.retain_message_history_across_handlers = retain_message_history_across_handlers
+        self.reactive_cost_total = 0.0
+        self.reactive_token_total = 0
         if operator_policy_file is not None and operator_policy_source is not None:
             raise ValueError("Pass operator_policy_file or operator_policy_source, not both.")
         validate_gpt5_controls(reasoning_effort=reasoning_effort, verbosity=verbosity)
@@ -650,7 +662,10 @@ class TactusRuntime:
             from tactus.policy.procedure_code_policy import procedure_code_governed_by
 
             with procedure_code_governed_by(self.policy_decision_point):
-                workflow_result = self._execute_workflow()
+                if getattr(self.registry, "procedure_mode", "standard") == "reactive":
+                    workflow_result = self._execute_reactive_workflow()
+                else:
+                    workflow_result = self._execute_workflow()
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):
@@ -1880,6 +1895,8 @@ class TactusRuntime:
         from tactus.primitives.procedure_callable import ProcedureCallable
 
         for procedure_name, procedure_definition in self.registry.named_procedures.items():
+            if procedure_definition["function"] is None:
+                continue
             try:
                 logger.debug(
                     "Processing named procedure '%s': function=%s, type=%s",
@@ -3206,6 +3223,142 @@ class TactusRuntime:
 
         logger.debug("All primitives injected into Lua sandbox")
 
+    def _execute_reactive_workflow(self) -> Any:
+        """Run the optional startup body, then handle events until stopped."""
+        from tactus.reactive import MemoryInbox
+        from tactus.reactive.event_loop import (
+            ReactiveEventLoop,
+            ReactiveEventRule,
+            ReactiveSessionState,
+        )
+
+        inbox_config = self.registry.reactive_inbox_config
+        if self.reactive_session_state is None:
+            self.reactive_session_state = ReactiveSessionState(inbox=MemoryInbox())
+        session_state = self.reactive_session_state
+        session_state.accepted_sources = frozenset(inbox_config.get("sources", []))
+        session_state.inbox.configure(dedupe_by=inbox_config.get("dedupe_by"))
+        self._bind_reactive_outbox(session_state)
+        session_state.policy_gate.attach(
+            self.policy_decision_point
+            if hasattr(self.policy_decision_point, "layer_decision_points")
+            else None
+        )
+
+        main_declaration = self.registry.named_procedures.get("main")
+        if main_declaration is not None and main_declaration["function"] is not None:
+            if session_state.handled_event_count == 0 and session_state.in_flight_event is None:
+                self._execute_workflow()
+
+        event_rules = [
+            ReactiveEventRule(
+                name=rule["name"],
+                source=rule["source"],
+                handle=rule["handle"],
+                when=rule["when"],
+                condition_kind=rule.get("condition_kind", "always"),
+                matcher=rule.get("matcher"),
+            )
+            for rule in self.registry.reactive_event_rules
+        ]
+        session_state.event_rules = event_rules
+        session_state.convert_event_for_lua = self._convert_python_value_to_lua
+        event_loop_class = session_state.event_loop_factory or ReactiveEventLoop
+        event_loop = event_loop_class(
+            rules=event_rules,
+            session_state=session_state,
+            convert_event_for_lua=self._convert_python_value_to_lua,
+            is_stop_signal=lambda handler_result: handler_result is self.stop_primitive,
+            clear_checkpoints_after_handler=self.execution_context.checkpoint_clear_all,
+            clear_accumulators_after_handler=self._clear_per_handler_accumulators,
+            when_nothing_matches=inbox_config.get("when_nothing_matches", "archive"),
+            run_conflict=inbox_config.get("conflict", "all"),
+            scheduler=self._build_reactive_scheduler(session_state),
+        )
+        try:
+            event_loop.run_until_stopped()
+        finally:
+            session_state.policy_gate.stop_pruning()
+        return {
+            "fired_timer_count": session_state.fired_timer_count,
+            "fired_silence_count": session_state.fired_silence_count,
+            "denied_timer_fire_count": session_state.denied_timer_fire_count,
+            "handled_event_count": session_state.handled_event_count,
+            "unmatched_event_count": session_state.unmatched_event_count,
+            "failed_handler_count": session_state.failed_handler_count,
+        }
+
+    def _build_reactive_scheduler(self, session_state: Any) -> Any:
+        from tactus.reactive.reactive_scheduler import (
+            ReactiveScheduler,
+            silence_rule_from_registered,
+            timer_rule_from_registered,
+        )
+        from tactus.reactive.timer_cursor_store import MemoryTimerCursorStore
+
+        if session_state.timer_cursor_store is None:
+            session_state.timer_cursor_store = MemoryTimerCursorStore()
+        scheduler = ReactiveScheduler(
+            timer_rules=[
+                timer_rule_from_registered(rule) for rule in self.registry.reactive_timer_rules
+            ],
+            silence_rules=[
+                silence_rule_from_registered(rule) for rule in self.registry.reactive_silence_rules
+            ],
+            clock=session_state.procedure_clock,
+            cursor_store=session_state.timer_cursor_store,
+        )
+        return scheduler if scheduler.has_rules else None
+
+    def _bind_reactive_outbox(self, session_state: Any) -> None:
+        from tactus.reactive.outbox_dispatcher import OutboxDispatcher
+
+        if session_state.outbox_dispatcher is None:
+            session_state.outbox_dispatcher = OutboxDispatcher(
+                authorize_before_dispatch=session_state.policy_gate.authorize_outbox_dispatch,
+                on_dispatched_send=session_state.policy_gate.record_outbox_dispatched,
+            )
+            session_state.outbox_dispatcher.start()
+        session_state.outbox_dispatcher.configure_channels(
+            self.registry.reactive_outbox_config.get("channels", {})
+        )
+        self.reactive_lua_binding.session_state = session_state
+        self.reactive_lua_binding.convert_to_lua = self._convert_python_value_to_lua
+
+    def _convert_python_value_to_lua(self, value: Any) -> Any:
+        if isinstance(value, dict):
+            lua_table = self.lua_sandbox.lua.table()
+            for key, item in value.items():
+                lua_table[key] = self._convert_python_value_to_lua(item)
+            return lua_table
+        if isinstance(value, (list, tuple)):
+            lua_table = self.lua_sandbox.lua.table()
+            for index, item in enumerate(value, 1):
+                lua_table[index] = self._convert_python_value_to_lua(item)
+            return lua_table
+        return value
+
+    def _clear_per_handler_accumulators(self) -> None:
+        """Drop everything a finished handler accumulated so a long-running loop stays flat."""
+        if self.tool_primitive is not None:
+            self.tool_primitive.reset()
+        if self.message_history_manager is not None and not (
+            self.retain_message_history_across_handlers
+        ):
+            self.message_history_manager.histories.clear()
+            self.message_history_manager.shared_history.clear()
+            self.message_history_manager._checkpoints.clear()
+            for agent_primitive in self.agents.values():
+                clear_agent_history = getattr(agent_primitive, "clear_history", None)
+                if callable(clear_agent_history):
+                    clear_agent_history()
+        cost_events = getattr(self.log_handler, "cost_events", None)
+        if isinstance(cost_events, list):
+            for cost_event in cost_events:
+                self.reactive_cost_total += cost_event.total_cost
+                self.reactive_token_total += cost_event.total_tokens
+            cost_events.clear()
+
     def _execute_workflow(self) -> Any:
         """
         Execute the Lua procedure code.
@@ -4129,6 +4282,7 @@ class TactusRuntime:
             "max_tokens": getattr(self, "max_tokens", None),
             "temperature": getattr(self, "temperature", None),
             "_created_agents": {},  # Will be populated during parsing
+            "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
         }
 

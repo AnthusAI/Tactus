@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "3f7f6f1e-62a6-4469-b58d-57a82d3cda74",
+  "issue_id": "tcts-e6e67a71-b890-447e-9a59-f783079217c8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:42.410Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus-examples: index and document the durable and event-driven examples",
+    "description": "Repository AnthusAI/Tactus-examples. B7 (tcts-4d6746) and A5 (tcts-10c0cd) add the code, 08-event-driven/ and deploy/aws-cdk/. This task makes them findable and runnable by a reader who has never seen the plan.\n\n- Top-level README.md: add 08-event-driven/ to the topic list next to 07-policy, with a two-sentence description (procedures that keep running while events arrive; the same procedure on durable Lambda).\n- 08-event-driven/README.md: reading order; for each example the command to run it locally in mock mode, the command to send it events through each of the three front doors (Python embedding, named socket, piped JSONL), what output to expect, and the matching Gherkin specification.\n- Copies of examples 85-durable-long-running.tac and 86-reactive-refund-desk.tac, each with a spec and a mock so CI runs them without network or AWS credentials, and each noted as byte-identical to the core repository example.\n- The local embedding service from B6 (tcts-a40d6b): a README explaining the webhook flow and host-side pre-filtering.\n- deploy/aws-cdk/README.md: confirm one-command deploy, invoke, approve, send-event, log inspection and teardown instructions exist and each was run; add a cost note (idle reactive procedures wait on a callback, so idle compute is free) and a ceilings note.\n- llms.txt and 06-advanced-features/README.md and 07-policy/README.md cross-links (the refund-desk policy rule is a policy example too).\n- Confirm Tactus-web ingestion reads numbered topic folders and ignores deploy/ (A5 and B7 both check this; this task confirms the final state).\n\nReviewer reads: 08-event-driven/README.md.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

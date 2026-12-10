@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "2bc9820e-267d-40c0-a93a-ef3586fe7fb7",
+  "issue_id": "tcts-e40aac52-8668-451b-a78a-9c39eacf18d8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:44.502Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Tactus in a Nutshell: add reference chapters for reactive procedures and durable Lambda",
+    "description": "Repository AnthusAI/Tactus-in-a-Nutshell. New chapters 20-reactive-reference.qmd (every table field and default for Procedure mode, Inbox, On.event, On.timer, On.silence, Outbox, Outbox.send; matcher helper list with one line and one example each; front-door and CLI spellings) and 21-durable-lambda-reference.qmd (extra, handler entry point, quotas table, mapping of suspend primitives to AWS operations, failure messages). Update chapter 04 (primitives), 05 (configuration: aws-durable and storage), 09 (durable execution patterns), 11 (HITL), 12 (BDD steps), 14 (CLI reference with real output), 16 (common patterns: support desk), 17 (troubleshooting: quota errors, duplicate events, rules that never match), and 19 (policy reference: new actions). Keep entries terse and tabular, in the same words as the other books. Confirm the book builds.\n\nReviewer reads: chapters 20 and 21.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

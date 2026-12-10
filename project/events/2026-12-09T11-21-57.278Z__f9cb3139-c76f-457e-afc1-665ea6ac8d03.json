@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "f9cb3139-c76f-457e-afc1-665ea6ac8d03",
+  "issue_id": "tcts-c713a78e-8428-4e62-9fb4-e739218d51f9",
+  "event_type": "dependency_added",
+  "occurred_at": "2026-12-09T11:21:57.278Z",
+  "actor_id": "unknown",
+  "payload": {
+    "dependency_type": "blocked-by",
+    "target_id": "tcts-d73abcf3-5cc8-4027-bf23-beeb2271df7c"
+  }
+}

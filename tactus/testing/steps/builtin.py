@@ -84,6 +84,9 @@ def register_builtin_steps(registry: StepRegistry) -> None:
     # Fuzzy string matching steps
     register_fuzzy_steps(registry)
 
+    # Reactive event rule matching steps
+    register_event_rule_steps(registry)
+
 
 # Tool-related steps
 
@@ -1105,3 +1108,82 @@ def step_model_predicts(context: Any, model: str) -> None:
     """
     # Model prediction happens during procedure execution
     context.run_procedure()
+
+
+# Reactive event rule steps
+
+
+def register_event_rule_steps(registry: StepRegistry) -> None:
+    """Register steps that assert a named On.event rule matches or misses a sample event."""
+
+    registry.register(
+        r'the rule "(?P<rule>[^"]+)" should match the sample event (?P<event_json>\{.*\})',
+        step_rule_matches_sample_event,
+    )
+
+    registry.register(
+        r'the rule "(?P<rule>[^"]+)" should not match the sample event (?P<event_json>\{.*\})',
+        step_rule_misses_sample_event,
+    )
+
+    registry.register(
+        r'the rule "(?P<rule>[^"]+)" should miss the sample event (?P<event_json>\{.*\})',
+        step_rule_misses_sample_event,
+    )
+
+    registry.register(
+        r'the rule "(?P<rule>[^"]+)" should explain that "(?P<leaf>[^"]+)" is (?P<verdict_word>true|false) for the sample event (?P<event_json>\{.*\})',
+        step_rule_explains_leaf_for_sample_event,
+    )
+
+
+def _evaluate_rule_for_sample_event(context: Any, rule: str, event_json: str) -> Any:
+    from tactus.reactive.rule_inspection import load_reactive_rules
+
+    try:
+        sample_event = json.loads(event_json)
+    except json.JSONDecodeError as parse_error:
+        raise AssertionError(f"The sample event is not valid JSON: {parse_error}")
+    with load_reactive_rules(context.procedure_file) as loaded_rules:
+        try:
+            matching_rule = loaded_rules.find_rule(rule)
+        except KeyError as unknown_rule:
+            raise AssertionError(str(unknown_rule.args[0]))
+        return loaded_rules.evaluate_rule(matching_rule, sample_event)
+
+
+def step_rule_matches_sample_event(context: Any, rule: str, event_json: str) -> None:
+    """Assert the named rule matches the sample event, without running its handler."""
+    evaluation = _evaluate_rule_for_sample_event(context, rule, event_json)
+    assert evaluation.matched, f"Rule '{rule}' did not match the sample event:\n" + "\n".join(
+        evaluation.render_lines()
+    )
+
+
+def step_rule_misses_sample_event(context: Any, rule: str, event_json: str) -> None:
+    """Assert the named rule does not match the sample event."""
+    evaluation = _evaluate_rule_for_sample_event(context, rule, event_json)
+    assert (
+        not evaluation.matched
+    ), f"Rule '{rule}' unexpectedly matched the sample event:\n" + "\n".join(
+        evaluation.render_lines()
+    )
+
+
+def step_rule_explains_leaf_for_sample_event(
+    context: Any, rule: str, leaf: str, verdict_word: str, event_json: str
+) -> None:
+    """Assert one leaf condition of the named rule was true or false for the sample event."""
+    evaluation = _evaluate_rule_for_sample_event(context, rule, event_json)
+    if evaluation.explanation is None:
+        raise AssertionError(f"Rule '{rule}' has no inspectable leaf conditions")
+    expected_verdict = verdict_word == "true"
+    for leaf_explanation in evaluation.explanation.leaf_explanations():
+        if leaf_explanation.description == leaf:
+            assert leaf_explanation.matched == expected_verdict, (
+                f"Leaf '{leaf}' of rule '{rule}' was {leaf_explanation.matched}, "
+                f"expected {expected_verdict}"
+            )
+            return
+    known_leaves = [item.description for item in evaluation.explanation.leaf_explanations()]
+    raise AssertionError(f"Rule '{rule}' has no leaf '{leaf}'. Leaves: {known_leaves}")

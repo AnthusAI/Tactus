@@ -3,7 +3,7 @@
   "title": "A running procedure handles events as they arrive",
   "description": "Intent: As a procedure author, I want a running reactive procedure to match incoming events against On.event rules in order, run handlers that queue replies through a policy-checked Outbox, honor Stop, and archive unmatched events.",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -32,14 +32,14 @@
     }
   ],
   "created_at": "2026-12-09T02:11:20.874137Z",
-  "updated_at": "2026-12-09T05:13:26.508037Z",
-  "closed_at": null,
+  "updated_at": "2026-12-09T12:22:54.473778Z",
+  "closed_at": "2026-12-09T12:22:54.473364Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-sonnet-5-5",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

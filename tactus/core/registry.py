@@ -148,6 +148,40 @@ class TaskDeclaration(BaseModel):
 TaskDeclaration.model_rebuild()
 
 
+REACTIVE_PROCEDURE_MODES = frozenset({"standard", "reactive"})
+INBOX_FIELD_NAMES = frozenset({"sources", "dedupe_by", "when_nothing_matches", "conflict"})
+
+
+def reactive_inbox_problem(inbox_config: dict[str, Any]) -> Optional[str]:
+    """Describe what is wrong with an Inbox declaration, or None when it is valid."""
+    unknown_names = sorted(str(name) for name in set(inbox_config) - INBOX_FIELD_NAMES)
+    if unknown_names:
+        return (
+            f"Inbox has unknown field(s): {', '.join(unknown_names)}. "
+            f"Allowed fields are {', '.join(sorted(INBOX_FIELD_NAMES))}."
+        )
+    sources = inbox_config.get("sources")
+    if (
+        not isinstance(sources, list)
+        or not sources
+        or not all(isinstance(source_name, str) and source_name for source_name in sources)
+    ):
+        return "Inbox requires a non-empty sources list of strings."
+    dedupe_by = inbox_config.get("dedupe_by")
+    if dedupe_by is not None and (not isinstance(dedupe_by, str) or not dedupe_by):
+        return "Inbox dedupe_by must be the name of an event field, as a string."
+    nothing_matches = inbox_config.get("when_nothing_matches", "archive")
+    if nothing_matches not in ("archive", "drop"):
+        return 'Inbox when_nothing_matches must be "archive" or "drop".'
+    if inbox_config.get("conflict", "all") not in ("all", "first"):
+        return 'Inbox conflict must be "all" or "first".'
+    return None
+
+
+OUTBOX_EVENT_SOURCE = "outbox"
+SEND_DENIED_EVENT_KIND = "send_denied"
+
+
 class ProcedureRegistry(BaseModel):
     """Collects all declarations from a .tac file."""
 
@@ -206,6 +240,14 @@ class ProcedureRegistry(BaseModel):
     # Named procedures (for in-file sub-procedures)
     named_procedures: dict[str, dict[str, Any]] = Field(default_factory=dict)
     # Structure: {"proc_name": {"function": <lua_ref>, "input_schema": {...}, ...}}
+
+    # Reactive procedures: Procedure { mode = "reactive" } plus Inbox and On.event declarations
+    procedure_mode: str = "standard"
+    reactive_inbox_config: dict[str, Any] = Field(default_factory=dict)
+    reactive_event_rules: list[dict[str, Any]] = Field(default_factory=list)
+    reactive_outbox_config: dict[str, Any] = Field(default_factory=dict)
+    reactive_timer_rules: list[dict[str, Any]] = Field(default_factory=list)
+    reactive_silence_rules: list[dict[str, Any]] = Field(default_factory=list)
 
     # Script mode support (top-level input/output without explicit main procedure)
     script_mode: bool = False
@@ -521,6 +563,84 @@ class RegistryBuilder:
             self.registry.output_schema = output_schema
             self.registry.state_schema = state_schema
 
+    def register_procedure_mode(self, mode: str) -> None:
+        """Record whether the main procedure is standard or reactive."""
+        if mode not in REACTIVE_PROCEDURE_MODES:
+            self._add_error(
+                f"Procedure mode '{mode}' is not supported. Use mode = \"reactive\" or omit mode."
+            )
+            return
+        self.registry.procedure_mode = mode
+
+    def register_reactive_inbox(self, inbox_config: dict[str, Any]) -> None:
+        """Register the single Inbox declaration of a reactive procedure."""
+        if self.registry.reactive_inbox_config:
+            self._add_error("A reactive procedure has exactly one Inbox declaration.")
+            return
+        inbox_problem = reactive_inbox_problem(inbox_config)
+        if inbox_problem:
+            self._add_error(inbox_problem)
+            return
+        self.registry.reactive_inbox_config = inbox_config
+
+    def register_reactive_outbox(self, outbox_config: dict[str, Any]) -> None:
+        """Register the single Outbox declaration of a reactive procedure."""
+        from tactus.reactive.duration_text import parse_duration_seconds
+
+        if self.registry.reactive_outbox_config:
+            self._add_error("A reactive procedure has exactly one Outbox declaration.")
+            return
+        channels = outbox_config.get("channels")
+        if not isinstance(channels, dict) or not channels:
+            self._add_error("Outbox requires a non-empty channels table.")
+            return
+        for channel_name, channel_settings in channels.items():
+            channel_pace = (
+                channel_settings.get("pace") if isinstance(channel_settings, dict) else None
+            )
+            if channel_pace is None:
+                continue
+            try:
+                parse_duration_seconds(channel_pace)
+            except ValueError as pace_error:
+                self._add_error(f"Outbox channel '{channel_name}' pace: {pace_error}")
+                return
+        self.registry.reactive_outbox_config = outbox_config
+
+    def register_reactive_event_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.event rule, preserving declaration order."""
+        existing_rule_names = {
+            existing_rule["name"] for existing_rule in self.registry.reactive_event_rules
+        }
+        if rule["name"] in existing_rule_names:
+            self._add_error(f"On.event rule name '{rule['name']}' is declared more than once.")
+            return
+        self.registry.reactive_event_rules.append(rule)
+
+    def register_reactive_timer_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.timer rule after checking its schedule fields."""
+        from tactus.reactive.timer_schedule import describe_timer_configuration_problems
+
+        if rule["name"] in {existing["name"] for existing in self.registry.reactive_timer_rules}:
+            self._add_error(f"On.timer rule name '{rule['name']}' is declared more than once.")
+            return
+        for problem in describe_timer_configuration_problems(rule["configuration"]):
+            self._add_error(f"On.timer \"{rule['name']}\": {problem}")
+        self.registry.reactive_timer_rules.append(rule)
+
+    def register_reactive_silence_rule(self, rule: dict[str, Any]) -> None:
+        """Register one On.silence rule after checking its window fields."""
+        from tactus.reactive.timer_schedule import describe_silence_configuration_problems
+
+        if rule["name"] in {existing["name"] for existing in self.registry.reactive_silence_rules}:
+            self._add_error(f"On.silence rule name '{rule['name']}' is declared more than once.")
+            return
+        for problem in describe_silence_configuration_problems(
+            {"source": rule["source"], "after": rule["after"]}
+        ):
+            self._add_error(f"On.silence \"{rule['name']}\": {problem}")
+        self.registry.reactive_silence_rules.append(rule)
+
     def register_top_level_input(self, schema: dict) -> None:
         """Register top-level input schema for script mode."""
         self.registry.top_level_input_schema = schema
@@ -627,6 +747,71 @@ class RegistryBuilder:
         """Add a warning message."""
         self.validation_messages.append(ValidationMessage(level="warning", message=message))
 
+    def _reactive_rule_warnings(self) -> list[ValidationMessage]:
+        from tactus.reactive.rule_analysis import rule_analysis_warnings
+
+        return [
+            ValidationMessage(level="warning", message=warning_text)
+            for warning_text in rule_analysis_warnings(self.registry.reactive_event_rules)
+        ]
+
+    def _reactive_declaration_errors(self) -> list[ValidationMessage]:
+        reactive_errors: list[ValidationMessage] = []
+        declares_reactive_parts = bool(
+            self.registry.reactive_inbox_config
+            or self.registry.reactive_event_rules
+            or self.registry.reactive_outbox_config
+            or self.registry.reactive_timer_rules
+            or self.registry.reactive_silence_rules
+        )
+        if declares_reactive_parts and self.registry.procedure_mode != "reactive":
+            reactive_errors.append(
+                ValidationMessage(
+                    level="error",
+                    message=(
+                        "Inbox, Outbox, On.event, On.timer and On.silence declarations require "
+                        'Procedure { mode = "reactive" }.'
+                    ),
+                )
+            )
+        if self.registry.procedure_mode != "reactive":
+            return reactive_errors
+        accepted_sources = self.registry.reactive_inbox_config.get("sources")
+        if not accepted_sources:
+            reactive_errors.append(
+                ValidationMessage(
+                    level="error",
+                    message="A reactive procedure requires an Inbox with a non-empty sources list.",
+                )
+            )
+            return reactive_errors
+        for reactive_rule in self.registry.reactive_event_rules:
+            if (
+                reactive_rule["source"] not in accepted_sources
+                and reactive_rule["source"] != OUTBOX_EVENT_SOURCE
+            ):
+                reactive_errors.append(
+                    ValidationMessage(
+                        level="error",
+                        message=(
+                            f"On.event \"{reactive_rule['name']}\" listens to source "
+                            f"'{reactive_rule['source']}', which is not in Inbox sources."
+                        ),
+                    )
+                )
+        for silence_rule in self.registry.reactive_silence_rules:
+            if silence_rule["source"] not in accepted_sources:
+                reactive_errors.append(
+                    ValidationMessage(
+                        level="error",
+                        message=(
+                            f"On.silence \"{silence_rule['name']}\" watches source "
+                            f"'{silence_rule['source']}', which is not in Inbox sources."
+                        ),
+                    )
+                )
+        return reactive_errors
+
     def validate(self) -> ValidationResult:
         """Run all validations after declarations collected."""
         validation_errors: list[ValidationMessage] = []
@@ -654,6 +839,9 @@ class RegistryBuilder:
                     message="Multiple unnamed Procedures found. Only one unnamed Procedure is allowed as the main entry point. Use named Procedures (e.g., helper = Procedure {...}) for additional procedures.",
                 )
             )
+
+        validation_errors.extend(self._reactive_declaration_errors())
+        validation_warnings.extend(self._reactive_rule_warnings())
 
         # Note: With immediate agent creation, Procedures are optional.
         # Top-level code can execute directly without being wrapped in a Procedure.

@@ -18,6 +18,7 @@ The design on this page is the contract. The runtime adapter that makes it work 
 | The `tactus[aws-durable]` extra | Done. Installs the durable execution SDK; base Tactus never imports it. |
 | The CDK stack and the approval endpoint (`deploy/aws-cdk/` in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples)) | Built (task A5) and run on real AWS (us-east-2, 9 December 2026): deploy, invoke through the `live` alias, approval through the endpoint, the timed wait, and the callback timeout all worked. The drafting agent step with a real model also ran once and was not repeated on replay. Not yet run on AWS: executions that last for days. See the stack's README for the exact list. |
 | `tactus.adapters.aws_durable.lambda_handler`, the ready-made Lambda entry point | Done (task A5). |
+| Reactive procedures as a durable function: `reactive_lambda_handler`, the inbox store, the idle wait, the outbox sink and the forwarder helper | Done (task B7, Tactus half). Runs locally under the SDK test runner against an in-memory store and a fake DynamoDB table. The CDK stacks that deploy it are the other half of B7 and have not run against a real AWS account. See [Reactive procedures on Lambda](#reactive-procedures-on-lambda). |
 
 ## What stays the same
 
@@ -108,6 +109,109 @@ An in-process sub-procedure called with `Procedure.run` before a pause is not ru
 The policy history is saved with the run and restored when it resumes. A daily limit on emails still counts the emails sent before an approval that took hours, and the earlier events keep the times they were recorded, not the time of the resume. The behavior is the same as on any other host, described in [Pausing and resuming](POLICY.md#pausing-and-resuming).
 
 If the author or operator policy has changed while the run was paused, the resume fails with a policy-changed error, unless the operator resumes it on purpose with `accept_changed_policy` set. The policy history needs no database; it is part of the saved run.
+
+## Reactive procedures on Lambda
+
+A reactive procedure ([REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md)) is a procedure that never returns: it waits for events and timers. The unchanged file [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) runs as one long-lived durable execution, and it costs nothing while it waits. Nothing in the `.tac` file mentions AWS.
+
+```
+SQS + EventBridge --> forwarder Lambda --(1) put event--> DynamoDB inbox table
+                                         \--(2) read the idle execution's callback id
+                                          \--(3) SendDurableExecutionCallbackSuccess
+                                                         |
+                          reactive durable function <----+   (suspended, no compute billed)
+                                  |
+                                  +--> policy-checked Outbox messages --> SQS outbound queue
+```
+
+### Pieces in `tactus.adapters.aws_durable`
+
+| Piece | Role |
+| --- | --- |
+| `reactive_lambda_handler.handler` | The Lambda entry point, configured from environment variables. |
+| `create_reactive_durable_handler(path_or_source, store=..., sink=...)` | The same thing built in code, for your own handler. |
+| `DurableInboxStore` and `DurableOutboxStore` (protocols) | What the external durable store must do. |
+| `InMemoryReactiveStore` | Implements both, for tests and local runs. |
+| `DynamoDbReactiveStore(table, inbox_id)` | Implements both over one DynamoDB table. Takes any boto3-style `Table` object, so tests need no AWS. |
+| `DurableInbox`, `StoreBackedOutbox` | The `EventInbox` and `EventOutbox` protocols of the local runtime, over a store. |
+| `DurableOutboundSink` (protocol), `SqsOutboundSink(sqs_client, queue_url, fifo_queue=False)`, `CallableOutboundSink` | Where dispatched messages go. |
+| `InboxForwarder(store, complete_callback, dedupe_by=..., accepted_sources=...)`, `lambda_callback_completer(lambda_client)` | What the forwarder Lambda calls for each incoming event. |
+
+### How the execution runs
+
+The durable function runs the procedure's rules in a loop. Every pass of the loop is a few durable operations:
+
+1. **Observe** (a saved step). Reads the clock, the stop flag and the oldest event in the store, and saves all three. Because the readings are saved, a replay takes the same branch the first run took. The procedure's own clock (`timer.fired_at`, silence windows, pacing) only moves to the saved reading.
+2. **Handle.** A due timer or silence rule runs first, as in the local loop. Otherwise the oldest event runs through the matching rules. Each handler is one child context of the durable execution. A handler that calls `Human.approve` suspends the execution on a durable callback, and replay brings it back to that point. When the handler returns, its saved result is a small summary, and a replay uses the summary instead of walking the handler again.
+3. **Drain the outbox** (a saved step). Messages that are due are checked against the policy at dispatch time and delivered to the sink. A denied message is archived with the denying rule ids, and a `send_denied` event goes into the inbox, exactly as in the local runtime.
+4. **Wait.** If nothing is due, the execution registers a fresh callback and suspends on it.
+
+### The idle wait
+
+When the inbox is empty and nothing is due, the loop does this, in order:
+
+1. It creates a durable callback with `context.create_callback`. The callback's timeout is the number of seconds until the next `On.timer` deadline, `On.silence` deadline or outbox pacing time, rounded up and at least one second. If nothing has a deadline, the callback has no timeout.
+2. In one saved step it **registers the callback id in the store** (the wake record, below) and then **looks at the store again**. If an event arrived in the meantime, the step records that, the loop skips the suspension, and it goes round again.
+3. Otherwise it suspends on the callback. No compute runs until the forwarder completes the callback or the timeout passes.
+
+A callback id is used for exactly one idle wait and is never reused. The first step of the next pass clears the record. The race is closed by the order of writes on each side: the forwarder writes the event first and reads the wake record second, while the execution writes the wake record first and reads the events second. Whichever side is later sees the other's write, so an event is never stranded. If the forwarder completes a callback that the execution did not wait on (because it saw the event itself), the completion is harmless.
+
+### Interfaces for the deployment
+
+**Wake record.** At most one per inbox, in the store. `read_wake_callback()` returns `WakeCallbackRecord(callback_id, registered_at_epoch_seconds, wake_deadline_epoch_seconds)`. In DynamoDB it is the item `record_key = "wake#current"` with attribute `record_json`, a JSON object with those three keys. `wake_deadline_epoch_seconds` is null when the execution waits with no timeout.
+
+**Completing the callback.** `InboxForwarder.forward(event)` does the whole job: it checks `source` against `accepted_sources`, sets `received_at` if it is missing, stores the event (a duplicate by `dedupe_by` is dropped, but still wakes the execution, because the earlier delivery may have died before waking), reads the wake record, calls `SendDurableExecutionCallbackSuccess` through the completer with the payload `{"reason": "event"}`, and deletes the record. A callback that is already completed, timed out or unknown (error codes `ResourceNotFoundException` and `CallbackTimeoutException`) is not an error. Any other error is raised so that SQS delivers the message again. `InboxForwarder.request_stop()` sets the stop flag and wakes the execution. The payload content is ignored by the execution.
+
+**Event shape.** An event is a JSON object with a string `source` that is declared in `Inbox.sources`, plus whatever fields the rules use. The forwarder must be given the same `dedupe_by` field name as the `Inbox` declaration (the execution cannot tell it, because the forwarder runs before the execution reads anything). The dedupe key is `type:value`, the same key the local inbox uses.
+
+**Environment variables of `reactive_lambda_handler`.**
+
+| Variable | Meaning |
+| --- | --- |
+| `TACTUS_PROCEDURE_PATH` | The reactive `.tac` file packaged with the function. Relative paths resolve against `LAMBDA_TASK_ROOT`. |
+| `TACTUS_REACTIVE_TABLE_NAME` | The DynamoDB table. |
+| `TACTUS_REACTIVE_INBOX_ID` | The partition key value naming this inbox. Default: the file name without its extension. |
+| `TACTUS_REACTIVE_OUTBOUND_QUEUE_URL` | The SQS queue for policy-approved messages. |
+| `TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO` | `"true"` if that queue is FIFO. Message id becomes the deduplication id and the channel the message group. |
+| `TACTUS_APPROVAL_HANDLER` | Optional, as for the one-shot entry point. |
+
+The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.handler`. The invocation event is ignored. The execution role needs `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` and `Query` on the table, `sqs:SendMessage` on the outbound queue, and the durable execution permissions. The forwarder role needs the same table permissions and `lambda:SendDurableExecutionCallbackSuccess`.
+
+**DynamoDB table.** Partition key `inbox_id` (string), sort key `record_key` (string), on-demand billing, and a time-to-live on the attribute `expires_at` (dedupe markers expire after 30 days). Records, by `record_key` prefix: `event#`, `dedupe#`, `archive#`, `wake#current`, `cursor#`, `control#stop`, `outbound#`, `outbound_id#`, `outbound_last#`, `outbound_archive#` and `counter#`. Floating-point values are stored as text. The full list is in the module docstring of `reactive_dynamodb_store.py`. Channel names must not contain `#`.
+
+**Outbound message.** The SQS message body is the `Outbox.send` table as JSON (`channel`, `id`, `to`, `body`, plus any extra fields). Message attributes `channel` and `message_id` are set.
+
+**Starting and stopping.** Start exactly one execution per inbox id (give it a stable execution name so that a second start is refused). To stop it, call `InboxForwarder.request_stop()` or `store.request_stop()`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+
+### What is saved where
+
+| State | Where it lives |
+| --- | --- |
+| Events not yet handled, the archive, dedupe memory | The store. The store is the source of truth for what remains. |
+| Timer `last_fired` cursors | The store (written when the timer handler finishes) and read at the start of an execution. Within an execution the cursor is rebuilt from saved steps. |
+| Outbound queue, pacing times, settled messages | The store. |
+| Dogwood policy history | The execution's saved steps, by the mechanism described under [Policy across pauses](#policy-across-pauses). Every handler, timer firing and outbox drain saves the policy events it recorded, and a replay puts them back. A denial at dispatch time therefore counts sends made hours earlier, in an earlier invocation. |
+| Silence countdowns | Rebuilt on every replay from the saved observations. They are not stored for a successor execution. |
+
+### Design choices and trade-offs
+
+- **A durable variant of the loop, not a patch of the local one.** The local loop blocks a thread on the inbox, keeps its progress in memory and clears the checkpoint log after each handler. None of that works under replay. `DurableReactiveEventLoop` reuses the rule matching, the scheduler, the policy gate and the outbox dispatcher, and replaces only the control flow. The core runtime gained one seam for this: `ReactiveSessionState.event_loop_factory`.
+- **Dropping the handler's checkpoint log.** Locally, a finished handler's checkpoints are deleted. A durable execution cannot delete operations, so the equivalent is containment: each handler is one child context with its own operation names, and replay uses only the child's small summary. The operations stay in the AWS execution log and count toward the limits below.
+- **Handlers are at-least-once.** If the function dies after a handler's work but before the handler's result is saved, the handler runs again. `Outbox.send` ids make the sends idempotent, as they do locally. The event is marked done inside the handler's context, so an event is not handled again once its summary is saved.
+- **Exactly one consumer.** The store hands the oldest event that is not done to the one running execution. Two executions on one inbox id would both take it.
+- **The idle wait uses a callback, not a durable wait.** A durable wait cannot be cut short by an event. A callback can be completed from outside, and its timeout covers the timers.
+- **A callback the execution did not await.** If the second look at the store finds an event, the freshly created callback is abandoned. It stays open until its timeout and costs nothing.
+- **Orphans in DynamoDB.** A put writes the event, then its dedupe marker, because DynamoDB has no cross-item transaction through a plain `Table`. The marker is the commit point. An event whose marker names another sequence, or that never got one within five minutes, is a leftover from a crashed put and is deleted when it reaches the head of the queue.
+- **No pruning of policy history.** The local runtime prunes policy history on a background thread. Under replay that thread would race with the restore, so the durable variant leaves the history alone. It is bounded by the execution limits.
+- **A failed sink delivery.** A delivery is tried three times at once. If it still fails the message stays queued, nothing is recorded as sent, and the next idle wait wakes after 30 seconds to try again.
+- **`Inbox.archived` reads the live store.** A handler that reads the archive sees what the store holds when the handler runs. If the handler is replayed partway through (it paused for a person), it can see a longer archive than the first time.
+- **The startup body.** A reactive procedure's optional body function runs again at the start of every invocation, using the normal replay rules for its own operations.
+
+### Ceilings
+
+AWS limits one durable execution to 30,000 operations, 100 MB of saved data, and 1,000 pause and resume requests, and none of these can be raised (see [Limits you must plan for](#limits-you-must-plan-for)). A reactive execution is meant to run for a long time, so it will reach them. A pass of the loop that handles one event costs two or three operations (observe, the handler's child context, and an outbox drain that is skipped when the handler queued nothing), plus the operations inside the handler. Every idle wait costs three operations (observe, callback, wake registration) and one pause and resume. Plan on the order of ten thousand events or five hundred pauses and resumes per execution, whichever comes first, and fewer if handlers make many agent turns.
+
+The rollover of a run into a successor execution before it reaches a ceiling is **future work** and is not part of B7. The store is already the source of truth for what remains, and the timer cursors are in it, so a successor can start from the store. What is missing is saving a snapshot of the policy history to the store, a handover that does not lose the wake callback, and a rule for when to roll over. Until then, an execution that reaches a ceiling fails, and an operator starts a new one on the same inbox.
 
 ## Limits you must plan for
 

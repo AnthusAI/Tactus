@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "a039db6b-2499-4388-be74-d6940678fbfd",
+  "issue_id": "tcts-a7d59f89-729d-4575-9951-2ccc7abe7ac6",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T11:21:43.999Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Programming Tactus: add reactive procedures and durable Lambda chapters",
+    "description": "Repository AnthusAI/Programming-Tactus. New chapters 27-reactive-procedures.qmd (Procedure mode, Inbox sources/dedupe/conflict, On.event with matchers and the function escape hatch with its caveats, On.timer, On.silence, Outbox and Outbox.send, serial handling, tests with Gherkin, inspecting rules with tactus inbox show/test) and 28-durable-lambda.qmd (the second execution context, how Human.*, Procedure.defer, await_children and sub-procedures map to callbacks, waits and invokes, keeping step results under 1 MB, deploy and teardown). Update chapter 11 (checkpointing: scoping replay per event), 12 (sub-procedures: child invocations on Lambda), 13 (HITL primitives: callback timeouts), 14 (omnichannel deployment: the three front doors), 19 (error handling: handler failures and the archive), 20 (deployment patterns: Lambda alongside containers), 15 (BDD reference: reactive steps) and 26 (policy: event.receive, timer.fire, outbox.send, pruning). Include one worked policy example with the three-per-24-hours send limit. Confirm the book builds and every snippet runs.\n\nReviewer reads: chapters 27 and 28.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-be8912bb-b746-49ea-99af-b729496ae050",
+    "labels": [],
+    "agent": {
+      "platform": "claude",
+      "model": "claude-sonnet-5-5",
+      "name": "claude-code"
+    }
+  }
+}

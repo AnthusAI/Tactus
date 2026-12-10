@@ -82,6 +82,9 @@ class ToolHandle:
         Example (Lua):
             local result = my_tool:call({arg1 = "value"})
         """
+        from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
+
+        refuse_while_evaluating_rule_condition(f"Calling tool '{self.name}'")
         logger.debug("ToolHandle.call('%s') with args: %s", self.name, args)
         normalized_arguments = self._normalize_tool_arguments(args)
         from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy

@@ -1,6 +1,7 @@
 import subprocess
 import sys
 import textwrap
+from pathlib import Path
 
 
 def run_python(program: str) -> subprocess.CompletedProcess:
@@ -49,3 +50,33 @@ def test_adapter_import_explains_the_missing_extra():
             print(error)
         """)
     assert "tactus[aws-durable]" in completed.stdout
+
+
+def test_core_reactive_imports_never_load_the_aws_sdk_or_the_durable_reactive_modules():
+    completed = run_python("""
+        import sys
+        import tactus.reactive
+        import tactus.core.runtime
+        loaded = [
+            name
+            for name in sys.modules
+            if name.startswith(("aws_durable_execution", "boto3", "botocore"))
+            or name.startswith("tactus.adapters.aws_durable")
+        ]
+        print(loaded)
+        """)
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "[]"
+
+
+def test_reactive_durable_modules_import_boto3_only_inside_the_entry_point_function():
+    adapter_directory = Path(__file__).resolve().parents[3] / "tactus" / "adapters" / "aws_durable"
+    top_level_boto_imports = [
+        module_path.name
+        for module_path in adapter_directory.glob("reactive_*.py")
+        if any(
+            line.startswith(("import boto3", "from boto3", "import botocore", "from botocore"))
+            for line in module_path.read_text().splitlines()
+        )
+    ]
+    assert top_level_boto_imports == []

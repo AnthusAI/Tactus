@@ -119,6 +119,9 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | procedure code writes a file | `Tactus::Action::"file.write"` | `"File"` | `path` |
 | procedure code searches or researches the web | `Tactus::Action::"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
 | procedure code calls a host function | `Tactus::Action::"host.call"` | `"Host"` | `name` |
+| a reactive procedure accepts an event | `Tactus::Action::"event.receive"` | `"Event"` | `source`, `kind`, `id` |
+| a reactive procedure's timer or silence rule is about to fire | `Tactus::Action::"timer.fire"` | `"Timer"` | `name`, `kind` (`"timer"` or `"silence"`) |
+| a reactive procedure's outbox is about to dispatch a message | `Tactus::Action::"outbox.send"` | `"Outbox"` | `channel`, `id`, `to`, `subject`, `body_length` |
 
 A tool declared with `use = "cli.<program>"` runs a program, and one declared with `use = "plugin.<module>.<function>"` imports and runs a Python function. Each is a tool action like any other, and also belongs to the group `"Command"` or `"PythonFunction"`.
 
@@ -919,6 +922,20 @@ Denied by policy (host: the host's policy could not be reached)
 The operator's policy file is never copied into the container. In a sandboxed run the history lives on the host for as long as the run lasts.
 
 For untrusted procedures, run in the container sandbox: policy is then enforced at the broker. Without the container, the policy runs in the same process as the procedure, which is the guardrail described in [What procedure-code policy promises](#what-procedure-code-policy-promises).
+
+## Always-on procedures
+
+A procedure that runs for months, driven by events and timers, is governed by the same policy, with three more actions: `event.receive`, `timer.fire` and `outbox.send`. See [Reactive procedures](REACTIVE_PROCEDURES.md#policy).
+
+- **`event.receive`** is recorded, not decided. Tactus records a `request` and a `response` for it when an event enters handling, before any handler runs, so a rule can forbid an action shortly after an event from an untrusted source. An event is never refused by policy.
+- **`timer.fire`** is decided just before a timer or silence handler runs. If any layer denies it, the handler is skipped. When allowed, the `response` is recorded before the handler runs.
+- **`outbox.send`** is decided when the outbox dispatches a message, after pacing says it is due, never when a handler queues it. If any layer denies it, the message is not sent, it is archived with the deciding rule ids and the layer explanations, and an event with `source = "outbox"` and `kind = "send_denied"` enters the inbox. After an allowed message is delivered, its `response` is recorded, so a rule that counts `outbox.send` responses counts messages that really left.
+
+### Bounded history for always-on procedures
+
+Every temporal condition takes a `within` window of at most 24 hours. In a reactive procedure Tactus finds the longest window across the author and operator policies and, periodically, drops recorded events older than that window plus a 60 second safety margin. It rebuilds each layer's history from what remains and compacts the stored policy event file (or the in-memory events) to match. Verdicts are identical to those from the full history: the test suite replays thousands of randomized events against a pruned and an unpruned authorizer for every temporal form Dogwood supports (`formerly within`, `previous within`, `since within`, `count`, `sum` and `count_within`).
+
+If a policy has a temporal rule whose window Tactus cannot read, the history cannot be pruned safely. Tactus logs a warning at startup that names the rule and keeps the full history.
 
 ## Procedures without a policy
 

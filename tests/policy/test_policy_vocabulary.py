@@ -48,6 +48,9 @@ def test_generated_schema_declares_one_action_per_tool_in_the_tool_group():
         "Tactus::Action::Host",
         "Tactus::Action::Command",
         "Tactus::Action::PythonFunction",
+        "Tactus::Action::Event",
+        "Tactus::Action::Timer",
+        "Tactus::Action::Outbox",
         "Tactus::Action::say_hello",
         "Tactus::Action::transfer",
         "Tactus::Action::ping",
@@ -111,3 +114,21 @@ def test_undeclared_input_on_a_tool_without_inputs_is_rejected():
 def test_wrongly_typed_input_is_rejected():
     with pytest.raises(ToolInputDoesNotMatchDeclaration):
         TRANSFER_TOOL.policy_input_record_for({"count": "three"})
+
+
+def test_reactive_actions_are_built_in_with_their_declared_input_fields():
+    from tactus.policy.vocabulary import built_in_action_declarations
+
+    action_schema = build_tool_action_schema(built_in_action_declarations())
+    reactive_policy = """
+    forbid (principal, action == Tactus::Action::"outbox.send", resource)
+    when { context.input.channel == "email" && context.input.to == "a" && context.input.id == "i"
+           && context.input.subject == "s" && context.input.body_length > 100 };
+    forbid (principal, action == Tactus::Action::"event.receive", resource)
+    when { context.input.source == "x" && context.input.kind == "k" && context.input.id == "i" };
+    forbid (principal, action == Tactus::Action::"timer.fire", resource)
+    when { context.input.name == "digest" && context.input.kind == "silence" };
+    forbid (principal, action in Tactus::Action::"Outbox", resource)
+    when temporal { formerly within 1h Tactus::Action::"event.receive"::response{} };
+    """
+    assert dogwood.validate(reactive_policy, action_schema)["passed"]
