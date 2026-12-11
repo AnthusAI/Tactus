@@ -17,10 +17,22 @@
       "text": "First fixes in a PR from claude/project-thread-5wg0z6: resolved paths for file rules, excel.sheets and hdf5.list decided as reads, example refund cap rewritten as an allowed range, POLICY.md section on which event to count. Still open: policy file and history writable by procedure code without the container (R1), File and tactus.io base folders differ, require reaching internal stdlib modules, a Python callable left in Lua globals.",
       "created_at": "2026-12-11T00:27:06.692057Z",
       "comment_type": "default"
+    },
+    {
+      "id": "760caa15-8beb-463d-bfc4-c68102dbab12",
+      "author": "unknown",
+      "text": "First fixes are in a PR from claude/project-thread-5wg0z6: resolved paths for file rules, excel.sheets and hdf5.list decided as reads, example refund cap rewritten as an allowed range, POLICY.md section on which event to count. Still open: R1 without the container, File and tactus.io base folders differ, and two low-severity sandbox surface items.",
+      "created_at": "2026-12-11T00:27:16.423655Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-fable-5-2",
+        "name": "tactus-review"
+      }
     }
   ],
   "created_at": "2026-12-10T22:59:16.084167Z",
-  "updated_at": "2026-12-11T00:27:06.701394Z",
+  "updated_at": "2026-12-11T00:27:16.433279Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
