@@ -49,6 +49,8 @@ If you are new, start with the quick references and runnable examples first.
 - `llms.txt` (repo root): canonical patterns and "do/don't" guidance
 - `docs/model-primitive.md`: canonical Model syntax + registry + mocking patterns
 - `docs/agent-primitive.md`: canonical Agent mental model + mocking patterns
+- `docs/DECISIONS.md`: canonical Decision syntax, thresholds, mocks and policy
+- `agent-skills/writing-tactus/`: an agent skill (SKILL.md plus a tested example) that teaches a coding agent to write, check and test Tactus procedures
 
 ## For contributors / implementers
 

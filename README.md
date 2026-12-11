@@ -540,6 +540,7 @@ tactus test hello.tac --runs 10
 - **[docs/agent-primitive.md](docs/agent-primitive.md)** — Agent primitive quick reference (humans + AI assistants)
 - **[docs/TOOLS.md](docs/TOOLS.md)** — Tools and MCP integration guide
 - **[docs/FILE_IO.md](docs/FILE_IO.md)** — File I/O operations guide (CSV, TSV, Parquet, HDF5, Excel)
+- **[agent-skills/](agent-skills/)** — Agent skills that teach coding agents to write Tactus
 - **[examples/](examples/)** — Example procedures
 
 ---

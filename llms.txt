@@ -6,6 +6,7 @@ canonical concepts and patterns for writing correct, modern Tactus code.
 If you are producing docs or examples, also consult:
 - docs/model-primitive.md
 - docs/DECISIONS.md
+- agent-skills/writing-tactus/SKILL.md (a skill for coding agents, with a tested example)
 - README.md
 - SPECIFICATION.md
 
