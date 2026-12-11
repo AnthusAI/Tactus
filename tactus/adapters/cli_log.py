@@ -217,6 +217,9 @@ class CLILogHandler:
 
     def _display_execution_summary(self, event) -> None:
         """Display execution summary with cost breakdown."""
+        if getattr(event, "exit_code", 0):
+            return
+
         if self.transcript_mode == "chat":
             self.console.print(
                 f"\n[green bold]✓ Procedure completed[/green bold]: "

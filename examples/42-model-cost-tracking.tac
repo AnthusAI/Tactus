@@ -5,10 +5,10 @@
 
 Procedure {
     input = {
-        texts = field.list{required = true, description = "List of texts to classify"}
+        texts = field.array{required = true, description = "List of texts to classify"}
     },
     output = {
-        results = field.list{required = true, description = "Classification results"},
+        results = field.array{required = true, description = "Classification results"},
         total_cost = field.number{required = true, description = "Total cost"},
         avg_latency = field.number{required = true, description = "Average latency in ms"}
     },
