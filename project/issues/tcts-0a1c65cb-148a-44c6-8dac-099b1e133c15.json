@@ -1,7 +1,7 @@
 {
   "id": "tcts-0a1c65cb-148a-44c6-8dac-099b1e133c15",
   "title": "Side effects under replay and redelivery: one failure table and an idempotency key for tools",
-  "description": "As an author whose tools publish, send or pay, I want to know exactly when a tool can run twice on each host, and to have a stable key to make it safe, so that a crash or a redelivered event does not repeat an action.\n\nToday docs/DURABLE_LAMBDA.md says of a saved step that 'tools do not fire again'. That holds only once the step's result is saved. A crash between a tool's effect and its checkpoint repeats the tool on replay (durable Lambda), on resume from Memory (AgentCore) and on a redelivered message (short runs on any host).\n\nAcceptance:\n- A page (or a section of docs/DURABILITY.md) with one table: for each of agent turn, tool call, Human request, Procedure.defer, Procedure.await_children, Outbox.send and a whole short run, on each host (local, plain Lambda, durable Lambda, AgentCore), what happens after a crash before, during and after the step, and what the author must make idempotent.\n- Every tool call receives a stable idempotency key that is the same on a replay or a redelivery of the same step and different for any other step (for example run or session id, event id and step position). It is documented and available to Lua tools, Python tools and MCP calls.\n- A specification kills a run between a tool's effect and its checkpoint on the local file storage and shows the tool sees the same key on the second attempt.\n- The sentence 'tools do not fire again' is corrected wherever it appears.\n- Open decision for Ryan before building the default: for a tool not marked idempotent, at-least-once (may run twice) or at-most-once (may not run).",
+  "description": "As an author whose tools publish, send or pay, I want to know exactly when a tool can run twice on each host, and to have a stable key to make it safe, so that a crash or a redelivered event does not repeat an action.\n\nToday docs/DURABLE_LAMBDA.md says of a saved step that 'tools do not fire again'. That holds only once the step's result is saved. A crash between a tool's effect and its checkpoint repeats the tool on replay (durable Lambda), on resume from Memory (AgentCore) and on a redelivered message (short runs on any host).\n\nDECISION (Ryan, 11 December 2026): a tool that is not marked idempotent runs AT-LEAST-ONCE by default. It may run twice rather than risk not running. Reasoning: the cost of a repeat is usually money. Caveat that shapes this story: for tools with outside effects a person sees (posting, sending email, publishing), a repeat is visible, not just a cost. The idempotency key this story adds is how those tools turn at-least-once into effectively-once, so the key is mandatory for them.\n\nAcceptance:\n- A page (or a section of docs/DURABILITY.md) with one table: for each of agent turn, tool call, Human request, Procedure.defer, Procedure.await_children, Outbox.send and a whole short run, on each host (local, plain Lambda, durable Lambda, AgentCore), what happens after a crash before, during and after the step, and what the author must make idempotent.\n- The default for a tool not marked idempotent is at-least-once (may run twice). The docs state this default and the reason (a repeat usually costs money; not running is worse).\n- Every tool call receives a stable idempotency key that is the same on a replay or a redelivery of the same step and different for any other step (for example run or session id, event id and step position). It is documented and available to Lua tools, Python tools and MCP calls.\n- The idempotency key is mandatory for tools with outside effects a person sees (posting, sending email, publishing): such a tool must use the key to make a repeat a no-op, turning at-least-once into effectively-once. The docs say so, and a tool declared with such an effect and no use of the key is flagged.\n- A specification kills a run between a tool's effect and its checkpoint on the local file storage and shows the tool sees the same key on the second attempt.\n- The sentence 'tools do not fire again' is corrected wherever it appears.",
   "type": "story",
   "status": "open",
   "priority": 1,
@@ -10,16 +10,24 @@
   "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "63b8e03e-9fa5-483d-a4e5-ebec7378674b",
+      "author": "home",
+      "text": "Ryan decided 11 December 2026: the default for a tool not marked idempotent is at-least-once (it may run twice rather than risk not running). His reason: the cost of a repeat is usually money. Caveat that shapes the story: for tools with outside effects a person sees (posting, sending email, publishing), a repeat is visible, not just a cost, so the idempotency key this story adds is how those tools turn at-least-once into effectively-once; the key is mandatory for them. Description and acceptance updated; the open decision line is removed.",
+      "created_at": "2026-12-11T22:02:22.897033Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T21:33:50.439299Z",
-  "updated_at": "2026-12-11T21:34:04.382474Z",
+  "updated_at": "2026-12-11T22:02:22.909889Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-fable-5-2",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
