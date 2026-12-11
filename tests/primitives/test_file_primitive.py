@@ -62,7 +62,7 @@ def test_resolve_path_rejects_traversal(tmp_path):
     base.mkdir()
     primitive = FilePrimitive(base_path=str(base))
 
-    with pytest.raises(ValueError, match="Path traversal detected"):
+    with pytest.raises(PermissionError, match="outside the procedure's folder"):
         primitive._resolve_path("../outside.txt")
 
 

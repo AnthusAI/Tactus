@@ -556,5 +556,4 @@ class TestLuaSandboxIntegration:
             os.chdir(original_cwd)
 
         assert result["success"] is True
-        # FilePrimitive uses "Path traversal detected" message
-        assert "traversal" in result["result"]["error"].lower()
+        assert "outside the procedure's folder" in result["result"]["error"]

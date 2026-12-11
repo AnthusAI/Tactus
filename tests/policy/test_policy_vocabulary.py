@@ -46,6 +46,7 @@ def test_generated_schema_declares_one_action_per_tool_in_the_tool_group():
         "Tactus::Action::File",
         "Tactus::Action::Web",
         "Tactus::Action::Host",
+        "Tactus::Action::Environment",
         "Tactus::Action::Command",
         "Tactus::Action::PythonFunction",
         "Tactus::Action::Event",

@@ -51,7 +51,7 @@ Each layer addresses a different security concern:
 
 **What it promises:** every action procedure code can take goes through a Tactus primitive, a Tactus standard library module, a host-registered module or a declared tool. Procedure code has no direct route to Python, raw sockets or other processes.
 
-**What those capabilities include:** files and environment variables. The `File` primitive reads and writes files, including by absolute path, and the safe `os` table includes `os.getenv`. Without the Docker sandbox, procedure code can therefore read any file and any environment variable the operator's user can. The [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) has the full table, and shows a policy rule that confines file paths.
+**What those capabilities include:** files and environment variables, within limits the operator sets. `File` and `tactus.io` read and write only inside the procedure's folder, and `os.getenv` returns only variables the operator has allowed. The operator widens either with `--allow-files` and `--allow-env` or the matching configuration. The [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) has the full table.
 
 **What it does not promise:** containment of a determined attacker. The Lua sandbox runs inside the host Python process, so a memory-safety bug in Lua or lupa, or a capability that does more than it should, can still be abused. For untrusted procedures, also run them in the Docker sandbox (Layer 2), which is the only containment boundary.
 
@@ -132,7 +132,7 @@ result = await runtime.execute(
 )
 ```
 
-Procedure code in `user_submitted_procedure` cannot reach Python, raw sockets or other processes except through the capabilities listed above. Those capabilities are broad: `File` and `os.getenv` give it the host application's files and environment. Do not run a procedure submitted by someone you do not trust this way. Embedding never starts a container, so for untrusted procedures run the whole embedding process inside your own isolation (a container or a per-invocation host), with only the files and environment variables it should see. See the [trust model](TRUST_MODEL.md).
+Procedure code in `user_submitted_procedure` cannot reach Python, raw sockets or other processes except through the capabilities listed above. By default it reads and writes files only in its own folder and reads no environment variables; pass `allowed_file_directories` and `allowed_environment_variables` to `TactusRuntime` to widen that. These limits are enforced in your process, so they stop mistakes but do not contain code built to attack the runtime. Do not run a procedure submitted by someone you do not trust this way. Embedding never starts a container, so for untrusted procedures run the whole embedding process inside your own isolation (a container or a per-invocation host), with only the files and environment variables it should see. See the [trust model](TRUST_MODEL.md).
 
 ## Host-Registered Python Modules
 

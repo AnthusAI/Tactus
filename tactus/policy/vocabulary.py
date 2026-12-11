@@ -22,6 +22,7 @@ HUMAN_ACTION_GROUP = "Human"
 FILE_ACTION_GROUP = "File"
 WEB_ACTION_GROUP = "Web"
 HOST_ACTION_GROUP = "Host"
+ENVIRONMENT_ACTION_GROUP = "Environment"
 COMMAND_ACTION_GROUP = "Command"
 PYTHON_FUNCTION_ACTION_GROUP = "PythonFunction"
 EVENT_ACTION_GROUP = "Event"
@@ -36,6 +37,7 @@ RESERVED_ACTION_GROUPS = (
     FILE_ACTION_GROUP,
     WEB_ACTION_GROUP,
     HOST_ACTION_GROUP,
+    ENVIRONMENT_ACTION_GROUP,
     COMMAND_ACTION_GROUP,
     PYTHON_FUNCTION_ACTION_GROUP,
     EVENT_ACTION_GROUP,
@@ -52,6 +54,7 @@ FILE_READ_ACTION = "file.read"
 FILE_WRITE_ACTION = "file.write"
 WEB_ACTIONS = ("web.search", "web.synthesize", "web.research")
 HOST_CALL_ACTION = "host.call"
+ENVIRONMENT_READ_ACTION = "env.read"
 EVENT_RECEIVE_ACTION = "event.receive"
 TIMER_FIRE_ACTION = "timer.fire"
 OUTBOX_SEND_ACTION = "outbox.send"
@@ -376,6 +379,9 @@ def built_in_action_declarations() -> list[PolicyToolDeclaration]:
             FILE_WRITE_ACTION, string_fields_schema("path"), (FILE_ACTION_GROUP,)
         ),
         PolicyToolDeclaration(HOST_CALL_ACTION, string_fields_schema("name"), (HOST_ACTION_GROUP,)),
+        PolicyToolDeclaration(
+            ENVIRONMENT_READ_ACTION, string_fields_schema("name"), (ENVIRONMENT_ACTION_GROUP,)
+        ),
         PolicyToolDeclaration(
             EVENT_RECEIVE_ACTION,
             string_fields_schema("source", "kind", "id"),

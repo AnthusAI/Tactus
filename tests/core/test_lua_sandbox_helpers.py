@@ -163,7 +163,7 @@ def test_setup_safe_globals_with_context_installs_safe_libraries(monkeypatch):
         assert strict is False
         return {"sqrt": 2}
 
-    def fake_os(get_context, strict):
+    def fake_os(get_context, strict, environment_variable_value=None):
         assert get_context() is sandbox.execution_context
         assert strict is False
         return {"date": "ok"}

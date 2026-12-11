@@ -15,7 +15,7 @@ import logging
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, TYPE_CHECKING, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, TYPE_CHECKING, Union
 
 from tactus.core.registry import ProcedureRegistry, RegistryBuilder, TaskDeclaration
 from tactus.core.dsl_stubs import create_dsl_stubs, lua_table_to_dict
@@ -108,6 +108,8 @@ class TactusRuntime:
         operator_policy_source: Optional[str] = None,
         operator_policy_source_label: Optional[str] = None,
         caller_policy_decision_point: Optional[Any] = None,
+        allowed_file_directories: Optional[Sequence[Union[str, Path]]] = None,
+        allowed_environment_variables: Optional[Sequence[str]] = None,
         accept_changed_policy: bool = False,
         reactive_session_state: Optional[Any] = None,
         retain_message_history_across_handlers: bool = False,
@@ -148,6 +150,10 @@ class TactusRuntime:
             operator_policy_file: Optional path to the operator's Dogwood policy file.
             operator_policy_source: Optional operator Dogwood policy text, instead of a file.
             operator_policy_source_label: Optional name for operator_policy_source in errors.
+            allowed_file_directories: Folders, beyond the procedure's own, that procedure
+                code may read and write with File.
+            allowed_environment_variables: Environment variables procedure code may read
+                with os.getenv.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
             reactive_session_state: Inbox and loop state for a reactive procedure.
@@ -268,6 +274,9 @@ class TactusRuntime:
         )
         self.operator_policy_source = operator_policy_source
         self.operator_policy_source_label = operator_policy_source_label
+        self.allowed_file_directories = list(allowed_file_directories or ())
+        self.allowed_environment_variables = list(allowed_environment_variables or ())
+        self.procedure_code_access: Optional[Any] = None
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
         self.procedure_name_for_policy: Optional[str] = None
@@ -479,6 +488,9 @@ class TactusRuntime:
                 if callable(register_module):
                     for name, module in self.python_modules.items():
                         register_module(name, module)
+
+            self.procedure_code_access = self._procedure_code_access_for_this_run()
+            self.lua_sandbox.procedure_code_access = self.procedure_code_access
 
             # 0.5. Create execution context EARLY so it's available during DSL parsing
             # This is critical for immediate agent creation during parsing
@@ -698,7 +710,11 @@ class TactusRuntime:
             )
             self.json_primitive = JsonPrimitive(lua_sandbox=self.lua_sandbox)
             self.retry_primitive = RetryPrimitive()
-            self.file_primitive = FilePrimitive(execution_context=self.execution_context)
+            self.file_primitive = FilePrimitive(
+                base_path=sandbox_base_path,
+                execution_context=self.execution_context,
+                procedure_code_access=self.procedure_code_access,
+            )
             self.system_primitive = SystemPrimitive(
                 procedure_id=self.procedure_id, log_handler=self.log_handler
             )
@@ -1300,6 +1316,22 @@ class TactusRuntime:
                 lua_sandbox_config["time_budget_seconds"]
             )
         return resource_limits
+
+    def _procedure_code_access_for_this_run(self) -> Any:
+        from tactus.core.procedure_code_access import procedure_code_access_for_run
+
+        runtime_owned_paths = []
+        if self.operator_policy_file is not None:
+            runtime_owned_paths.append(self.operator_policy_file)
+        storage_directory = getattr(self.storage_backend, "storage_dir", None)
+        if storage_directory is not None:
+            runtime_owned_paths.append(Path(storage_directory) / f"{self.procedure_id}.json")
+            runtime_owned_paths.append(Path(storage_directory) / "traces")
+        return procedure_code_access_for_run(
+            allowed_file_directories=self.allowed_file_directories,
+            allowed_environment_variables=self.allowed_environment_variables,
+            runtime_owned_paths=runtime_owned_paths,
+        )
 
     def _resolve_sandbox_base_path(self) -> Optional[str]:
         # Compute base_path for sandbox from source file path if available.
