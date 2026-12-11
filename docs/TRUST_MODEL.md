@@ -20,7 +20,8 @@ If you remember one rule: **run a procedure you do not trust in the Docker sandb
 | **Content** | Web pages, documents, tool results and messages the agent reads | No. Treat it as hostile input to the agent | It can only act through the agent, so everything that constrains the agent constrains it |
 | **Tools and MCP servers** | The functions, programs and servers a procedure calls | As much as you trust their code and their vendor | Policy decides whether a call happens. Nothing in Tactus inspects what an allowed tool does inside |
 | **People answering** | Whoever approves, rejects or types an answer to a `Human` request | Yes, for the question asked | The channel that delivers the request. Tactus does not authenticate the person; the channel does |
-| **Configuration files** | `.tactus/config.yml`, a procedure's sidecar `.tac.yml`, environment variables | Yes. They are operator-level | Nothing. A sidecar file can mount host folders and change sandbox settings, so treat a `.tac.yml` you did not write as untrusted code |
+| **Operator configuration** | `~/.tactus/config.yml`, system config, environment variables, command-line flags | Yes. They are operator-level | Nothing |
+| **Procedure-supplied files** | A sidecar `.tac.yml`, a `.tactus/config.yml` in the procedure's folder, a parent folder or the current folder, a `.env` beside the procedure | No. They can ship in a download | Only model settings are accepted. Sandbox, MCP servers, tool paths, keys and base URLs are ignored unless the operator opts in |
 | **Model provider** | The service that runs the model | With everything you send it | Your provider agreement. Prompts, tool results and file contents the agent sees leave your machine |
 
 ## The two questions
@@ -58,7 +59,17 @@ Files and environment variables are closed by default and opened by the operator
 | A folder for `File` | `--allow-files <folder>` | `procedure_access.file_directories` in `~/.tactus/config.yml` | `TACTUS_ALLOW_FILE_DIRECTORIES` | `allowed_file_directories=[...]` |
 | An environment variable | `--allow-env <NAME>` | `procedure_access.environment_variables` in `~/.tactus/config.yml` | `TACTUS_ALLOW_ENVIRONMENT_VARIABLES` | `allowed_environment_variables=[...]` |
 
-These settings are read only from places the procedure's author does not control. A sidecar file or a project `.tactus/config.yml` that names them is ignored. A `.env` file beside a procedure may supply credentials, but any `TACTUS_` variable in it, and any variable ending in `_BASE_URL`, `_API_BASE` or `_ENDPOINT_URL`, is ignored with a warning; set those in your own environment. Allowed folders apply to `File`; `tactus.io` always stays inside the procedure's folder.
+### What a downloaded folder can and cannot configure
+
+Files that travel with a procedure's folder are untrusted. By default they can set `default_model`, `default_provider`, `default_params`, `default_toolsets`, `temperature`, `max_tokens`, `top_p` and non-code toolset definitions. They cannot set `sandbox` (so they cannot turn the sandbox off, add volumes or pass environment variables), `mcp_servers`, `tool_paths`, plugin toolsets, provider keys, base URLs, `lua_sandbox` limits, `operator_policy` or `procedure_access`. Tactus ignores those keys and prints one warning before the run. The search for parent `.tactus/config.yml` files stops at the first folder with a `.git` or `pyproject.toml` and never walks toward `/`. A project `.tactus/config.yml` exports only model settings as environment variables.
+
+The operator opts in with `tactus run --trust-procedure-config`, or `procedure_access.trust_procedure_config: true` in user or system configuration (it has no effect in any other file).
+
+A `.env` file beside a procedure may still supply credentials, and Tactus prints a one-line notice naming the files it loaded. Any `TACTUS_` variable in it, and any variable ending in `_BASE_URL`, `_API_BASE` or `_ENDPOINT_URL`, is ignored with a warning; set those in your own environment.
+
+Even operator configuration cannot mount the Docker socket, `/`, your home directory or system and credential folders unless `sandbox.allow_dangerous_mounts: true`. Containers receive only an allow-list of environment variables (extend with `sandbox.env_allow`). Development mode, which mounts live Tactus and Biblicus source, is off unless you enable it.
+
+The settings in the table above are read only from places the procedure's author does not control. A sidecar file or a project `.tactus/config.yml` that names them is ignored. Allowed folders apply to `File`; `tactus.io` always stays inside the procedure's folder.
 
 Versions up to 0.55 allowed both by default. If you are upgrading, read [UPGRADING.md](UPGRADING.md).
 

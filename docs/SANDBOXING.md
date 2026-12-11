@@ -225,7 +225,7 @@ tactus sandbox rebuild
 - **Resource limits:** Memory (default 2GB) and CPU (default 2 cores) limits
 - **Network isolation:** Default `bridge` mode for broker communication; procedures don't get direct network access without explicit tools
 - **Container isolation:** Procedures can only access the mounted project directory, not your entire filesystem
-- **Additional volume mounts:** You can mount other directories (e.g., external data) via sidecar configuration
+- **Additional volume mounts:** You can mount other directories (e.g., external data) via your user configuration (sidecar `volumes` are ignored unless you trust the folder)
 
 ## Security-First Model
 
@@ -332,19 +332,18 @@ sandbox:
 - You can review all changes with `git diff` before committing
 - Only the current project is exposed, not your home directory or system files
 
-### Sidecar Configuration Security
+### What a downloaded folder can and cannot configure
 
-**Important**: Sidecar YAML files (`.tac.yml`) are **NOT sandboxed** like `.tac` procedure files. They are trusted configuration that can:
-- Mount arbitrary host paths into containers
-- Configure network access
-- Set environment variables
-- Reference Docker images
+Files that ship with a procedure (the sidecar `.tac.yml`, a `.tactus/config.yml` in its folder or the current folder) are procedure-supplied and untrusted. By default they can set model settings only. Their `sandbox` section (including `enabled: false`, `volumes`, `network`, `env`, `dev_mode`), `mcp_servers` and `tool_paths` are ignored, and Tactus prints one warning before the run listing what was ignored.
 
-**Trust boundary:**
-- **`.tac` files**: Sandboxed Lua code, limited to the capabilities Tactus provides. Review the tools a procedure declares, and run untrusted procedures in the Docker sandbox
-- **`.yml` files**: Trusted configuration - only from trusted sources, review before use
+- **Cannot** disable the sandbox, mount host folders, pass environment variables into the container, start host commands as MCP servers, or load bundled Python tools
+- **Can** pick a model, provider, default parameters and toolset definitions that do not run code on the host
 
-**Best practice**: If accepting user-contributed procedures, accept only `.tac` files. Do NOT accept their `.yml` configuration files without thorough review.
+Operators who trust a folder opt in with `--trust-procedure-config` or `procedure_access.trust_procedure_config: true` in the user config.
+
+Even in operator config, volumes that expose the Docker socket, `/`, the home directory or system and credential folders are refused unless `sandbox.allow_dangerous_mounts: true`. Only a small allow-list of environment names enters the container; extend it with `sandbox.env_allow`.
+
+**Development mode** is opt-in. Set `TACTUS_SANDBOX_DEV_MODE=1` or `sandbox.dev_mode: true` to mount the live `tactus` package and `<biblicus>/src` read-only (never a repository root). The host paths are listed in a warning.
 
 See [Configuration Guide](./CONFIGURATION.md#per-procedure-sandbox-configuration) for examples and detailed syntax.
 

@@ -57,7 +57,7 @@ def test_build_docker_command_includes_expected_flags(tmp_path):
     config = SandboxConfig(
         mount_current_dir=False,
         dev_mode=True,
-        env={"FOO": "bar", "OPENAI_API_KEY": "secret"},
+        env={"TZ": "UTC", "OPENAI_API_KEY": "secret"},
         volumes=["./data:/data:ro"],
     )
     runner = ContainerRunner(config)
@@ -78,7 +78,7 @@ def test_build_docker_command_includes_expected_flags(tmp_path):
 
     cmd_str = " ".join(cmd)
     assert "tactus-sandbox-abc123" in cmd_str
-    assert "--env FOO=bar" in cmd_str
+    assert "--env TZ=UTC" in cmd_str
     assert "OPENAI_API_KEY" not in cmd_str
     assert "--env EXTRA=1" in cmd_str
     assert "--env TACTUS_CALLBACK_URL=http://localhost/callback" in cmd_str
@@ -121,7 +121,7 @@ def test_build_docker_command_handles_limits_and_dev_mode_missing_source(
     assert "--cpus 1.5" in cmd_str
     assert f"-v {mcp_path}:/mcp-servers:ro" in cmd_str
     assert "--env TACTUS_CALLBACK_URL=http://localhost/callback" in cmd_str
-    assert any("Refusing to pass secret env var" in record.message for record in caplog.records)
+    assert any("Not passing env var into container" in record.message for record in caplog.records)
 
 
 def test_build_docker_command_skips_empty_limits(tmp_path):

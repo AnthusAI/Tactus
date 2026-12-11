@@ -12,6 +12,8 @@ import os
 from typing import Any, Optional
 import yaml
 
+from tactus.core import procedure_config_trust
+
 logger = logging.getLogger(__name__)
 
 
@@ -69,18 +71,61 @@ class ConfigManager:
     Priority order (highest to lowest):
     1. CLI arguments (handled by caller)
     2. Sidecar config (procedure.tac.yml)
-    3. Local directory config (.tactus/config.yml in procedure's directory)
-    4. Parent directory configs (walk up tree)
-    5. Project config (.tactus/config.yml in cwd)
-    6. User config (~/.tactus/config.yml, or XDG config dir)
-    7. System config (/etc/tactus/config.yml, etc.)
-    8. Environment variables (fallback)
+    3. Environment variables
+    4. Local directory config (.tactus/config.yml in procedure's directory)
+    5. Parent directory configs (walk up to the project root)
+    6. Project config (.tactus/config.yml in cwd)
+    7. User config (~/.tactus/config.yml, or XDG config dir)
+    8. System config (/etc/tactus/config.yml, etc.)
+
+    The sidecar, local, parent and project configs ship with a procedure, so they
+    are procedure-supplied: only harmless model settings are taken from them unless
+    the operator opts in with `--trust-procedure-config` or
+    `procedure_access.trust_procedure_config: true` in user or system configuration.
     """
 
-    def __init__(self):
+    def __init__(self, trust_procedure_config: Optional[bool] = None):
         """Initialize configuration manager."""
         self.loaded_configs = []  # Track loaded configs for debugging
         self.env_var_mapping = {}  # Track which env var each config key came from
+        self.explicit_trust_procedure_config = trust_procedure_config
+        self.ignored_procedure_settings: list[procedure_config_trust.IgnoredProcedureSettings] = []
+
+    def _load_operator_configs(self) -> list[tuple[str, dict[str, Any]]]:
+        operator_sources: list[tuple[str, dict[str, Any]]] = []
+        for system_path in self._get_system_config_paths():
+            if system_path.exists():
+                system_config = self._load_yaml_file(system_path)
+                if system_config:
+                    operator_sources.append((f"system:{system_path}", system_config))
+        for user_path in self._get_user_config_paths():
+            if user_path.exists():
+                user_config = self._load_yaml_file(user_path)
+                if user_config:
+                    operator_sources.append((f"user:{user_path}", user_config))
+        return operator_sources
+
+    def procedure_config_is_trusted(
+        self, operator_sources: list[tuple[str, dict[str, Any]]]
+    ) -> bool:
+        if self.explicit_trust_procedure_config is not None:
+            return self.explicit_trust_procedure_config
+        return procedure_config_trust.procedure_config_is_trusted(
+            [config for _, config in operator_sources]
+        )
+
+    def _screen_procedure_supplied(
+        self, source_label: str, config: dict[str, Any], trusted: bool
+    ) -> dict[str, Any]:
+        if trusted:
+            return config
+        accepted, ignored = procedure_config_trust.accepted_procedure_settings(config)
+        if ignored:
+            self.ignored_procedure_settings.append(
+                procedure_config_trust.IgnoredProcedureSettings(source_label, ignored)
+            )
+            procedure_config_trust.record_ignored_procedure_settings(source_label, ignored)
+        return accepted
 
     def load_cascade(self, procedure_path: Path) -> dict[str, Any]:
         """
@@ -95,62 +140,56 @@ class ConfigManager:
         Returns:
             Merged configuration dictionary
         """
-        config_sources: list[tuple[str, dict[str, Any]]] = []
+        self.ignored_procedure_settings = []
+        operator_sources = self._load_operator_configs()
+        trusted = self.procedure_config_is_trusted(operator_sources)
+        config_sources: list[tuple[str, dict[str, Any]]] = list(operator_sources)
 
-        # 1. System config (lowest precedence)
-        for system_path in self._get_system_config_paths():
-            if system_path.exists():
-                system_config = self._load_yaml_file(system_path)
-                if system_config:
-                    config_sources.append((f"system:{system_path}", system_config))
-                    logger.debug("Loaded system config: %s", system_path)
-
-        # 2. User config (~/.tactus/config.yml, XDG, etc.)
-        for user_path in self._get_user_config_paths():
-            if user_path.exists():
-                user_config = self._load_yaml_file(user_path)
-                if user_config:
-                    config_sources.append((f"user:{user_path}", user_config))
-                    logger.debug("Loaded user config: %s", user_path)
-
-        # 3. Project config (.tactus/config.yml in cwd)
+        # Project config (.tactus/config.yml in cwd)
         root_config_path = Path.cwd() / ".tactus" / "config.yml"
         if root_config_path.exists():
             root_config = self._load_yaml_file(root_config_path)
             if root_config:
+                root_config = self._screen_procedure_supplied(
+                    str(root_config_path), root_config, trusted
+                )
                 config_sources.append(("root", root_config))
-                logger.debug("Loaded root config: %s", root_config_path)
 
-        # 4. Parent directory configs (walk up from procedure directory)
+        # Parent directory configs (bounded walk up from the procedure directory)
         procedure_directory = procedure_path.parent.resolve()
         parent_config_paths = self._find_directory_configs(procedure_directory)
         for config_path in parent_config_paths:
             parent_config = self._load_yaml_file(config_path)
             if parent_config:
+                parent_config = self._screen_procedure_supplied(
+                    str(config_path), parent_config, trusted
+                )
                 config_sources.append((f"parent:{config_path}", parent_config))
-                logger.debug("Loaded parent config: %s", config_path)
 
-        # 5. Local directory config (.tactus/config.yml in procedure's directory)
+        # Local directory config (.tactus/config.yml in procedure's directory)
         local_config_path = procedure_directory / ".tactus" / "config.yml"
         if local_config_path.exists() and local_config_path not in parent_config_paths:
             local_config = self._load_yaml_file(local_config_path)
             if local_config:
+                local_config = self._screen_procedure_supplied(
+                    str(local_config_path), local_config, trusted
+                )
                 config_sources.append(("local", local_config))
-                logger.debug("Loaded local config: %s", local_config_path)
 
-        # 6. Environment variables (override config files)
+        # Environment variables (operator-controlled; override config files)
         environment_config = self._load_from_environment()
         if environment_config:
             config_sources.append(("environment", environment_config))
-            logger.debug("Loaded config from environment variables")
 
-        # 7. Sidecar config (highest priority, except CLI args)
+        # Sidecar config (highest priority, except CLI args)
         sidecar_path = self._find_sidecar_config(procedure_path)
         if sidecar_path:
             sidecar_config = self._load_yaml_file(sidecar_path)
             if sidecar_config:
+                sidecar_config = self._screen_procedure_supplied(
+                    str(sidecar_path), sidecar_config, trusted
+                )
                 config_sources.append(("sidecar", sidecar_config))
-                logger.debug("Loaded sidecar config: %s", sidecar_path)
 
         # Store for debugging
         self.loaded_configs = config_sources
@@ -234,31 +273,26 @@ class ConfigManager:
 
     def _find_directory_configs(self, start_path: Path) -> list[Path]:
         """
-        Walk up directory tree to find all .tactus/config.yml files.
+        Find `.tactus/config.yml` files from the procedure's folder up to the project root.
 
-        Args:
-            start_path: Starting directory path
+        The walk stops at the first folder holding a project marker (.git or
+        pyproject.toml) and at the current folder (handled as the project config).
+        Without a marker only the procedure's own folder is searched.
 
         Returns:
-            List of config file paths (from root to start_path)
+            List of config file paths (from the project root down to start_path)
         """
-        configs = []
-        current = start_path.resolve()
         cwd = Path.cwd().resolve()
-
-        # Walk up until we reach cwd or root
-        while current != current.parent:
-            # Skip if we've reached cwd (handled separately as root config)
-            if current == cwd:
-                break
-
-            config_path = current / ".tactus" / "config.yml"
+        directories = procedure_config_trust.bounded_directories_for_procedure_config(
+            start_path, cwd
+        )
+        configs = []
+        for directory in directories:
+            if directory == cwd:
+                continue
+            config_path = directory / ".tactus" / "config.yml"
             if config_path.exists():
                 configs.append(config_path)
-
-            current = current.parent
-
-        # Return in order from root to start_path (so later ones override)
         return list(reversed(configs))
 
     def _load_yaml_file(self, path: Path) -> Optional[dict[str, Any]]:
@@ -304,6 +338,7 @@ class ConfigManager:
             # Sandbox configuration
             "TACTUS_SANDBOX_ENABLED": ("sandbox", "enabled"),
             "TACTUS_SANDBOX_IMAGE": ("sandbox", "image"),
+            "TACTUS_SANDBOX_DEV_MODE": ("sandbox", "dev_mode"),
             # Notification configuration
             "TACTUS_NOTIFICATIONS_ENABLED": ("notifications", "enabled"),
             "TACTUS_NOTIFICATIONS_CALLBACK_URL": ("notifications", "callback_base_url"),
@@ -326,6 +361,7 @@ class ConfigManager:
         # Boolean env vars that need special parsing
         boolean_env_var_keys = {
             "TACTUS_SANDBOX_ENABLED",
+            "TACTUS_SANDBOX_DEV_MODE",
             "TACTUS_NOTIFICATIONS_ENABLED",
             "TACTUS_CONTROL_ENABLED",
             "TACTUS_CONTROL_CLI_ENABLED",
@@ -809,42 +845,33 @@ class ConfigManager:
             - merged_config: Traditional flat merged config (backward compatible)
             - source_map: Dict mapping paths to ConfigValue objects with full metadata
         """
-        config_sources: list[tuple[str, dict[str, Any]]] = []
+        self.ignored_procedure_settings = []
+        operator_sources = self._load_operator_configs()
+        trusted = self.procedure_config_is_trusted(operator_sources)
+        config_sources: list[tuple[str, dict[str, Any]]] = list(operator_sources)
 
-        # 1. System config (lowest precedence)
-        for system_path in self._get_system_config_paths():
-            if system_path.exists():
-                system_config = self._load_yaml_file(system_path)
-                if system_config:
-                    config_sources.append((f"system:{system_path}", system_config))
-                    logger.debug("Loaded system config: %s", system_path)
-
-        # 2. User config (~/.tactus/config.yml, XDG, etc.)
-        for user_path in self._get_user_config_paths():
-            if user_path.exists():
-                user_config = self._load_yaml_file(user_path)
-                if user_config:
-                    config_sources.append((f"user:{user_path}", user_config))
-                    logger.debug("Loaded user config: %s", user_path)
-
-        # 3. Project config (.tactus/config.yml in cwd)
+        # Project config (.tactus/config.yml in cwd)
         root_config_path = Path.cwd() / ".tactus" / "config.yml"
         if root_config_path.exists():
             root_config = self._load_yaml_file(root_config_path)
             if root_config:
+                root_config = self._screen_procedure_supplied(
+                    str(root_config_path), root_config, trusted
+                )
                 config_sources.append((f"project:{root_config_path}", root_config))
-                logger.debug("Loaded root config: %s", root_config_path)
 
-        # 4. Parent directory configs (walk up from procedure directory)
+        # Parent directory configs (bounded walk up from the procedure directory)
         procedure_directory = procedure_path.parent.resolve()
         parent_config_paths = self._find_directory_configs(procedure_directory)
         for config_path in parent_config_paths:
             parent_config = self._load_yaml_file(config_path)
             if parent_config:
+                parent_config = self._screen_procedure_supplied(
+                    str(config_path), parent_config, trusted
+                )
                 config_sources.append((f"parent:{config_path}", parent_config))
-                logger.debug("Loaded parent config: %s", config_path)
 
-        # 5. Local directory config (.tactus/config.yml in procedure's directory)
+        # Local directory config (.tactus/config.yml in procedure's directory)
         local_config_path = procedure_directory / ".tactus" / "config.yml"
         if (
             local_config_path.exists()
@@ -852,26 +879,25 @@ class ConfigManager:
         ):
             local_config = self._load_yaml_file(local_config_path)
             if local_config:
+                local_config = self._screen_procedure_supplied(
+                    str(local_config_path), local_config, trusted
+                )
                 config_sources.append((f"local:{local_config_path}", local_config))
-                logger.debug("Loaded local config: %s", local_config_path)
 
-        # 6. Environment variables (override config files)
+        # Environment variables (operator-controlled; override config files)
         environment_config = self._load_from_environment()
         if environment_config:
-            # We use "environment" as source, but individual var names are in self.env_var_mapping
             config_sources.append(("environment", environment_config))
-            logger.debug(
-                "Loaded config from environment variables: %s",
-                list(self.env_var_mapping.keys()),
-            )
 
-        # 7. Sidecar config (highest priority, except CLI args)
+        # Sidecar config (highest priority, except CLI args)
         sidecar_path = self._find_sidecar_config(procedure_path)
         if sidecar_path:
             sidecar_config = self._load_yaml_file(sidecar_path)
             if sidecar_config:
+                sidecar_config = self._screen_procedure_supplied(
+                    str(sidecar_path), sidecar_config, trusted
+                )
                 config_sources.append((f"sidecar:{sidecar_path}", sidecar_config))
-                logger.info("Loaded sidecar config: %s", sidecar_path)
 
         # Store for debugging
         self.loaded_configs = config_sources
