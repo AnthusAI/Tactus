@@ -127,6 +127,18 @@ def deploy_command(
         "The session keeps its State, conversation history and policy history between "
         "invocations. See docs/REACTIVE_AGENTS.md.",
     ),
+    tick_every_minutes: Optional[int] = typer.Option(
+        None,
+        "--tick-every-minutes",
+        help="Create a recurring EventBridge Scheduler schedule that invokes --tick-session-id "
+        'with {"input": {"kind": "tick"}} every N minutes. Needs --scheduler-role.',
+    ),
+    tick_session_id: Optional[str] = typer.Option(
+        None,
+        "--tick-session-id",
+        help="The runtime session the tick schedule invokes: the agent's identity, at least "
+        "33 characters.",
+    ),
     name: Optional[str] = typer.Option(
         None,
         "--name",
@@ -158,6 +170,8 @@ def deploy_command(
             bucket=bucket,
             label=name or Path(procedure).stem,
             scheduler_role_arn=scheduler_role,
+            tick_every_minutes=tick_every_minutes,
+            tick_session_id=tick_session_id,
             extra_environment={
                 **{variable: os.environ[variable] for variable in environment_names},
                 **({"TACTUS_SHORT_RUN_SESSION": "true"} if short_run_session else {}),
@@ -168,6 +182,8 @@ def deploy_command(
     record.save(record_path)
     console.print(f"Deployed {record.name} ({record.architecture}). Record saved to {record_path}")
     console.print(f"  runtime: {record.runtime_arn}")
+    for schedule_name in record.created_schedule_names:
+        console.print(f"  tick schedule: {schedule_name}")
 
 
 @app.command("update")
@@ -235,7 +251,7 @@ def invoke_command(
 def destroy_command(
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
 ):
-    """Delete the runtime, memory and code that a deployment created."""
+    """Delete the runtime, memory, code, schedules and log groups that a deployment created."""
     adapter_or_exit()
     from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
 
@@ -255,10 +271,32 @@ def destroy_command(
         )
     record_path.unlink()
     console.print(f"Deleted {record.name}")
-    console.print(
-        "The runtime's log groups under /aws/bedrock-agentcore/runtimes/ are kept; "
-        "delete them yourself if you no longer need the logs."
+
+
+@app.command("tick-schedule")
+def tick_schedule_command(
+    pause: bool = typer.Option(
+        False, "--pause", help="Stop the ticks without deleting the schedule"
+    ),
+    resume: bool = typer.Option(False, "--resume", help="Start the ticks again"),
+    record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+):
+    """Pause or resume the recurring tick schedule that `deploy --tick-every-minutes` created."""
+    adapter_or_exit()
+    from tactus.adapters.agentcore.deployment import AgentCoreDeployer, DeploymentRecord
+    from tactus.adapters.agentcore.tick_scheduler import DISABLED_STATE, ENABLED_STATE
+
+    if pause == resume:
+        exit_with_error("pass exactly one of --pause and --resume")
+    record = DeploymentRecord.load(record_path)
+    changed = AgentCoreDeployer(record.region).set_tick_schedules_state(
+        record, DISABLED_STATE if pause else ENABLED_STATE
     )
+    if not changed:
+        exit_with_error(f"{record_path} lists no tick schedule")
+    verb = "Paused" if pause else "Resumed"
+    for schedule_name in changed:
+        console.print(f"{verb} {schedule_name}")
 
 
 def runtime_log_group_name(runtime_id: str) -> str:
