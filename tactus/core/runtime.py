@@ -286,6 +286,8 @@ class TactusRuntime:
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
+        self.decision_primitives_by_name: dict[str, Any] = {}
+        self.decision_answers_given_by_the_scenario: dict[str, dict[str, Any]] = {}
 
         # Toolset registry (name -> AbstractToolset instance)
         self.toolset_registry: dict[str, Any] = {}
@@ -1188,12 +1190,15 @@ class TactusRuntime:
                 self.host_policy_message_sender,
                 author_policy_source=author_policy_text,
                 author_policy_source_label=str(self.source_file_path or procedure_name),
-                tool_declarations=tool_declarations_from_agent_toolsets(
-                    declaration_sources,
-                    mcp_server_names,
-                    listed_tools_by_toolset_identity,
-                    additional_action_groups_by_tool_name,
-                ),
+                tool_declarations=[
+                    *tool_declarations_from_agent_toolsets(
+                        declaration_sources,
+                        mcp_server_names,
+                        listed_tools_by_toolset_identity,
+                        additional_action_groups_by_tool_name,
+                    ),
+                    *self._decision_action_declarations_for_policy(),
+                ],
                 agent_names_by_action_name=agent_names_by_action(
                     self.agents, mcp_server_names, listed_tools_by_toolset_identity
                 ),
@@ -1237,6 +1242,16 @@ class TactusRuntime:
 
     def _current_policy_decision_point(self) -> Optional[Any]:
         return self.policy_decision_point
+
+    def _decision_action_declarations_for_policy(self) -> list:
+        from tactus.decisions.policy_declarations import policy_action_declaration_for
+
+        declared_decisions = getattr(self.registry, "decisions", None) or {}
+        return [
+            policy_action_declaration_for(decision_declaration)
+            for decision_declaration in declared_decisions.values()
+            if decision_declaration is not None
+        ]
 
     async def _install_policy_layers(self) -> None:
         from tactus.policy.decision_point import PolicyConfigurationError
@@ -1307,6 +1322,7 @@ class TactusRuntime:
                 session_ran_before=self._session_ran_before(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
+                additional_action_declarations=self._decision_action_declarations_for_policy(),
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(
@@ -2976,6 +2992,18 @@ class TactusRuntime:
                     exc,
                 )
 
+    def _resolve_decision_template(self, template_text: str) -> str:
+        if "{" not in template_text:
+            return template_text
+        from tactus.core.template_resolver import TemplateResolver
+
+        input_values = dict(getattr(self.template_resolver, "namespaces", {}).get("params") or {})
+        resolver = TemplateResolver(
+            params=input_values,
+            state=self.state_primitive.all() if self.state_primitive else {},
+        )
+        return resolver.resolve(template_text.replace("{input.", "{params."))
+
     async def _setup_models(self):
         """
         Setup model primitives for ML inference.
@@ -4438,6 +4466,11 @@ class TactusRuntime:
             "_created_agents": {},  # Will be populated during parsing
             "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
+            "resolve_decision_template": self._resolve_decision_template,
+            "_created_decisions": self.__dict__.setdefault("decision_primitives_by_name", {}),
+            "decision_answers_given_by_the_scenario": self.__dict__.setdefault(
+                "decision_answers_given_by_the_scenario", {}
+            ),
         }
 
         # Inject DSL stubs (pass tool_primitive, mock_manager, and runtime_context)

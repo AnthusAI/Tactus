@@ -85,6 +85,7 @@ class MockManager:
         self.call_history: dict[str, list[MockCall]] = {}
         self.call_counts: dict[str, int] = {}
         self.enabled = True  # Global mock enable/disable
+        self.names_kept_real: set[str] = set()
 
     def register_mock(self, tool_name: str, config: Union[MockConfig, dict[str, Any]]) -> None:
         """
@@ -126,6 +127,9 @@ class MockManager:
             Mock response if configured, None if tool should run normally
         """
         if not self.enabled:
+            return None
+
+        if tool_name in self.names_kept_real:
             return None
 
         if tool_name not in self.mocks:
@@ -306,6 +310,15 @@ class MockManager:
         else:
             self.enabled = True
             logger.info("Enabled all mocks")
+
+    def keep_real(self, tool_name: str) -> None:
+        """
+        Use the real implementation for a name, whatever mocks are registered
+        for it now or later. A procedure's own Mocks block registers its mocks
+        after the command line is read, so a plain disable would be undone.
+        """
+        self.names_kept_real.add(tool_name)
+        logger.info("Keeping the real implementation for '%s'", tool_name)
 
     def disable_mock(self, tool_name: Optional[str] = None) -> None:
         """

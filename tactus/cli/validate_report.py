@@ -28,6 +28,7 @@ def declaration_summary_rows(registry) -> list:
         ("Agents", _declared_names(getattr(registry, "agents", None))),
         ("Tools", _declared_names(getattr(registry, "lua_tools", None))),
         ("Toolsets", _declared_names(getattr(registry, "toolsets", None))),
+        ("Decisions", _declared_names(getattr(registry, "decisions", None))),
         ("Inputs", _declared_names(getattr(registry, "input_schema", None))),
         ("Outputs", _declared_names(getattr(registry, "output_schema", None))),
     ]

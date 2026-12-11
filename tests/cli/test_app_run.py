@@ -1676,6 +1676,9 @@ def test_run_mocking_flags_register_tools(tmp_path, monkeypatch):
         def disable_mock(self, name=None):
             self.disabled.append(name or "__all__")
 
+        def keep_real(self, name):
+            self.disabled.append(name)
+
         def register_mock(self, name, _config):
             self.registered.append(name)
 

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-083256f6-2a04-4dc7-b391-ab98dea5a841",
+  "title": "Configuration, keys and the sandbox broker path",
+  "description": "**Scope:** `TYPESAFE_API_KEY` and `OPENAI_API_KEY` resolved the way agent provider keys are. `default_decision_provider` and `default_decision_model` in configuration. `provider_options` passed through; warned at load when the provider is a different one. In the Docker sandbox the request goes through the broker so the key stays outside the container.",
+  "type": "story",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:46:57.830919Z",
+  "updated_at": "2026-12-11T14:16:13.099417Z",
+  "closed_at": "2026-12-11T14:16:13.099179Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

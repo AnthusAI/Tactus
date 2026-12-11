@@ -21,6 +21,7 @@ The definitive list of examples under test is tracked in `examples/manifest.yml`
 - **Inputs & file I/O** – parameter shapes and file adapters: `50-inputs-showcase.tac`, `51-file-io-basics.tac`, `52-json-file-io.tac`, `53-parquet-file-io.tac`, `54-excel-file-io.tac`
 - **Tools & integrations** – tool discovery and broker flows: `60-tool-sources.tac`, `61-mcp-toolset-by-server.tac`, `62-require-modules.tac`, `63-host-tools-via-broker.tac`
 - **Domain / mocking** – Biblicus + mocking coverage: `70-biblicus-text-extract.tac`, `71-mocking-static.tac`, `72-mocking-conditional.tac`, `73-biblicus-text-redact.tac`
+- **Decision models** – the `Decision` block, mocks, policy on answers, run-time questions and replay across a pause: `74-decision-triage.tac`, `75-decision-guards-an-action.tac`, `76-decision-run-time-questions.tac`, `77-decision-across-a-pause.tac`
 - **HITL & control loop** – end-to-end HITL flows: `90-hitl-simple.tac`, `91-control-loop-demo.tac`, `92-test-ide-hitl.tac`, `93-agent-hitl.tac`
 - **Context & dependencies** – elasticity and task dependencies: `94-context-elasticity-min.tac`, `95-task-deps-biblicus.tac`
 - **Checkpoint/resume regression probes** – deterministic resume coverage: `96-test-resume-basic.tac`, `97-test-resume-llm.tac`, `98-test-resume-timeout.tac`

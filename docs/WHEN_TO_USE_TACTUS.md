@@ -8,6 +8,7 @@ Tactus is a language and runtime for agent programs that must run unattended and
 - **A person must approve or answer partway through**, and may take hours or days. The run suspends at `Human.approve` and resumes at the same line.
 - **The workflow is long or must survive failure.** Each agent turn, tool call and human answer is checkpointed, so a crash or a deploy does not repeat finished work.
 - **Someone other than the author sets the limits.** An operator policy file constrains every procedure without editing it, and an agent cannot see or change it. Procedure code is refused the policy file too, but without the container that refusal is enforced in the same process as the procedure, so run procedures you did not write in the container (see [TRUST_MODEL.md](TRUST_MODEL.md)).
+- **A check must pass before an action runs, and you want a number behind it.** A `Decision` asks a decision model a closed question and returns a calibrated probability; a policy rule can refuse the action unless that decision answered yes. See [DECISIONS.md](DECISIONS.md).
 - **You want the whole agent in one reviewable file**: tools, agents, orchestration, policy and tests together, small enough for a person or a model to read and for a diff to mean something.
 - **You need to test behavior, not just code.** Specifications run against mocks in CI and against real models to measure how often the procedure does the right thing.
 - **Models write or edit your orchestration.** A small language with a restricted VM is a safer target for generated code than a Python codebase.

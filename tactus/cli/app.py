@@ -1356,8 +1356,8 @@ def run(
         # Handle specific tool real implementations
         if real:
             for tool_name in real:
-                mock_manager.disable_mock(tool_name)
-                console.print(f"[blue]Using real implementation for tool: {tool_name}[/blue]")
+                mock_manager.keep_real(tool_name)
+                console.print(f"[blue]Using real implementation for: {tool_name}[/blue]")
 
     # Execute procedure
     if use_sandbox:

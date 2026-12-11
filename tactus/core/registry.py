@@ -196,6 +196,7 @@ class ProcedureRegistry(BaseModel):
     state_schema: dict[str, Any] = Field(default_factory=dict)
     agents: dict[str, AgentDeclaration] = Field(default_factory=dict)
     models: dict[str, dict[str, Any]] = Field(default_factory=dict)  # ML models
+    decisions: dict[str, Any] = Field(default_factory=dict)
     toolsets: dict[str, dict[str, Any]] = Field(default_factory=dict)
     lua_tools: dict[str, dict[str, Any]] = Field(default_factory=dict)  # Lua function tools
     hitl_points: dict[str, HITLDeclaration] = Field(default_factory=dict)
@@ -332,6 +333,9 @@ class RegistryBuilder:
         """Register a model declaration."""
         config["name"] = name
         self.registry.models[name] = config
+
+    def register_decision(self, name: str, decision_declaration: Any) -> None:
+        self.registry.decisions[name] = decision_declaration
 
     def register_hitl(self, name: str, config: dict) -> None:
         """Register a HITL interaction point."""
