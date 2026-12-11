@@ -218,6 +218,10 @@ class CLILogHandler:
     def _display_execution_summary(self, event) -> None:
         """Display execution summary with cost breakdown."""
         if getattr(event, "exit_code", 0):
+            self.console.print(
+                f"\n[red bold]✗ Procedure failed[/red bold]: "
+                f"{event.iterations} iterations, {len(event.tools_used)} tools used"
+            )
             return
 
         if self.transcript_mode == "chat":

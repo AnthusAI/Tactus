@@ -2,6 +2,16 @@
 
 Changes that can break a procedure that worked before, newest first. Each entry says what changed, how to tell if it affects you, and what to do.
 
+## Declared inputs and outputs are enforced
+
+**Before:** `tactus run --param` accepted any text for any field (a bad enum, `count=abc` for an integer, an unknown name), an output that did not match `output` printed an error and the run still exited 0 with "completed successfully", direct tool calls skipped the tool's `input` check, and `Mocks { tool = { returns = ... } }` was ignored for direct calls to a Lua tool.
+
+**Now:** all of these fail with a message that names the field, and the exit code is non-zero. See [CONTRACTS.md](CONTRACTS.md).
+
+**Are you affected?** Yes, if a script passes `--param` values that do not fit the declared type or names that are not declared, if a procedure returns a value that does not match its `output` (for example `done.last_result()` is a table, not a string: use `.reason`), or if a procedure called a tool with arguments of the wrong type.
+
+**What to do.** Fix the value, the declaration or the procedure. Output fields you do not want checked can be left out of `output`.
+
 ## File and environment access are closed by default
 
 Two changes arrive together. Both apply to procedure code (the Lua in a `.tac` file) when it runs **without** the Docker sandbox. Inside the sandbox nothing changes in practice, because the container already limited both.

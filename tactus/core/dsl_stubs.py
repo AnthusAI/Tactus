@@ -1864,6 +1864,7 @@ def create_dsl_stubs(
             handler_function,
             tool_primitive,
             record_calls=not is_source_tool,
+            input_schema=config_dict.get("input") if isinstance(config_dict, dict) else None,
         )
 
         # Store in registry with temp name

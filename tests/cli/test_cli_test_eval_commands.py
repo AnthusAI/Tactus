@@ -419,10 +419,10 @@ def test_cli_test_command_parses_params(monkeypatch, tmp_path, cli_runner):
 
     result = cli_runner.invoke(cli_app.app, ["test", str(path), "--param", "a=1"])
     assert result.exit_code == 0
-    assert captured["a"] == "1"
+    assert captured["a"] == 1
 
 
-def test_cli_test_command_ignores_bad_param(monkeypatch, tmp_path, cli_runner):
+def test_cli_test_command_rejects_malformed_param(monkeypatch, tmp_path, cli_runner):
     monkeypatch.setattr(cli_app, "setup_logging", lambda verbose, debug=False: None)
 
     class FakeConfigManager:
@@ -463,7 +463,8 @@ def test_cli_test_command_ignores_bad_param(monkeypatch, tmp_path, cli_runner):
     path.write_text("content")
 
     result = cli_runner.invoke(cli_app.app, ["test", str(path), "--param", "oops"])
-    assert result.exit_code == 0
+    assert result.exit_code == 1
+    assert "expected name=value" in result.output
 
 
 def test_cli_test_command_runner_error_verbose(monkeypatch, tmp_path, cli_runner):
