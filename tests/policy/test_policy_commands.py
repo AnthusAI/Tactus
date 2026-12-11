@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from tactus.adapters.file_storage import FileStorage
+from tactus.core.resume_binding import default_procedure_id_for_file
 from tactus.cli.app import app
 from tactus.core.mocking import MockManager, set_current_mock_manager
 from tactus.core.runtime import TactusRuntime
@@ -81,7 +82,7 @@ def recorded_refund_run(tmp_path, monkeypatch):
     operator_policy_file = tmp_path / "limits.dw"
     operator_policy_file.write_text(OPERATOR_POLICY)
     runtime = TactusRuntime(
-        procedure_id="cli-refunds",
+        procedure_id=default_procedure_id_for_file(procedure_file),
         storage_backend=FileStorage(str(tmp_path / ".tac" / "storage")),
         hitl_handler=ApprovingHuman(),
         source_file_path=str(procedure_file),
@@ -154,7 +155,10 @@ def test_replay_with_the_same_policy_changes_nothing(recorded_refund_run):
     procedure_file, operator_policy_file = recorded_refund_run
     command_result = run_cli("policy", "replay", procedure_file, "--policy", operator_policy_file)
     assert command_result.exit_code == 0, command_result.output
-    assert "from run cli-refunds against the current policy" in command_result.output
+    assert (
+        f"from run {default_procedure_id_for_file(procedure_file)} "
+        "against the current policy"
+    ) in command_result.output
     assert "No decision would change." in command_result.output
 
 

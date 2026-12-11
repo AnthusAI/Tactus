@@ -677,6 +677,12 @@ def send(
     console.print(json_module.dumps(reply))
 
 
+def _default_procedure_id_for_file(workflow_file: Path) -> str:
+    from tactus.core.resume_binding import default_procedure_id_for_file
+
+    return default_procedure_id_for_file(workflow_file)
+
+
 @app.command()
 def run(
     workflow_file: Path = typer.Argument(..., help="Path to workflow file (.tac)"),
@@ -777,6 +783,27 @@ def run(
         help=(
             "Resume a paused run even though its author or operator policy changed "
             "while it was paused."
+        ),
+    ),
+    accept_changed_source: bool = typer.Option(
+        False,
+        "--accept-changed-source",
+        help=(
+            "Resume a saved run even though the procedure source or its sidecar changed "
+            "since the run saved its progress."
+        ),
+    ),
+    accept_changed_inputs: bool = typer.Option(
+        False,
+        "--accept-changed-inputs",
+        help="Resume an unfinished saved run with inputs that differ from the ones it started with.",
+    ),
+    accept_unverified_state: bool = typer.Option(
+        False,
+        "--accept-unverified-state",
+        help=(
+            "Load saved checkpoint or policy history files whose signature does not match "
+            "(they were edited outside Tactus or signed under another integrity key)."
         ),
     ),
     reactive: bool = typer.Option(
@@ -1167,7 +1194,7 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = session if session else f"cli-{workflow_file.stem}"
+    procedure_id = session if session else _default_procedure_id_for_file(workflow_file)
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
@@ -1226,6 +1253,9 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        accept_changed_source=accept_changed_source is True,
+        accept_changed_inputs=accept_changed_inputs is True,
+        accept_unverified_state=accept_unverified_state is True,
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),

@@ -80,6 +80,13 @@ class ProcedureMetadata(BaseModel):
     waiting_on_message_id: Optional[str] = Field(
         default=None, description="Message ID if procedure is waiting for human response"
     )
+    resume_binding: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Source hash, input hash, Tactus version and run id the saved run started with, "
+            "compared when the run resumes"
+        ),
+    )
 
     model_config = {"arbitrary_types_allowed": True}
 

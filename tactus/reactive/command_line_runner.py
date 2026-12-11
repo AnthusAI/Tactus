@@ -50,7 +50,9 @@ def run_reactive_from_command_line(
             stop_request, interrupt_blocked_input=events_source == EVENTS_FROM_STANDARD_INPUT
         )
 
-    procedure_id = run_name or f"cli-{procedure_file.stem}"
+    from tactus.core.resume_binding import default_procedure_id_for_file
+
+    procedure_id = run_name or default_procedure_id_for_file(procedure_file)
     running = _start_procedure(
         procedure_file,
         procedure_id,

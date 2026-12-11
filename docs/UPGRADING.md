@@ -2,6 +2,38 @@
 
 Changes that can break a procedure that worked before, newest first. Each entry says what changed, how to tell if it affects you, and what to do.
 
+## A resumed run is checked against its source, inputs and saved files
+
+A run that resumes now refuses to continue on material that is stale or was changed outside Tactus. Four things change.
+
+### 1. The default run name includes where the file lives
+
+**Before:** `tactus run pay.tac` named its saved run `cli-pay`, so `a/pay.tac` and `b/pay.tac` shared one record.
+
+**Now:** the name is `cli-pay-<8 hex digits>`, taken from a hash of the file's resolved absolute path. Two files with the same name in different folders keep separate records. `--session NAME` is unchanged.
+
+**Are you affected?** Yes, if you have a run saved with `--storage file` under the old name. It is not found automatically: the next run starts fresh, and the old `cli-pay.json` stays where it is. To continue an old run, pass `--session cli-pay`. `tactus policy replay` and the other policy commands look for the new name too.
+
+### 2. A changed source or changed inputs refuse to resume
+
+The first time a run saves progress it records a hash of the `.tac` text and its sidecar (`pay.tac.yml`), a hash of the inputs, and the Tactus version.
+
+- If the source or sidecar changed since, the run refuses to resume. Pass `--accept-changed-source` (or `accept_changed_source=True` to `TactusRuntime`) to resume against the new code. An edit that only touches the `Policy` block is a policy change instead, and uses `--accept-changed-policy`.
+- If the inputs differ and the run is paused or unfinished, the run refuses to resume. Pass `--accept-changed-inputs` (or `accept_changed_inputs=True`) to resume with the new inputs.
+- If the inputs differ and the earlier run had finished, Tactus starts a fresh run and logs that it did. It no longer returns the earlier result for different inputs. A finished run run again with the same inputs still returns its recorded result.
+
+Runs saved before this change carry no record of their source or inputs. They resume as before and are recorded the next time they save.
+
+### 3. Saved files are signed
+
+Checkpoint files and policy history files are signed with a key that lives outside the project, in `~/.tactus/integrity.key` (created with mode 0600 on first use; set `TACTUS_INTEGRITY_KEY_FILE` to use another file). A file that does not match its signature, for example a recorded answer edited by hand or a line deleted from a policy history, is refused with an error that names the file and `--accept-unverified-state`. That flag loads the file anyway and logs a warning.
+
+Files written by an older version have no signature. They load with a warning and are signed the next time they are saved. A host with no writable home folder and no `TACTUS_INTEGRITY_KEY_FILE` (a Lambda function, an AgentCore runtime) runs without signing and logs one warning. Moving saved state to a machine with a different key makes it fail the check; copy the key file along with it.
+
+### 4. Checkpoints belong to a run id
+
+`tactus run` now gives each new run (not a `--session`) an id that is kept with the saved progress, and tags every checkpoint with it and with the input hash. A resume reuses the saved id; a fresh run gets a new one.
+
 ## File and environment access are closed by default
 
 Two changes arrive together. Both apply to procedure code (the Lua in a `.tac` file) when it runs **without** the Docker sandbox. Inside the sandbox nothing changes in practice, because the container already limited both.

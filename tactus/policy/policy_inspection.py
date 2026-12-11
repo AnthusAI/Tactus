@@ -61,7 +61,9 @@ class PolicyWarningCollector(logging.Handler):
 
 
 def default_procedure_identifier_for(procedure_file: Path) -> str:
-    return f"cli-{Path(procedure_file).stem}"
+    from tactus.core.resume_binding import default_procedure_id_for_file
+
+    return default_procedure_id_for_file(procedure_file)
 
 
 async def inspect_procedure_policy(

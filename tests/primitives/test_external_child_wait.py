@@ -194,6 +194,7 @@ Procedure {
         procedure_id="external-wait-runtime",
         storage_backend=FileStorage(storage_directory),
         child_wait_resolver=resolver,
+        accept_changed_inputs=True,
     )
     completed = await resumed.execute(source, context={"child_id": "second-child"}, format="lua")
 
@@ -215,7 +216,7 @@ Procedure {
         storage_backend=FileStorage(storage_directory),
         child_wait_resolver=resolver,
     )
-    cached = await replayed.execute(source, context={"child_id": "third-child"}, format="lua")
+    cached = await replayed.execute(source, context={"child_id": "second-child"}, format="lua")
 
     assert cached["success"] is True
     assert cached["result"] == {"child_id": "first-child"}

@@ -25,6 +25,8 @@ from tactus.core.message_history_manager import MessageHistoryManager
 from tactus.core.lua_sandbox import LuaSandbox, LuaSandboxError, validate_python_module_name
 from tactus.core.output_validator import OutputValidator, OutputValidationError
 from tactus.core.execution_context import BaseExecutionContext, ExecutionContextFactory
+from tactus.core.resume_binding import ResumeRefusedError
+from tactus.core.state_integrity import UnverifiedStateError
 from tactus.core.exceptions import (
     ProcedureWaitingForChildren,
     ProcedureWaitingForHuman,
@@ -111,6 +113,9 @@ class TactusRuntime:
         allowed_file_directories: Optional[Sequence[Union[str, Path]]] = None,
         allowed_environment_variables: Optional[Sequence[str]] = None,
         accept_changed_policy: bool = False,
+        accept_changed_source: bool = False,
+        accept_changed_inputs: bool = False,
+        accept_unverified_state: bool = False,
         reactive_session_state: Optional[Any] = None,
         retain_message_history_across_handlers: bool = False,
         short_run_session: bool = False,
@@ -156,6 +161,10 @@ class TactusRuntime:
                 with os.getenv.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            accept_changed_source: Resume a saved run even if the procedure source or its
+                sidecar configuration changed since the run saved its progress.
+            accept_changed_inputs: Resume an unfinished saved run with different inputs.
+            accept_unverified_state: Load saved state whose signature does not match.
             reactive_session_state: Inbox and loop state for a reactive procedure.
             retain_message_history_across_handlers: Keep agent conversation history between
                 reactive handlers instead of clearing it after each one.
@@ -279,6 +288,11 @@ class TactusRuntime:
         self.procedure_code_access: Optional[Any] = None
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
+        self.accept_changed_source = accept_changed_source
+        self.accept_changed_inputs = accept_changed_inputs
+        self.accept_unverified_state = accept_unverified_state
+        if accept_unverified_state and hasattr(storage_backend, "accept_unverified_state"):
+            storage_backend.accept_unverified_state = True
         self.procedure_name_for_policy: Optional[str] = None
         self.stop_after_installing_policy = False
         self.host_policy_message_sender: Optional[Callable[[Any], Any]] = None
@@ -347,6 +361,66 @@ class TactusRuntime:
         fresh, so it runs under the policy deployed now (the history still counts).
         """
         return self.accept_changed_policy or self._policy_changes_are_between_runs()
+
+    def _bind_saved_run_to_source_and_inputs(self, source: str) -> None:
+        """Refuse to resume saved progress that no longer matches this source and these inputs."""
+        run_metadata = getattr(self.execution_context, "metadata", None)
+        if run_metadata is None or not hasattr(run_metadata, "resume_binding"):
+            return
+        from tactus.core import resume_binding
+
+        status = getattr(run_metadata, "status", "") or ""
+        saved_work_is_resuming = not (self.short_run_session and not status.startswith("WAITING"))
+        decision = resume_binding.decide_how_to_continue(
+            saved_binding=run_metadata.resume_binding,
+            has_saved_checkpoints=bool(run_metadata.execution_log),
+            run_is_completed=status == resume_binding.COMPLETED_STATUS,
+            source_hash=resume_binding.source_fingerprint(
+                self._source_without_author_policy(source), self.source_file_path
+            ),
+            input_hash=resume_binding.input_fingerprint(self.context),
+            requested_run_id=self.run_id,
+            accept_changed_source=self.accept_changed_source,
+            accept_changed_inputs=self.accept_changed_inputs,
+            allow_new_run_id=not self.short_run_session,
+            saved_work_is_resuming=saved_work_is_resuming,
+        )
+        if decision.start_fresh:
+            logger.warning("[RESUME] %s", decision.notice)
+            run_metadata.execution_log.clear()
+            run_metadata.replay_index = 0
+            run_metadata.state.clear()
+            run_metadata.lua_state.clear()
+            run_metadata.agent_histories.clear()
+        if status == resume_binding.COMPLETED_STATUS:
+            run_metadata.status = "RUNNING"
+        run_metadata.resume_binding = decision.binding
+        if hasattr(self.execution_context, "set_input_hash"):
+            self.execution_context.set_input_hash(decision.binding["input_hash"])
+        if self.run_id is None and decision.binding.get("run_id"):
+            self.execution_context.set_run_id(decision.binding["run_id"])
+        if self.storage_backend is not None and (decision.start_fresh or run_metadata.execution_log):
+            self.storage_backend.save_procedure_metadata(self.procedure_id, run_metadata)
+
+    def _source_without_author_policy(self, source: str) -> str:
+        """A policy edit is a policy change, which has its own check and its own flag."""
+        inline_policy_source = getattr(self.registry, "policy_source", None)
+        if isinstance(inline_policy_source, str) and inline_policy_source.strip():
+            return source.replace(inline_policy_source, "", 1).replace(
+                inline_policy_source.strip(), "", 1
+            )
+        return source
+
+    def _mark_run_completed(self) -> None:
+        run_metadata = getattr(self.execution_context, "metadata", None)
+        if self.short_run_session or run_metadata is None or self.storage_backend is None:
+            return
+        if not hasattr(run_metadata, "resume_binding"):
+            return
+        run_metadata.status = "COMPLETED"
+        update_status = getattr(self.storage_backend, "update_procedure_status", None)
+        if callable(update_status):
+            update_status(self.procedure_id, "COMPLETED")
 
     def _begin_short_run(self) -> None:
         """Start one short run of a session: fresh checkpoints, saved conversation restored."""
@@ -659,6 +733,8 @@ class TactusRuntime:
                     self.config["version"],
                 )
 
+            self._bind_saved_run_to_source_and_inputs(source)
+
             # 2. Setup output validator
             logger.info("Step 2: Setting up output validator")
             output_schema = self.config.get("output", {})
@@ -799,6 +875,7 @@ class TactusRuntime:
                 self._finish_short_run(completed=False)
                 raise
             self._finish_short_run(completed=True)
+            self._mark_run_completed()
 
             # 10.5. Apply return_prompt if specified (future: inject to agent for summary)
             if self.config.get("return_prompt"):
@@ -1047,6 +1124,22 @@ class TactusRuntime:
                 "success": False,
                 "procedure_id": self.procedure_id,
                 "error": f"Lua execution error: {e}",
+            }
+
+        except ResumeRefusedError as e:
+            logger.error("Resume refused: %s", e)
+            return {
+                "success": False,
+                "procedure_id": self.procedure_id,
+                "error": str(e),
+            }
+
+        except UnverifiedStateError as e:
+            logger.error("Saved state refused: %s", e)
+            return {
+                "success": False,
+                "procedure_id": self.procedure_id,
+                "error": str(e),
             }
 
         except Exception as e:

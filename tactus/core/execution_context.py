@@ -169,6 +169,7 @@ class BaseExecutionContext(ExecutionContext):
 
         # Run ID tracking for distinguishing between different executions
         self.current_run_id: Optional[str] = None
+        self.current_input_hash: Optional[str] = None
 
         # .tac file tracking for accurate source locations
         self.current_tac_file: Optional[str] = None
@@ -199,6 +200,10 @@ class BaseExecutionContext(ExecutionContext):
     def set_run_id(self, run_id: str) -> None:
         """Set the run_id for subsequent checkpoints in this execution."""
         self.current_run_id = run_id
+
+    def set_input_hash(self, input_hash: Optional[str]) -> None:
+        """Record the hash of the inputs on every checkpoint this execution creates."""
+        self.current_input_hash = input_hash
 
     def set_tac_file(self, file_path: str, content: Optional[str] = None) -> None:
         """
@@ -368,6 +373,7 @@ class BaseExecutionContext(ExecutionContext):
                 timestamp=datetime.now(timezone.utc),
                 duration_ms=execution_duration_ms,
                 run_id=self.current_run_id,  # Can be None for backward compatibility
+                input_hash=self.current_input_hash,
                 source_location=source_location,
                 captured_vars=(
                     self.metadata.state.copy() if hasattr(self.metadata, "state") else None
@@ -392,6 +398,7 @@ class BaseExecutionContext(ExecutionContext):
                 timestamp=datetime.now(timezone.utc),
                 duration_ms=execution_duration_ms,
                 run_id=self.current_run_id,
+                input_hash=self.current_input_hash,
                 source_location=source_location,
                 captured_vars=(
                     self.metadata.state.copy() if hasattr(self.metadata, "state") else None

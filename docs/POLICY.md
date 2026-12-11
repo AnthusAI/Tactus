@@ -508,6 +508,8 @@ Policy warning: author: send_email was recorded as allow but the policy now says
 
 Decisions already made are not undone. The new rules apply from the point of resuming.
 
+A paused run also refuses to resume when the saved files were changed outside Tactus. The policy history file is signed as a hash chain, with the head kept beside it, so deleting, editing or reordering lines (for example to reset a rate limit's count) is refused with an error that names the file and `--accept-unverified-state`. The signing key lives outside the project (`~/.tactus/integrity.key`, or the file named by `TACTUS_INTEGRITY_KEY_FILE`). History written by an older version loads with a warning and is signed from the next event on. See [Upgrading](UPGRADING.md#a-resumed-run-is-checked-against-its-source-inputs-and-saved-files).
+
 ### Storage backends
 
 Both built-in storage backends keep the policy history: in-memory storage, the default for `tactus run`, keeps it for as long as the process runs, and file storage (`tactus run --storage file`) keeps it on disk next to the run's saved steps, so a run can resume in another process. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:

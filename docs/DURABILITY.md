@@ -467,6 +467,17 @@ Position 3: handle_escalation         → Skip, return cached {resolution: "..."
 Position 4: (end)                     → Procedure complete
 ```
 
+### What a resume checks
+
+Before a saved run resumes, Tactus checks that the saved material is still the material being run:
+
+- **Source.** The `.tac` text and its sidecar are hashed when the run first saves. A changed hash refuses to resume; use `--accept-changed-source`.
+- **Inputs.** The inputs are hashed too. Different inputs refuse to resume a paused or unfinished run (`--accept-changed-inputs`). For a run that already finished, different inputs start a fresh run; the earlier result is not returned.
+- **Saved files.** Each checkpoint file is signed with an operator key kept outside the project. A file edited outside Tactus is refused (`--accept-unverified-state`).
+- **Identity.** The default run name is `cli-<file stem>-<8 hex digits of a hash of the absolute path>`, so same-named files in different folders do not share a record. Each new run also gets a run id, kept with the saved progress, and its checkpoints carry that id.
+
+See [Upgrading](UPGRADING.md#a-resumed-run-is-checked-against-its-source-inputs-and-saved-files).
+
 ### Position-Based Checkpointing
 
 Checkpoints are keyed by execution position, not name. This handles loops naturally:
