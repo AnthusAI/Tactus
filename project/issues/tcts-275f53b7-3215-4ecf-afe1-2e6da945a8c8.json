@@ -10,9 +10,31 @@
   "parent": "tcts-b671b2c1-311d-4b2a-ac41-e05dcdc27473",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "83a63c23-1340-4337-96e5-a6c607ed8826",
+      "author": "unknown",
+      "text": "CLI now accepts --checkpoint as an alias of --position, so the chapter 14/15 examples work. The text lives in the Tactus-in-a-Nutshell repo (chapters/14-cli-reference.qmd:171, chapters/15-tracing-and-debugging.qmd:10); change it there to --position to finish.",
+      "created_at": "2026-12-11T12:44:28.338623Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "589a6029-0f5c-4047-b5da-0a1e77da5453",
+      "author": "unknown",
+      "text": "CLI now accepts --checkpoint as an alias of --position, so the chapter 14/15 examples work. The prose lives in the Tactus-in-a-Nutshell repo (chapters/14-cli-reference.qmd line 171, chapters/15-tracing-and-debugging.qmd line 10); change it to --position there to finish.",
+      "created_at": "2026-12-11T12:44:36.893005Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8a3fed0c-ba32-4855-824f-6840cdc4a361",
+      "author": "unknown",
+      "text": "CLI now accepts --checkpoint as alias of --position. The prose is in the Tactus-in-a-Nutshell repo (chapters/14-cli-reference.qmd:171, chapters/15-tracing-and-debugging.qmd:10); change it to --position there to finish.",
+      "created_at": "2026-12-11T12:44:42.132637Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:13.417763Z",
-  "updated_at": "2026-12-10T19:45:13.418139Z",
+  "updated_at": "2026-12-11T12:44:42.142273Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
