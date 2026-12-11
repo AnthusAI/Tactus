@@ -159,6 +159,8 @@ answers.urgency.score                 -- 2.0
 answers.urgency.level                 -- "high"
 ```
 
+`confidence` is the provider's own measure of how settled the answer is. It is not always equal to the highest probability, so use `confidence` (through `unsure_below`) for "is this answer firm" and `probabilities` for "how likely is each outcome".
+
 A score is fractional on purpose. `1.4` on a three-level scale means the model put most of its weight on the middle level and some on the top one; `level` is the nearest level's name.
 
 ### Refusals
@@ -473,7 +475,11 @@ Write rules against `verdict`, `choice` and `level`. A pattern matches a recorde
 
 Each call is one checkpoint. The checkpoint holds the answers and the facts about the call. When a run pauses (for a person, a timer or an event) and later resumes, the call returns the saved answers. The provider is not asked again, you are not charged again, and the answers cannot differ between the first run and its replay. `examples/77-decision-across-a-pause.tac` shows this.
 
-A decision uses the same checkpoint as every other call, so the same holds on durable Lambda and AgentCore; the host needs the provider key in its environment, set the same way as the model key. Pause and resume has been exercised with the local runtime; a deployed Lambda or AgentCore run with a decision has not been exercised yet. In short reactive runs, a decision is a cheap first step for an event handler, for example to decide whether an incoming message needs an agent at all.
+This holds on every host, and has been run on each: locally, on a Lambda durable function and on AgentCore, a run asked OpenAI once, paused for a person, resumed, and returned the saved answers without a second request.
+
+A deployed host needs the provider's key. For `provider = "openai"` it is the model key the host already has. For `provider = "typesafe"`, set `TACTUS_TYPESAFE_KEY_SECRET_ID` to the name of a Secrets Manager secret holding the key (see [DURABLE_LAMBDA.md](DURABLE_LAMBDA.md#model-key-from-secrets-manager)), or on AgentCore pass `--env TYPESAFE_API_KEY` (see [AGENTCORE.md](AGENTCORE.md)).
+
+In short reactive runs, a decision is a cheap first step for an event handler, for example to decide whether an incoming message needs an agent at all.
 
 ## In the Docker sandbox
 
