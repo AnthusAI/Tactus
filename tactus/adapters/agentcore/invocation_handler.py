@@ -51,6 +51,7 @@ RESUME_KEY = "resume"
 PARENT_KEY = "parent"
 MINIMUM_SCHEDULE_DELAY = timedelta(seconds=75)
 
+STATUS_RUNNING = "RUNNING"
 STATUS_COMPLETED = "COMPLETED"
 STATUS_FAILED = "FAILED"
 STATUS_WAITING_FOR_HUMAN = "WAITING_FOR_HUMAN"
@@ -186,15 +187,45 @@ class ProcedureInvocationHandler:
             source_file_path=str(self._procedure_path.resolve()),
             **runtime_options,
         )
-        execution_result = await runtime.execute(
-            source=self._source, context=dict(procedure_input), format="lua"
-        )
+        self._record_run_started(storage_backend, procedure_identifier)
+        try:
+            execution_result = await runtime.execute(
+                source=self._source, context=dict(procedure_input), format="lua"
+            )
+        except Exception:
+            self._record_outcome_status(
+                storage_backend, procedure_identifier, {"status": STATUS_FAILED}
+            )
+            raise
         outcome = self._outcome_from(execution_result, procedure_identifier, host_records)
+        self._record_outcome_status(storage_backend, procedure_identifier, outcome)
         if outcome["status"] in (STATUS_COMPLETED, STATUS_FAILED):
-            storage_backend.update_procedure_status(procedure_identifier, outcome["status"])
             self._notify_parent_if_any(procedure_identifier, host_records, outcome)
         self._schedule_resume_if_needed(runtime_session_id, outcome)
         return outcome
+
+    def _record_run_started(self, storage_backend: Any, procedure_identifier: str) -> None:
+        if self._runtime_options.get("short_run_session"):
+            return
+        try:
+            storage_backend.update_procedure_status(procedure_identifier, STATUS_RUNNING)
+        except Exception:
+            logger.exception("could not record that the run started")
+
+    def _record_outcome_status(
+        self, storage_backend: Any, procedure_identifier: str, outcome: Dict[str, Any]
+    ) -> None:
+        waiting_on_message_id = None
+        if outcome["status"] == STATUS_WAITING_FOR_HUMAN:
+            waiting_on_message_id = outcome["request"].get("request_id")
+        try:
+            storage_backend.update_procedure_status(
+                procedure_identifier, outcome["status"], waiting_on_message_id
+            )
+        except Exception:
+            if outcome["status"] in (STATUS_COMPLETED, STATUS_FAILED):
+                raise
+            logger.exception("could not record the status of a waiting run")
 
     def _remember_parent(
         self, procedure_identifier: str, host_records: HostRecordLog, payload: Dict[str, Any]
