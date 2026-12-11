@@ -156,6 +156,7 @@ NAMING_BLOCK_FUNCTIONS = frozenset(
         "Specification",
         "Classify",
         "ClassifyProcedure",
+        "Decision",
         "DSPyAgent",
         "Signature",
         "Module",

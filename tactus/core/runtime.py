@@ -2993,6 +2993,18 @@ class TactusRuntime:
                     exc,
                 )
 
+    def _resolve_decision_template(self, template_text: str) -> str:
+        if "{" not in template_text:
+            return template_text
+        from tactus.core.template_resolver import TemplateResolver
+
+        input_values = dict(getattr(self.template_resolver, "namespaces", {}).get("params") or {})
+        resolver = TemplateResolver(
+            params=input_values,
+            state=self.state_primitive.all() if self.state_primitive else {},
+        )
+        return resolver.resolve(template_text.replace("{input.", "{params."))
+
     async def _setup_models(self):
         """
         Setup model primitives for ML inference.
@@ -4455,6 +4467,7 @@ class TactusRuntime:
             "_created_agents": {},  # Will be populated during parsing
             "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
+            "resolve_decision_template": self._resolve_decision_template,
         }
 
         # Inject DSL stubs (pass tool_primitive, mock_manager, and runtime_context)

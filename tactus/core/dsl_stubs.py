@@ -31,13 +31,16 @@ Agent/Tool calls use direct variable access:
     done.last_result()              -- Get last tool result
 """
 
+import dataclasses
 import logging
+import os
 from typing import Any, Callable, Dict, Optional
 
 from jinja2 import Environment, BaseLoader
 
 from .lua_object_boundary import EveryPublicAttributeName
 from .registry import RegistryBuilder
+from tactus.decisions.decision_handle import TEMPORARY_DECISION_NAME_PREFIX, DecisionHandle
 from tactus.primitives.handles import (
     AgentHandle,
     CompactorHandle,
@@ -808,6 +811,107 @@ def create_dsl_stubs(
 
         return accept_config
 
+    def _question_builder(question_type: str):
+        def build_question(builder_options=None):
+            from tactus.decisions.question_definitions import (
+                question_definition_from_builder_options,
+            )
+
+            if hasattr(builder_options, "items"):
+                builder_options = lua_table_to_dict(builder_options)
+            return question_definition_from_builder_options(question_type, builder_options)
+
+        return build_question
+
+    question = {
+        "yes_no": _question_builder("yes_no"),
+        "choice": _question_builder("choice"),
+        "score": _question_builder("score"),
+        "box": _question_builder("box"),
+    }
+
+    def _decision_primitive_named(decision_name: str):
+        from tactus.decisions.decision_primitive import DecisionPrimitive
+
+        created_decisions = (
+            _runtime_context.setdefault("_created_decisions", {})
+            if _runtime_context is not None
+            else {}
+        )
+        if decision_name not in created_decisions:
+            created_decisions[decision_name] = DecisionPrimitive(
+                builder.registry.decisions[decision_name],
+                execution_context=(_runtime_context or {}).get("execution_context"),
+                mock_manager=(_runtime_context or {}).get("mock_manager") or mock_manager,
+                log_handler=(_runtime_context or {}).get("log_handler"),
+                resolve_template=(_runtime_context or {}).get("resolve_decision_template"),
+            )
+        return created_decisions[decision_name]
+
+    def _register_decision(decision_name: str, configuration: Any):
+        from tactus.decisions.decision_declaration import (
+            decision_declaration_from_configuration,
+        )
+        from tactus.decisions.decision_handle import (
+            TEMPORARY_DECISION_NAME_PREFIX,
+            DecisionHandle,
+        )
+        from tactus.decisions.question_definitions import DecisionDeclarationError
+
+        configuration_dict = lua_table_to_dict(configuration)
+        if not isinstance(configuration_dict, dict):
+            configuration_dict = {}
+        declared_name = configuration_dict.get("name")
+        if isinstance(declared_name, str) and declared_name:
+            decision_name = declared_name
+        try:
+            decision_declaration = decision_declaration_from_configuration(
+                decision_name,
+                configuration_dict,
+                default_provider=os.environ.get("DEFAULT_DECISION_PROVIDER"),
+                default_model=os.environ.get("DEFAULT_DECISION_MODEL"),
+            )
+        except DecisionDeclarationError as declaration_error:
+            if decision_name.startswith(TEMPORARY_DECISION_NAME_PREFIX):
+                raise DecisionDeclarationError(
+                    str(declaration_error).replace(f"Decision '{decision_name}'", "Decision")
+                ) from None
+            raise
+        for declaration_warning in decision_declaration.warnings:
+            logger.warning(declaration_warning)
+        builder.register_decision(decision_name, decision_declaration)
+        return DecisionHandle(decision_name, _decision_primitive_named, lua_table_to_dict)
+
+    def _new_decision(name_or_configuration=None):
+        """
+        Decision factory for assignment-based and curried syntax.
+
+            triage = Decision { provider = "typesafe", model = "jev-1.14.0", questions = { ... } }
+            Decision "triage" { ... }
+        """
+        import uuid
+
+        from tactus.decisions.decision_handle import (
+            TEMPORARY_DECISION_NAME_PREFIX,
+            DecisionHandle,
+        )
+
+        if isinstance(name_or_configuration, str):
+            decision_name = name_or_configuration
+            if decision_name in builder.registry.decisions:
+                return DecisionHandle(decision_name, _decision_primitive_named, lua_table_to_dict)
+
+            def accept_configuration(configuration):
+                return _register_decision(decision_name, configuration)
+
+            return accept_configuration
+
+        if name_or_configuration is None:
+            raise TypeError("Decision requires a configuration table")
+        return _register_decision(
+            f"{TEMPORARY_DECISION_NAME_PREFIX}{uuid.uuid4().hex[:8]}", name_or_configuration
+        )
+
     def _template(template_text: str, vars_table: Any = None) -> dict[str, Any]:
         """
         Create a template directive for context messages.
@@ -1355,8 +1459,19 @@ def create_dsl_stubs(
                 # Convert DSL syntax to MockConfig format
                 processed_config = {}
 
+                # Conditional answers with a static answer for everything else
+                if "returns" in mock_config and "conditional" in mock_config:
+                    processed_config["static_result"] = mock_config["returns"]
+                    processed_config["conditional_mocks"] = [
+                        {"when": conditional["when"], "return": conditional["returns"]}
+                        for conditional in mock_config["conditional"]
+                        if isinstance(conditional, dict)
+                        and "when" in conditional
+                        and "returns" in conditional
+                    ]
+
                 # Static mocking with 'returns' key
-                if "returns" in mock_config:
+                elif "returns" in mock_config:
                     processed_config["output"] = mock_config["returns"]
 
                 # Temporal mocking
@@ -2741,6 +2856,8 @@ def create_dsl_stubs(
         "Retriever": _new_retriever,
         "Compactor": _new_compactor,
         "TaskFunction": _task_function,
+        "Decision": _new_decision,
+        "question": question,
         "Classify": _new_classify,  # NEW stdlib: smart classification with retry
         "ClassifyProcedure": _new_classify_procedure,  # Classify wrapped in standard Procedure
         "Hitl": _hitl,
@@ -2921,6 +3038,23 @@ def _make_binding_callback(
                         callback_logger.debug(
                             f"[AGENT_RENAME] Updated _created_agents dict: '{old_name}' -> '{name}'"
                         )
+
+        if isinstance(value, DecisionHandle):
+            old_name = value.name
+            if old_name.startswith(TEMPORARY_DECISION_NAME_PREFIX):
+                value.name = name
+                if hasattr(builder, "registry") and old_name in builder.registry.decisions:
+                    unnamed_declaration = builder.registry.decisions.pop(old_name)
+                    builder.registry.decisions[name] = dataclasses.replace(
+                        unnamed_declaration,
+                        name=name,
+                        warnings=tuple(
+                            warning.replace(old_name, name)
+                            for warning in unnamed_declaration.warnings
+                        ),
+                    )
+                if runtime_context and old_name in runtime_context.get("_created_decisions", {}):
+                    del runtime_context["_created_decisions"][old_name]
 
         if isinstance(value, ContextHandle):
             old_name = value.name
