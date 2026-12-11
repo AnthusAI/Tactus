@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.55.0 (2026-12-10)
+
+### Documentation
+
+- Record red-team exercises 1 to 3 in the threat model review log (#160)
+  ([#160](https://github.com/AnthusAI/Tactus/pull/160),
+  [`cabdf5b`](https://github.com/AnthusAI/Tactus/commit/cabdf5b6d8227c01b3eb451da62ee62cba948a20))
+
+
 ## v0.54.2 (2026-12-08)
 
 ### Chores

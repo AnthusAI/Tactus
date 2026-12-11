@@ -5,7 +5,7 @@ Tactus provides a declarative workflow engine for AI agents with pluggable
 backends for storage, HITL, and chat recording.
 """
 
-__version__ = "0.54.2"
+__version__ = "0.55.0"
 
 import importlib
 from typing import Any
