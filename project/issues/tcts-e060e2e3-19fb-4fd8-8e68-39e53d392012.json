@@ -3,17 +3,32 @@
   "title": "tactus validate reports unknown blocks, unknown field types, unknown keys and undefined names",
   "description": "Dry-load the file against recording stubs. Proceduer {, field.strng, inputs = and an undefined tool all pass today.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "story",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "cd614407-d3da-499e-bc9c-f32b00cdd3fa",
+      "author": "unknown",
+      "text": "Implemented on branch claude/project-thread-9hhkje-validate: static parse-tree mistake checks, truthful validate report, doctor, missing-key text, failed-run summary, test exit leak.",
+      "created_at": "2026-12-11T12:42:04.729023Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "5ab40c94-1438-4eed-aebf-f99141da85ac",
+      "author": "unknown",
+      "text": "Done in PR; see docs/VALIDATE.md and docs/DOCTOR.md",
+      "created_at": "2026-12-11T12:42:08.835917Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:15.093285Z",
-  "updated_at": "2026-12-10T19:45:15.093636Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T12:42:08.917787Z",
+  "closed_at": "2026-12-11T12:42:08.917320Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

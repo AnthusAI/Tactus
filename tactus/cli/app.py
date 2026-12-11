@@ -1651,145 +1651,26 @@ def validate(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    console.print(f"Validating: [bold]{workflow_file.name}[/bold] ({file_format} format)")
+    console.print(f"Validating: [bold]{workflow_file.name}[/bold]")
 
     try:
         if file_format == "lua":
-            # Use new validator for Lua DSL
-            validator = TactusValidator()
-            mode = ValidationMode.QUICK if quick else ValidationMode.FULL
-            result = validator.validate(source_content, mode)
+            from tactus.cli.validate_report import render_validation_report
 
-            if result.valid:
-                console.print("\n[green]✓ DSL is valid[/green]\n")
+            validation_mode = ValidationMode.QUICK if quick else ValidationMode.FULL
+            validation_result = TactusValidator().validate(source_content, validation_mode)
+            exit_code = render_validation_report(
+                console, workflow_file, source_content, validation_result, quick
+            )
+            if exit_code:
+                raise typer.Exit(exit_code)
+            return
 
-                # Display warnings
-                if result.warnings:
-                    for warning in result.warnings:
-                        console.print(f"[yellow]⚠ Warning:[/yellow] {warning.message}")
-                    console.print()
+        ProcedureYAMLParser.parse(source_content)
+        console.print(f"[green]✓ {workflow_file.name} is valid YAML procedure[/green]")
 
-                if result.registry:
-                    # Convert registry to config dict for display
-                    config = {
-                        "description": result.registry.description,
-                        "agents": {},
-                        "output": {},
-                        "params": {},
-                    }
-                    # Convert Pydantic models to dicts
-                    for name, agent in result.registry.agents.items():
-                        config["agents"][name] = {
-                            "system_prompt": agent.system_prompt,
-                            "provider": agent.provider,
-                            "model": agent.model,
-                        }
-                    for name, output in result.registry.output_schema.items():
-                        if output is not None:
-                            config["output"][name] = {
-                                "type": (
-                                    output.get("type", "string")
-                                    if isinstance(output, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    output.get("required", False)
-                                    if isinstance(output, dict)
-                                    else False
-                                ),
-                            }
-                    for name, param in result.registry.input_schema.items():
-                        if param is not None:
-                            config["params"][name] = {
-                                "type": (
-                                    param.get("type", "string")
-                                    if isinstance(param, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    param.get("required", False)
-                                    if isinstance(param, dict)
-                                    else False
-                                ),
-                                "default": (
-                                    param.get("default") if isinstance(param, dict) else None
-                                ),
-                            }
-                else:
-                    config = {}
-            else:
-                console.print("\n[red]✗ DSL validation failed[/red]\n")
-                for error in result.errors:
-                    console.print(f"[red]  • {error.message}[/red]")
-                raise typer.Exit(1)
-        else:
-            # Parse YAML (legacy)
-            config = ProcedureYAMLParser.parse(source_content)
-
-        # Display validation results
-        valid_label = "YAML" if file_format == "yaml" else "Procedure"
-        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
-
-        # Show config details
-        info_table = Table(title="Workflow Info")
-        info_table.add_column("Property", style="cyan")
-        info_table.add_column("Value", style="magenta")
-
-        info_table.add_row("Name", config.get("name", "N/A"))
-        info_table.add_row("Version", config.get("version", "N/A"))
-        info_table.add_row("Class", config.get("class", "LuaDSL"))
-
-        if config.get("description"):
-            info_table.add_row("Description", config["description"])
-
-        console.print(info_table)
-
-        # Show agents
-        if config.get("agents"):
-            agents_table = Table(title="Agents")
-            agents_table.add_column("Name", style="cyan")
-            agents_table.add_column("System Prompt", style="magenta")
-
-            for name, agent_config in config["agents"].items():
-                prompt = agent_config.get("system_prompt", "N/A")
-                # Truncate long prompts
-                if len(prompt) > 50:
-                    prompt = prompt[:47] + "..."
-                agents_table.add_row(name, prompt)
-
-            console.print(agents_table)
-
-        # Show outputs
-        if config.get("output"):
-            outputs_table = Table(title="Outputs")
-            outputs_table.add_column("Name", style="cyan")
-            outputs_table.add_column("Type", style="magenta")
-            outputs_table.add_column("Required", style="yellow")
-
-            for name, output_config in config["output"].items():
-                outputs_table.add_row(
-                    name,
-                    output_config.get("type", "any"),
-                    "✓" if output_config.get("required", False) else "",
-                )
-
-            console.print(outputs_table)
-
-        # Show parameters
-        if config.get("params"):
-            params_table = Table(title="Parameters")
-            params_table.add_column("Name", style="cyan")
-            params_table.add_column("Type", style="magenta")
-            params_table.add_column("Default", style="yellow")
-
-            for name, param_config in config["params"].items():
-                params_table.add_row(
-                    name, param_config.get("type", "any"), str(param_config.get("default", ""))
-                )
-
-            console.print(params_table)
-
-        console.print("\n[green]Validation complete![/green]")
+    except typer.Exit:
+        raise
 
     except ProcedureConfigError as e:
         console.print("\n[red]✗ Validation failed:[/red]\n")
@@ -2250,6 +2131,8 @@ def test(
             if test_result.failed_scenarios > 0:
                 raise typer.Exit(1)
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]✗ Error:[/red] {e}")
         if verbose:
@@ -2700,6 +2583,21 @@ def _display_pydantic_eval_results(report):
         # Average duration
         avg_duration = sum(case.task_duration for case in report.cases) / len(report.cases)
         console.print(f"  Duration: {avg_duration:.2f}s")
+
+
+@app.command()
+def doctor():
+    """
+    Check that this machine is ready to run Tactus.
+
+    Reports the install, optional extras, Docker state, provider keys found
+    (names only, never values) and the storage in use. Changes nothing.
+    """
+    from tactus.cli.doctor import render_checks, run_all_checks
+
+    exit_code = render_checks(console, run_all_checks())
+    if exit_code:
+        raise typer.Exit(exit_code)
 
 
 @app.command()

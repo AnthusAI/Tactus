@@ -877,7 +877,7 @@ tactus policy validate examples/82-policy-approvals-and-limits.tac
 author policy (examples/82-policy-approvals-and-limits.tac): OK, 5 rules
 ```
 
-This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate`, which checks syntax only, it knows the procedure's full tool list.
+This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate` (see `docs/VALIDATE.md`), which reads only the file, it knows the procedure's full tool list.
 
 ### See the actions a policy can name
 

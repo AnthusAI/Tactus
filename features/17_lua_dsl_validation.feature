@@ -121,7 +121,7 @@ Feature: Lua DSL Validation
   Given a Lua DSL file "examples/04-basics-simple-agent.tac"
   When I run "tactus validate examples/04-basics-simple-agent.tac"
   Then the command should succeed
-  And the output should show "lua format"
+  And the output should show "is valid"
   And the output should display procedure information
 
   Scenario: CLI validation shows helpful error messages
