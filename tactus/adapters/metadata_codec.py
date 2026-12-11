@@ -76,6 +76,7 @@ def encode_procedure_metadata(metadata: ProcedureMetadata) -> Dict[str, Any]:
         "agent_histories": _encode_value(metadata.agent_histories),
         "status": metadata.status,
         "waiting_on_message_id": metadata.waiting_on_message_id,
+        "paused_procedure_source": dict(metadata.paused_procedure_source),
     }
 
 
@@ -89,4 +90,5 @@ def decode_procedure_metadata(document: Dict[str, Any]) -> ProcedureMetadata:
         agent_histories=_decode_value(document.get("agent_histories", {})),
         status=document.get("status", "RUNNING"),
         waiting_on_message_id=document.get("waiting_on_message_id"),
+        paused_procedure_source=dict(document.get("paused_procedure_source") or {}),
     )

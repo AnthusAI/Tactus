@@ -145,6 +145,7 @@ class FileStorage:
             agent_histories=data.get("agent_histories", {}),
             status=data.get("status", "RUNNING"),
             waiting_on_message_id=data.get("waiting_on_message_id"),
+            paused_procedure_source=dict(data.get("paused_procedure_source") or {}),
         )
 
     def _serialize_result(self, result: Any) -> Any:
@@ -187,6 +188,7 @@ class FileStorage:
             "agent_histories": metadata.agent_histories,
             "status": metadata.status,
             "waiting_on_message_id": metadata.waiting_on_message_id,
+            "paused_procedure_source": dict(metadata.paused_procedure_source),
         }
 
         self._write_file(procedure_id, data)

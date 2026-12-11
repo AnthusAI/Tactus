@@ -3,23 +3,43 @@
   "title": "A host can run a short-run session from procedure source it loads itself",
   "description": "As a host that stores procedures as data and loads the published version at run time (Papyrus does), I want ShortRunHost and the AgentCore runtime app to take procedure source and a version label, not only a file path packaged with the code, so that I can use Tactus sessions without baking each procedure into an image.\n\nToday ShortRunHost.__init__ takes procedure_path and reads the file once (tactus/session/short_run_host.py).\n\nAcceptance:\n- ShortRunHost accepts source text with a procedure id and a version label, per call, as well as a path.\n- A paused run records the version label and a hash of the source it started on. Resuming it with different source fails closed with an error naming both versions, unless the host passes an explicit accept option. A finished run places no such limit on the next run of the session.\n- The session's State, agent history and policy history are keyed by session id, not by file name, so one session can run successive versions of a procedure.\n- Specifications cover: same session across two versions; a pause followed by a version change; the accept option.\n- docs/REACTIVE_AGENTS.md shows the call.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "27550ad9-f014-4145-bf4e-231b1a5d6a0f",
+      "author": "unknown",
+      "text": "ShortRunHost part done on a branch: ProcedureSource (procedure id, version label, source text) per call, host may be created without a path; a paused run records the id, label and source hash in ProcedureMetadata.paused_procedure_source (file, DynamoDB and AgentCore Memory storages) and refuses different source with an error naming both versions unless accept_changed_procedure_version=True; a finished run clears it. Tests: tests/session/test_short_run_procedure_source.py (12). Docs: REACTIVE_AGENTS.md. Still to do for this story: the AgentCore runtime app and ProcedureInvocationHandler take a resolver for source instead of TACTUS_PROCEDURE_PATH.",
+      "created_at": "2026-12-11T22:02:37.848468Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fd6d7ba7-75bd-4905-bb36-d12a723e2ca2",
+      "author": "unknown",
+      "text": "ShortRunHost part done on a branch: ProcedureSource (procedure id, version label, source text) per call; the host may be created without a path. A paused run records the id, label and source hash in ProcedureMetadata.paused_procedure_source (file, DynamoDB and AgentCore Memory storages) and refuses different source with an error naming both versions unless accept_changed_procedure_version=True; a finished run clears it. Tests: tests/session/test_short_run_procedure_source.py (12). Docs: REACTIVE_AGENTS.md. Still to do for this story: the AgentCore runtime app and ProcedureInvocationHandler take a resolver for source instead of TACTUS_PROCEDURE_PATH.",
+      "created_at": "2026-12-11T22:02:45.491850Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
+    }
+  ],
   "created_at": "2026-12-11T21:33:49.671766Z",
-  "updated_at": "2026-12-11T21:34:04.268254Z",
+  "updated_at": "2026-12-11T22:02:45.501379Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-fable-5-2",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
