@@ -546,6 +546,39 @@ def _print_available_tasks(
     )
 
 
+PAUSED_FOR_HUMAN_EXIT_CODE = 75
+
+
+def _exit_paused_for_human(
+    console: Console,
+    *,
+    control_handler: Any,
+    command_line_run: Any,
+    pending_message_id: str | None,
+) -> None:
+    """Print which request is waiting and how to answer it, then exit with code 75."""
+    pending_request = getattr(control_handler, "last_pending_request", None)
+    run_label = command_line_run.run_id if command_line_run is not None else "<run id>"
+    request_label = pending_message_id or "a Human request"
+    if pending_request is not None:
+        if command_line_run is not None:
+            command_line_run.note_waiting_request(pending_request)
+        request_type = getattr(pending_request.request_type, "value", pending_request.request_type)
+        request_label = (
+            f"{request_type} request {pending_request.request_id} ({pending_request.message!r})"
+        )
+    console.print(
+        f"Paused: waiting for a human answer to {request_label}. Run id: {run_label}. "
+        f"Answer and continue with: tactus resume {run_label} --answer <value>  "
+        f"(or tactus resume {run_label} on a terminal, or tactus resume {run_label} "
+        f"--wait-for-human and answer it with tactus control). Exit code "
+        f"{PAUSED_FOR_HUMAN_EXIT_CODE} means paused, not failed.",
+        highlight=False,
+        markup=False,
+    )
+    raise typer.Exit(PAUSED_FOR_HUMAN_EXIT_CODE)
+
+
 def _print_waiting_for_human(console: Console, *, pending_message_id: str | None) -> None:
     console.print("\n[yellow]Procedure paused - waiting for human response[/yellow]")
     if pending_message_id:
@@ -826,6 +859,16 @@ def run(
         help=(
             "Load saved checkpoint or policy history files whose signature does not match "
             "(they were edited outside Tactus or signed under another integrity key)."
+        ),
+    ),
+    wait_for_human: Optional[bool] = typer.Option(
+        None,
+        "--wait-for-human/--no-wait-for-human",
+        help=(
+            "Where a Human request is answered. --wait-for-human waits inside this process "
+            "(default on an interactive terminal); --no-wait-for-human pauses the run, saves "
+            "it and exits with code 75 (default when there is no terminal: CI, cron, pipes). "
+            "Config key: wait_for_human."
         ),
     ),
     reactive: bool = typer.Option(
@@ -1261,19 +1304,27 @@ def run(
     from tactus.adapters.channels.cli import CLIControlChannel
     from tactus.adapters.control_loop import ControlLoopHandler, ControlLoopHITLAdapter
 
-    # Load default channels (CLI if tty, IPC always)
-    # Then add CLI with custom console if not already present
+    from tactus.adapters.channels import should_wait_for_human_in_place
+
+    explicit_wait_for_human = (
+        wait_for_human if isinstance(wait_for_human, bool) else merged_config.get("wait_for_human")
+    )
+    waits_for_human_in_place = should_wait_for_human_in_place(
+        explicit_wait_for_human if isinstance(explicit_wait_for_human, bool) else None
+    )
+
     channels = load_default_channels(
         procedure_id=procedure_id,
         console=console,
         transcript_mode=transcript_mode,
+        include_terminal_channel=waits_for_human_in_place,
     )
 
-    # If CLI channel not already loaded (because not tty), add it with custom console
-    if not any(c.channel_id == "cli" for c in channels):
-        channels.insert(0, CLIControlChannel(console=console, transcript_mode=transcript_mode))
-
-    control_handler = ControlLoopHandler(channels=channels, storage=storage_backend)
+    control_handler = ControlLoopHandler(
+        channels=channels,
+        storage=storage_backend,
+        wait_for_human_in_place=waits_for_human_in_place,
+    )
     hitl_handler = ControlLoopHITLAdapter(control_handler)
 
     from tactus.policy.operator_policy_sources import (
@@ -1492,6 +1543,16 @@ def run(
                         show_example_when_empty=True,
                     )
                     return
+                if not waits_for_human_in_place and (
+                    isinstance(e, ProcedureWaitingForHuman)
+                    or isinstance(e.__cause__, ProcedureWaitingForHuman)
+                ):
+                    _exit_paused_for_human(
+                        console,
+                        control_handler=control_handler,
+                        command_line_run=command_line_run,
+                        pending_message_id=getattr(e, "pending_message_id", None),
+                    )
                 if isinstance(e, ProcedureWaitingForHuman):
                     # Direct exception
                     _print_waiting_for_human(console, pending_message_id=e.pending_message_id)
@@ -1505,6 +1566,14 @@ def run(
                 else:
                     # Re-raise other exceptions
                     raise
+
+        if result.get("status") == "WAITING_FOR_HUMAN" and not waits_for_human_in_place:
+            _exit_paused_for_human(
+                console,
+                control_handler=control_handler,
+                command_line_run=command_line_run,
+                pending_message_id=result.get("pending_message_id"),
+            )
 
         if result.get("status") == "WAITING_FOR_TIME":
             _print_waiting_for_time(

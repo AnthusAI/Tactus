@@ -194,6 +194,7 @@ def test_run_waiting_for_human(tmp_path, monkeypatch):
         log_format="rich",
         auto_deps=False,
         no_deps=False,
+        wait_for_human=True,
     )
 
 
@@ -1603,30 +1604,37 @@ def test_run_execution_error(tmp_path, monkeypatch):
         )
 
 
-def test_run_inserts_cli_channel_when_missing(tmp_path, monkeypatch):
+def test_run_asks_for_the_terminal_channel_only_when_it_waits_for_a_person(tmp_path, monkeypatch):
     workflow = tmp_path / "workflow.tac"
     workflow.write_text("print('hi')")
 
     _patch_runtime_dependencies(monkeypatch)
+    requested_terminal_channel = []
+
+    def recording_channel_loader(**kwargs):
+        requested_terminal_channel.append(kwargs.get("include_terminal_channel"))
+        return []
+
+    monkeypatch.setattr("tactus.adapters.channels.load_default_channels", recording_channel_loader)
     monkeypatch.setattr(cli_app.console, "print", lambda *_args, **_kwargs: None)
 
     DummyRuntime.next_exception = None
-    cli_app.run(
-        workflow,
-        sandbox=False,
-        storage="memory",
-        param=None,
-        mock_all=False,
-        real_all=False,
-        mock=None,
-        real=None,
-        log_level=None,
-        log_format="rich",
-    )
+    for wait_for_human in (True, False):
+        cli_app.run(
+            workflow,
+            sandbox=False,
+            storage="memory",
+            param=None,
+            mock_all=False,
+            real_all=False,
+            mock=None,
+            real=None,
+            log_level=None,
+            log_format="rich",
+            wait_for_human=wait_for_human,
+        )
 
-    channels = DummyControlLoopHandler.last_channels
-    assert channels
-    assert any(isinstance(channel, DummyCLIControlChannel) for channel in channels)
+    assert requested_terminal_channel == [True, False]
 
 
 def test_run_respects_existing_cli_channel(tmp_path, monkeypatch):
@@ -1997,4 +2005,5 @@ def test_run_waiting_for_human_cause(tmp_path, monkeypatch):
         real=None,
         log_level=None,
         log_format="rich",
+        wait_for_human=True,
     )

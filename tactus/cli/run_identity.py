@@ -217,6 +217,7 @@ class CommandLineRun:
     saves_runs: bool
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     concluded: bool = False
+    waiting_request: Optional[dict[str, Any]] = None
 
     @property
     def run_id(self) -> str:
@@ -233,6 +234,7 @@ class CommandLineRun:
         result: Any = None,
         error: Optional[str] = None,
         end_time: Optional[datetime] = None,
+        waiting_request: Optional[dict[str, Any]] = None,
     ) -> None:
         if not self.saves_runs:
             return
@@ -258,6 +260,7 @@ class CommandLineRun:
                 source_hash=self.source_hash,
                 result=json_safe(result),
                 error=error,
+                waiting_request=waiting_request,
             )
         )
 
@@ -275,7 +278,11 @@ class CommandLineRun:
             return STATUS_FAILED
         self.concluded = True
         result_succeeded = isinstance(result, dict) and result.get("success") is True
-        result_failed = isinstance(result, dict) and result.get("success") is False
+        result_failed = (
+            isinstance(result, dict)
+            and result.get("success") is False
+            and result.get("status") != "WAITING_FOR_HUMAN"
+        )
         if failed_with_exception or result_failed:
             status = STATUS_FAILED
         elif result_succeeded and result.get("status") not in {
@@ -312,8 +319,16 @@ class CommandLineRun:
             result=result.get("result") if result_succeeded else None,
             error=error_text,
             end_time=datetime.now(timezone.utc) if status != STATUS_PAUSED else None,
+            waiting_request=self.waiting_request if status == STATUS_PAUSED else None,
         )
         return status
+
+    def note_waiting_request(self, control_request: Any) -> None:
+        self.waiting_request = {
+            "request_id": control_request.request_id,
+            "request_type": getattr(control_request.request_type, "value", control_request.request_type),
+            "message": control_request.message,
+        }
 
     def closing_lines(self, status: str) -> list[str]:
         lines = [f"Run id: {self.run_id}"]
