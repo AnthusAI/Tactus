@@ -10,9 +10,17 @@
   "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "121dc374-e895-47af-b274-91da1cb4ab9a",
+      "author": "unknown",
+      "text": "Also from the deployed-host run 2026-12-11: on replay the durable Lambda log prints 'Human approval requested' a second time though nothing is requested again; the AgentCore runtime logs only warnings, so a decision's provider request is not visible there; the Tactus-examples durable CDK stack has no option for a Typesafe secret (runtime now supports TACTUS_TYPESAFE_KEY_SECRET_ID).",
+      "created_at": "2026-12-11T15:52:13.784928Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T14:43:29.910875Z",
-  "updated_at": "2026-12-11T14:43:29.911615Z",
+  "updated_at": "2026-12-11T15:52:13.792431Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

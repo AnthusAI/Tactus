@@ -398,6 +398,8 @@ A paused durable execution is pinned to the function version that started it, so
 
 Set `TACTUS_MODEL_KEY_SECRET_ID` to the name of a secret whose plain-text value is the OpenAI key. The handler reads it once per cold start into `OPENAI_API_KEY`, so the key is not in the function configuration. Grant the function role `secretsmanager:GetSecretValue` on that secret.
 
+A `Decision` with `provider = "typesafe"` needs a Typesafe key instead. Set `TACTUS_TYPESAFE_KEY_SECRET_ID` to the name of a secret holding it; the handler reads it the same way into `TYPESAFE_API_KEY`. A decision with `provider = "openai"` uses the OpenAI key above.
+
 ## Installing
 
 Tactus does not depend on AWS. The durable execution SDK is an optional extra:
