@@ -22,6 +22,8 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/UPGRADING.md` (changes that can break a working procedure, and what to do about each)
   - `docs/TRUST_MODEL.md` (who is trusted, what procedure code can reach with and without Docker, what each layer promises)
   - `docs/THREAT_MODEL.md` (threats, controls, the risk register and the red-team exercise list)
+- Durable runs:
+  - `docs/RESUMING_RUNS.md` (run ids, `tactus runs`, `tactus resume`, `--fresh`, traces, and the replay rule)
 - Policy:
   - `docs/POLICY.md` (Dogwood policy on every agent-caused action, author and operator layers)
   - `docs/POLICY_VOCABULARY.md` (design note: the names policies are written against)

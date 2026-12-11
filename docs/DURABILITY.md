@@ -6,6 +6,9 @@ canonical, current syntax (including the Model primitive call pattern), see:
 - `docs/model-primitive.md`
 - `llms.txt`
 
+To resume a run from the command line and for the replay rule, see
+[Resuming a run](RESUMING_RUNS.md).
+
 To run a procedure as an AWS Lambda durable function, see
 [Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
 

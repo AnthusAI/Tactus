@@ -546,5 +546,21 @@ class ExecutionRun(BaseModel):
     breakpoints: list[Breakpoint] = Field(
         default_factory=list, description="Breakpoints for this run"
     )
+    procedure_id: Optional[str] = Field(
+        default=None,
+        description="Storage key of the procedure this run saved its steps under",
+    )
+    task_name: Optional[str] = Field(default=None, description="Task the run was started with")
+    inputs: Dict[str, Any] = Field(
+        default_factory=dict, description="Parsed input values the run was started with"
+    )
+    input_hash: Optional[str] = Field(
+        default=None, description="Hash of the task and inputs, compared before a run resumes"
+    )
+    source_hash: Optional[str] = Field(
+        default=None, description="Hash of the .tac source, compared before a run resumes"
+    )
+    result: Any = Field(default=None, description="Result the run returned, once it completed")
+    error: Optional[str] = Field(default=None, description="Why the run failed")
 
     model_config = {"arbitrary_types_allowed": True}
