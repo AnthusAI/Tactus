@@ -168,6 +168,10 @@ Tool input fields keep their declared types:
 
 Where a field has no more specific type, a text value reaches the policy as it is and any other value as its JSON text, so `{a = 1}` reads as `{"a": 1}`.
 
+**An omitted number reads as 0.** A tool call that leaves out an optional `field.number` is checked as `0`, so a rule such as `context.input.amount.greaterThan(decimal("100.0"))` does not match it. If a tool can act on a whole order when the amount is omitted, either make the field `required = true` or write a rule that also covers the omitted case.
+
+**Rules see a call's input, not what an earlier tool returned.** Tool results are not declared to the policy, so a rule cannot say "deny the refund when the order lookup said the order is final sale". Two workarounds: make the fact a field of the call (the procedure or the agent's instructions pass `final_sale` into `refund`, and the rule tests `context.input.final_sale`), or check the fact in the tool's own code and return an error.
+
 An optional field the agent leaves out reads as empty: `""` for strings, `0` for numbers, `false` for booleans and an empty set for arrays. Dogwood needs every declared field to have a value, so Tactus fills these in for the policy; the tool itself still receives only what the agent sent.
 
 An agent call that passes an argument the tool does not declare is denied, because the policy cannot reason about a field it has never seen. The agent sees `Denied by policy (author: input field "cc" is not declared by the tool)`.
@@ -878,7 +882,9 @@ This catches everything a run would catch at start: syntax errors, actions the p
 tactus policy schema examples/82-policy-approvals-and-limits.tac
 ```
 
-This prints the Dogwood action schema Tactus builds for the procedure: every action, its groups, and the `input` and `output` fields a rule can use. It is the quickest way to find an MCP tool's exact name or the type of a tool's field.
+This prints the Dogwood action schema Tactus builds for the procedure: every action, its groups, and the `input` and `output` fields a rule can use. It is the quickest way to find an MCP tool's exact name or the type of a tool's field. A procedure with no `Policy` block and no operator policy has nothing to show: give it a baseline policy file with `--policy baseline.dw`, even one permit, to see the actions.
+
+**A model may decline on its own.** A well-behaved model often refuses an out-of-limit request before the policy ever sees it, which hides whether your rule works. Test rules with mock specs that force the tool call, not with a live model.
 
 ### Read a policy back in plain English
 
