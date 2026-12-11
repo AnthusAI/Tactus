@@ -40,8 +40,12 @@ collect_ignore = (
 
 
 @pytest.fixture(scope="session")
-def session_integrity_key_directory(tmp_path_factory):
-    return tmp_path_factory.mktemp("integrity-key")
+def session_integrity_key_directory():
+    import tempfile
+
+    stable_directory = Path(tempfile.gettempdir()) / f"tactus-test-integrity-{os.getuid()}"
+    stable_directory.mkdir(mode=0o700, exist_ok=True)
+    return stable_directory
 
 
 @pytest.fixture(autouse=True)
