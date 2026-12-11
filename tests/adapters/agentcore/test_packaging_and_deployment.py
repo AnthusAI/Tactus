@@ -939,3 +939,29 @@ def test_pausing_and_resuming_updates_the_tick_schedule_state():
     assert scheduler.updated["State"] == "DISABLED"
     assert scheduler.updated["ScheduleExpression"] == "rate(5 minutes)"
     assert "Arn" not in scheduler.updated and "CreationDate" not in scheduler.updated
+
+
+def test_default_requirement_follows_a_git_installed_tactus(monkeypatch):
+    from tactus.adapters.agentcore import packaging
+
+    monkeypatch.setattr(
+        packaging,
+        "installed_distribution_direct_url_document",
+        lambda: {
+            "url": "https://github.com/AnthusAI/Tactus.git",
+            "vcs_info": {"vcs": "git", "commit_id": "abc123"},
+        },
+    )
+    assert packaging.default_tactus_requirement() == (
+        "tactus[agentcore] @ git+https://github.com/AnthusAI/Tactus.git@abc123"
+    )
+
+
+def test_default_requirement_is_the_release_for_a_regular_install(monkeypatch):
+    from tactus.adapters.agentcore import packaging
+
+    monkeypatch.setattr(packaging, "installed_distribution_direct_url_document", lambda: None)
+    assert (
+        packaging.default_tactus_requirement()
+        == f"tactus[agentcore]=={packaging.tactus.__version__}"
+    )

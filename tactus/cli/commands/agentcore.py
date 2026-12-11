@@ -41,7 +41,7 @@ def package_command(
     tactus_requirement: Optional[str] = typer.Option(
         None,
         "--tactus",
-        help="pip requirement for Tactus, such as a wheel path. Default: a wheel built from the checkout Tactus runs from, or the installed release.",
+        help="pip requirement for Tactus, such as a wheel path. Default: a wheel built from the checkout Tactus runs from, the git URL and commit Tactus was installed from, or the installed release.",
     ),
     operator_policy: Optional[Path] = typer.Option(
         None,
