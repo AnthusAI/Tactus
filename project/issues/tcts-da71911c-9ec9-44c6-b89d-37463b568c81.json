@@ -3,7 +3,7 @@
   "title": "AgentCore package: host requirements, entry point, manylinux 2_28 and size limits",
   "description": "tactus agentcore package gains --requirement, --entry-point module:attribute, --manylinux and checks the zip against AgentCore's 250 MB / 750 MB direct-code limits, so a host application (Papyrus) can package its own tools and BedrockAgentCoreApp around Tactus.",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -12,9 +12,14 @@
   "dependencies": [],
   "comments": [],
   "created_at": "2026-12-11T00:28:27.067579Z",
-  "updated_at": "2026-12-11T00:28:27.070009Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T00:28:48.320315Z",
+  "closed_at": "2026-12-11T00:28:48.319918Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
-  "custom": {}
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "Claude Fable 5.2",
+    "name": "Papyrus project thread"
+  }
 }
