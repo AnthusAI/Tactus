@@ -80,7 +80,7 @@ name = Decision {
 }
 ```
 
-The name on the left is the decision's name. Mocks, specifications and policy rules all refer to it by that name. `Decision "name" { ... }` is the same thing written with the name as a string.
+The name on the left is the decision's name. Mocks, specifications and policy rules all refer to it by that name. `Decision "name" { ... }` declares the same thing with the name as a string; fetch it where it is used with `local name = Decision("name")`.
 
 `provider` and `model` can be left out of the block when the configuration sets defaults (see [Configuration](#configuration)). Pin a dated model version in the block for anything in production, because thresholds are tuned against one model's calibration.
 
@@ -329,7 +329,7 @@ Scenario: An unsure check is not a pass
 | `Then the decision "D" should not be asked` | No call was made |
 | `Then the answer "Q" of decision "D" should be V` | With a string: the verdict, choice or level. With a number: the probability or score |
 
-`tactus run` also uses a decision's mock when the file declares one, like any other mock; the tell is `last_call().model == "mock"` and zero tokens. To ask the real provider from a file that declares a mock, run `tactus run procedure.tac --real triage` (one decision) or `--real-all`.
+`tactus run` also uses a decision's mock when the file declares one, like any other mock; the tell is `last_call().model == "mock"`, with zero tokens and a `request_count` of 0. To ask the real provider from a file that declares a mock, run `tactus run procedure.tac --real triage` (one decision) or `--real-all`.
 
 Mocks test your procedure's logic around the answers. They do not test the questions. To see how a real model answers your questions, run the procedure with a key.
 
@@ -345,7 +345,7 @@ forbid (principal, action in Tactus::Action::"Decision", resource)
 when temporal { formerly within 1h Tactus::Action::"escalate"::response{} };
 ```
 
-The request a rule sees carries `input.provider`, `input.model` and `input.question_count`. A rule on the `"Model"` group, such as an operator's limit on model providers, applies to decisions as well as agents.
+A rule that names one decision can read `context.input.provider`, `context.input.model` and `context.input.question_count`. A rule on a group cannot read the input, because the group's members have different inputs. A rule on the `"Model"` group, such as an operator's limit on model providers, applies to decisions as well as agents.
 
 **Policy records the answers, and rules can require them.** This is the main use: an action that is only allowed after a decision passed.
 

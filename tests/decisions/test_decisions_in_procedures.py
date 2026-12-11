@@ -125,3 +125,16 @@ def test_validation_reports_a_malformed_decision_before_anything_runs(
 
     assert errors, "expected validation to fail"
     assert any(expected_error in error for error in errors), errors
+
+
+def test_a_name_kept_real_ignores_a_mock_registered_afterwards() -> None:
+    from tactus.core.mocking import MockManager
+
+    mock_manager = MockManager()
+    mock_manager.keep_real("triage")
+    mock_manager.register_mock("triage", {"output": {"wants_refund": 0.9}})
+    mock_manager.enable_mock("triage")
+
+    assert mock_manager.get_mock_response("triage", {"evidence": "anything"}) is None
+    mock_manager.register_mock("other", {"output": {"wants_refund": 0.9}})
+    assert mock_manager.get_mock_response("other", {}) == {"wants_refund": 0.9}
