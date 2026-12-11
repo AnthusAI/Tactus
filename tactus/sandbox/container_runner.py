@@ -6,6 +6,7 @@ and collecting results via stdio communication.
 """
 
 import asyncio
+import secrets
 import json
 import logging
 import os
@@ -592,7 +593,9 @@ class ContainerRunner:
                 if llm_backend_config:
                     openai_key = llm_backend_config.get("openai_api_key")
 
+                broker_access_token = secrets.token_urlsafe(32)
                 broker_server = TcpBrokerServer(
+                    access_token=broker_access_token,
                     host=self.config.broker_bind_host,
                     port=self.config.broker_port,
                     ssl_context=ssl_context,
@@ -610,7 +613,8 @@ class ContainerRunner:
                 broker_env = {
                     "TACTUS_BROKER_SOCKET": (
                         f"{scheme}://{self.config.broker_host}:" f"{broker_server.bound_port}"
-                    )
+                    ),
+                    "TACTUS_BROKER_TOKEN": broker_access_token,
                 }
             else:
                 raise SandboxError(

@@ -6,6 +6,7 @@ by the runtime container.
 """
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -396,6 +397,17 @@ class _BaseBrokerServer:
         self._event_handler = event_handler
         self._control_handler = control_handler
         self._policy_handler = policy_handler
+        self.access_token: Optional[str] = None
+
+    def _presented_token_is_acceptable(self, request_payload: dict[str, Any]) -> bool:
+        if self.access_token is None:
+            return True
+        presented_token = request_payload.get("token")
+        if not isinstance(presented_token, str):
+            return False
+        return hmac.compare_digest(
+            presented_token.encode("utf-8"), self.access_token.encode("utf-8")
+        )
 
     async def start(self) -> None:
         raise NotImplementedError
@@ -465,6 +477,19 @@ class _BaseBrokerServer:
         try:
             # Use length-prefixed protocol to handle arbitrarily large messages
             request_payload = await read_message_anyio(buffered_stream)
+            if not self._presented_token_is_acceptable(request_payload):
+                await _write_event_anyio(
+                    byte_stream,
+                    {
+                        "id": request_payload.get("id") or "",
+                        "event": "error",
+                        "error": {
+                            "type": "Unauthorized",
+                            "message": "Missing or wrong broker access token",
+                        },
+                    },
+                )
+                return
             request_id = request_payload.get("id")
             request_method = request_payload.get("method")
             request_params = request_payload.get("params") or {}
@@ -2045,6 +2070,7 @@ class TcpBrokerServer(_BaseBrokerServer):
         event_handler: Optional[Callable[[dict[str, Any]], None]] = None,
         control_handler: Optional[Callable[[dict], Awaitable[dict]]] = None,
         policy_handler: Optional[Callable[[dict], dict]] = None,
+        access_token: Optional[str] = None,
     ):
         super().__init__(
             openai_backend=openai_backend,
@@ -2055,6 +2081,7 @@ class TcpBrokerServer(_BaseBrokerServer):
             control_handler=control_handler,
             policy_handler=policy_handler,
         )
+        self.access_token = access_token
         self.host = host
         self.port = port
         self.ssl_context = ssl_context
