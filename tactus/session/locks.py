@@ -8,6 +8,9 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
+from tactus.adapters.storage_identifiers import validate_storage_identifier
+from tactus.adapters.tenant_scope import resolve_tenant_scope, scoped_partition_prefix
+
 CONDITIONAL_CHECK_FAILED_CODE = "ConditionalCheckFailedException"
 SESSION_LOCK_PARTITION_KEY_ATTRIBUTE_NAME = "inbox_id"
 SESSION_LOCK_SORT_KEY_ATTRIBUTE_NAME = "record_key"
@@ -62,8 +65,11 @@ class DynamoDbSessionLock:
         poll_seconds: float = 0.5,
         clock: Callable[[], float] = time.time,
         sleep: Callable[[float], None] = time.sleep,
+        tenant_scope: Optional[str] = None,
     ):
         self._table = table
+        self._tenant_scope = resolve_tenant_scope(tenant_scope, "DynamoDbSessionLock")
+        self._partition_prefix = scoped_partition_prefix(self._tenant_scope, "session-lock")
         self._lease_seconds = lease_seconds
         self._maximum_wait_seconds = maximum_wait_seconds
         self._poll_seconds = poll_seconds
@@ -71,8 +77,10 @@ class DynamoDbSessionLock:
         self._sleep = sleep
 
     def _key(self, session_id: str) -> dict:
+        if self._tenant_scope is not None:
+            validate_storage_identifier(session_id, "session id")
         return {
-            SESSION_LOCK_PARTITION_KEY_ATTRIBUTE_NAME: f"session-lock#{session_id}",
+            SESSION_LOCK_PARTITION_KEY_ATTRIBUTE_NAME: f"{self._partition_prefix}{session_id}",
             SESSION_LOCK_SORT_KEY_ATTRIBUTE_NAME: "lease",
         }
 

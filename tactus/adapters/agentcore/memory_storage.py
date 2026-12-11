@@ -27,12 +27,14 @@ from tactus.adapters.agentcore.metadata_codec import (
     decode_procedure_metadata,
     encode_procedure_metadata,
 )
+from tactus.adapters.tenant_scope import resolve_tenant_scope
 from tactus.protocols.models import ProcedureMetadata
 
 AGENTCORE_JSON_PAYLOAD_LIMIT_BYTES = 102_400
 SNAPSHOT_CHUNK_CHARACTER_BUDGET = 60_000
 LIST_EVENTS_PAGE_SIZE = 100
 MAXIMUM_SESSION_IDENTIFIER_LENGTH = 100
+ACTOR_SAFE_SCOPE_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 RECORD_TYPE_METADATA_KEY = "record_type"
 SNAPSHOT_RECORD_TYPE = "snapshot_chunk"
@@ -87,6 +89,9 @@ def _json_payload(content: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 class AgentCoreMemoryStorage:
+    """With a tenant scope the AgentCore actor id becomes `<actor_id>-tenant-<scope>`, and
+    AgentCore keeps events per actor and session, so scopes never share a session."""
+
     def __init__(
         self,
         memory_id: str,
@@ -94,7 +99,18 @@ class AgentCoreMemoryStorage:
         actor_id: str = "tactus",
         client: Optional[Any] = None,
         region_name: Optional[str] = None,
+        tenant_scope: Optional[str] = None,
+        require_tenant_scope: bool = False,
     ):
+        resolved_scope = resolve_tenant_scope(
+            tenant_scope, "AgentCoreMemoryStorage", require_tenant_scope
+        )
+        if resolved_scope is not None:
+            if not ACTOR_SAFE_SCOPE_PATTERN.fullmatch(resolved_scope):
+                raise AgentCoreMemoryStorageError(
+                    "an AgentCore tenant scope may contain only letters, digits, '_' and '-'"
+                )
+            actor_id = f"{actor_id}-tenant-{resolved_scope}"
         if client is None:
             import boto3
 
