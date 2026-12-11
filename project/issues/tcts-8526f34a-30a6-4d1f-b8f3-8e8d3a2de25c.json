@@ -3,17 +3,39 @@
   "title": "An undefined Gherkin step fails the scenario with no reason shown",
   "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "2df0d672-2c94-47c8-9827-ff14e9dcf8ce",
+      "author": "unknown",
+      "text": "Implemented on branch claude/project-thread-9hhkje-validate: static parse-tree mistake checks, truthful validate report, doctor, missing-key text, failed-run summary, test exit leak.",
+      "created_at": "2026-12-11T12:42:06.099276Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "a580b061-2c0d-4e46-80f9-791610dfb45f",
+      "author": "unknown",
+      "text": "The undefined-step reason was already shown on develop (commit 56db1ed); this branch fixes the remaining 'Error: 1' leak at the end of tactus test (typer.Exit swallowed by except Exception).",
+      "created_at": "2026-12-11T12:42:08.280078Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "59737bae-62ed-46a1-aedc-506db07361d7",
+      "author": "unknown",
+      "text": "Done in PR; see docs/VALIDATE.md and docs/DOCTOR.md",
+      "created_at": "2026-12-11T12:42:10.377634Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:16.887345Z",
-  "updated_at": "2026-12-10T19:45:16.887718Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T12:42:10.452132Z",
+  "closed_at": "2026-12-11T12:42:10.451781Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

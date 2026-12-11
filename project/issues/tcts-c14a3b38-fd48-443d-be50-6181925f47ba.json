@@ -3,17 +3,32 @@
   "title": "tactus validate on a .tac file prints 'YAML is valid' and a table of N/A",
   "description": "Found in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 3,
   "assignee": null,
   "creator": null,
   "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "daeb33f5-9895-4b9b-8161-2cdc6f0e4f5a",
+      "author": "unknown",
+      "text": "Implemented on branch claude/project-thread-9hhkje-validate: static parse-tree mistake checks, truthful validate report, doctor, missing-key text, failed-run summary, test exit leak.",
+      "created_at": "2026-12-11T12:42:05.559106Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "77fe7743-5574-4096-848f-49446d460c6c",
+      "author": "unknown",
+      "text": "Done in PR; see docs/VALIDATE.md and docs/DOCTOR.md",
+      "created_at": "2026-12-11T12:42:09.672341Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:16.436164Z",
-  "updated_at": "2026-12-10T19:45:16.436568Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T12:42:09.798240Z",
+  "closed_at": "2026-12-11T12:42:09.797645Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

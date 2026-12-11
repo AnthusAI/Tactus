@@ -17,7 +17,7 @@ Feature: BDD Specifications (Gherkin)
 
   main = Procedure "main" {
     function(input)
-  Worker()
+  worker()
   return { result = "done" }
   end
   }
@@ -44,7 +44,7 @@ Feature: BDD Specifications (Gherkin)
   
   main = Procedure "main" {
     function(input)
-  Worker()
+  worker()
   return { result = "done" }
   end
   }
@@ -79,7 +79,7 @@ Feature: BDD Specifications (Gherkin)
     function(input)
   State.set("counter", 0)
   State.set("counter", 5)
-  Worker()
+  worker()
   return { result = "done" }
   end
   }
@@ -108,7 +108,7 @@ Feature: BDD Specifications (Gherkin)
 
   main = Procedure "main" {
     function(input)
-  Worker()
+  worker()
   return { result = "done" }
   end
   }
