@@ -32,6 +32,7 @@ from tactus.cli.commands import models
 from tactus.cli.commands import agentcore as agentcore_commands
 from tactus.cli.commands import inbox as inbox_commands
 from tactus.cli.commands import durable as durable_commands
+from tactus.cli.commands import runs as run_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -683,8 +684,21 @@ def run(
     task: Optional[str] = typer.Argument(
         None, help="Optional task name (e.g., run, index, fetch:NOAA)"
     ),
-    storage: str = typer.Option("memory", help="Storage backend: memory, file"),
-    storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
+    storage: Optional[str] = typer.Option(
+        None,
+        help=(
+            "Storage backend: file (the default; keeps the run's steps and trace under "
+            ".tac/storage so it can be resumed) or memory (nothing is saved)"
+        ),
+    ),
+    storage_path: Optional[Path] = typer.Option(
+        None, help="Directory for file storage (default: .tac/storage)"
+    ),
+    fresh: bool = typer.Option(
+        False,
+        "--fresh",
+        help="Discard the saved steps of an unfinished run of this file and start a new run.",
+    ),
     openai_api_key: Optional[str] = typer.Option(
         None, envvar="OPENAI_API_KEY", help="OpenAI API key"
     ),
@@ -877,10 +891,21 @@ def run(
 
     load_dotenv_next_to_procedure(workflow_file)
 
+    if not isinstance(storage, str):
+        storage = None
+    if not isinstance(storage_path, (str, Path)):
+        storage_path = None
+
     if _coerce_bool(reactive):
         raise typer.Exit(
             _run_reactive_procedure_command(
-                workflow_file, storage, storage_path, name, events, outbound_file, policy
+                workflow_file,
+                storage or "memory",
+                storage_path,
+                name,
+                events,
+                outbound_file,
+                policy,
             )
         )
 
@@ -980,7 +1005,9 @@ def run(
             )
             context = _prompt_for_inputs(console, input_schema, context)
 
-    if session and storage == "memory":
+    if session and storage in (None, "memory"):
+        storage = "file"
+    if storage is None:
         storage = "file"
 
     # Setup storage backend
@@ -1169,6 +1196,26 @@ def run(
     # Create runtime
     procedure_id = session if session else f"cli-{workflow_file.stem}"
 
+    from tactus.cli.run_identity import begin_command_line_run
+
+    command_line_run = None
+    if not session:
+        command_line_run = begin_command_line_run(
+            storage_backend=storage_backend,
+            procedure_file=workflow_file,
+            procedure_id=procedure_id,
+            task_name=task,
+            inputs=context,
+            source_text=source_content,
+            fresh=_coerce_bool(fresh),
+            keeps_saved_steps_on_host=not use_sandbox,
+        )
+        if command_line_run.decision.refusal:
+            console.print(f"[red]Error:[/red] {command_line_run.decision.refusal}")
+            raise typer.Exit(1)
+        if command_line_run.decision.notice:
+            console.print(f"[yellow]{command_line_run.decision.notice}[/yellow]")
+
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
     from tactus.adapters.channels.cli import CLIControlChannel
@@ -1233,6 +1280,7 @@ def run(
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
         short_run_session=bool(session),
         saved_history_message_limit=session_history_limit,
+        run_id=command_line_run.run_id if command_line_run else None,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1298,6 +1346,7 @@ def run(
             f"[blue]Running procedure:[/blue] [bold]{workflow_file.name}[/bold] ({file_format} format)\n"
         )
 
+    result = None
     try:
         if use_sandbox:
             # Host-side broker reads OpenAI credentials from the host process environment.
@@ -1484,6 +1533,12 @@ def run(
             console.print_exception()
         raise typer.Exit(1)
     finally:
+        if command_line_run is not None:
+            run_status = command_line_run.conclude(
+                result, sys.exc_info()[0] not in (None, typer.Exit)
+            )
+            for closing_line in command_line_run.closing_lines(run_status):
+                console.print(f"[dim]{closing_line}[/dim]", highlight=False)
         try:
             import litellm
 
@@ -1505,6 +1560,10 @@ def run(
 
 # Sandbox subcommand group
 sandbox_app = typer.Typer(help="Manage Docker sandbox for secure procedure execution")
+app.command("runs")(run_commands.list_saved_runs)
+app.command("resume", context_settings=run_commands.RESUME_CONTEXT_SETTINGS)(
+    run_commands.resume_saved_run
+)
 app.add_typer(sandbox_app, name="sandbox")
 
 # Models subcommand group
@@ -2745,16 +2804,15 @@ def trace_list(
         None, help="Filter by status (RUNNING, COMPLETED, FAILED)"
     ),
     limit: int = typer.Option(20, help="Maximum number of runs to display"),
-    storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
+    storage_path: Optional[Path] = typer.Option(
+        None, help="Directory the runs were saved in (default: .tac/storage)"
+    ),
 ):
     """List execution traces."""
     from tactus.tracing import TraceManager
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 
@@ -2796,7 +2854,7 @@ def trace_list(
             }.get(run.status, "white")
 
             table.add_row(
-                run.run_id[:8],  # Show first 8 chars of run ID
+                run.run_id,
                 run.procedure_name,
                 f"[{status_color}]{run.status}[/{status_color}]",
                 run.start_time.strftime("%Y-%m-%d %H:%M"),
@@ -2814,7 +2872,9 @@ def trace_list(
 @app.command(name="trace-show")
 def trace_show(
     run_id: str = typer.Argument(..., help="Run ID to display"),
-    position: Optional[int] = typer.Option(None, help="Show specific checkpoint position"),
+    position: Optional[int] = typer.Option(
+        None, "--position", "--checkpoint", help="Show specific checkpoint position"
+    ),
     storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
 ):
     """Show detailed trace information."""
@@ -2823,10 +2883,7 @@ def trace_show(
     from rich.json import JSON
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 
@@ -2938,10 +2995,7 @@ def trace_export(
     from tactus.tracing import TraceManager
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 

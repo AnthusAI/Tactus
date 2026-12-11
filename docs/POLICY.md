@@ -510,7 +510,7 @@ Decisions already made are not undone. The new rules apply from the point of res
 
 ### Storage backends
 
-Both built-in storage backends keep the policy history: in-memory storage, the default for `tactus run`, keeps it for as long as the process runs, and file storage (`tactus run --storage file`) keeps it on disk next to the run's saved steps, so a run can resume in another process. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
+Both built-in storage backends keep the policy history: in-memory storage (`tactus run --storage memory`) keeps it for as long as the process runs, and file storage, the default for `tactus run`, keeps it on disk next to the run's saved steps, so a run can resume in another process. Each `tactus run` has its own run id and its own history; see [Resuming a run](RESUMING_RUNS.md). An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
 
 ```python
 def append_policy_event(self, procedure_id: str, policy_event: dict) -> None: ...
@@ -914,7 +914,7 @@ The text comes from Dogwood's own explainer. It is a fixed translation of the ru
 
 ### Replay a recorded run against a changed policy
 
-A run stored on disk keeps its policy history next to its saved steps (see [Pausing and resuming](#pausing-and-resuming)). Record one with `tactus run --storage file`. `tactus policy replay` feeds that history through the policy as it is now, using Dogwood's own replay, and reports every decision that would change:
+A run stored on disk keeps its policy history next to its saved steps (see [Pausing and resuming](#pausing-and-resuming)). Every `tactus run` records one under `.tac/storage` unless you passed `--storage memory`. `tactus policy replay` feeds that history through the policy as it is now, using Dogwood's own replay, and reports every decision that would change:
 
 ```bash
 tactus policy replay examples/82-policy-approvals-and-limits.tac

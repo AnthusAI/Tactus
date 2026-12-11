@@ -337,6 +337,14 @@ class BaseExecutionContext(ExecutionContext):
         previous_checkpoint_state = self._inside_checkpoint
         self._inside_checkpoint = True
 
+        procedure_source_line = self._line_in_procedure_source_of_running_lua_code()
+        if procedure_source_line is not None and self.current_tac_file:
+            source_info = {
+                "file": self.current_tac_file,
+                "line": procedure_source_line,
+                "function": (source_info or {}).get("function"),
+            }
+
         # Capture source location if provided
         source_location = None
         if source_info:
@@ -464,6 +472,23 @@ class BaseExecutionContext(ExecutionContext):
         self.storage.save_procedure_metadata(self.procedure_id, self.metadata)
 
         return result
+
+    def _line_in_procedure_source_of_running_lua_code(self) -> Optional[int]:
+        """The line of the .tac source that the running Lua code is on, or None when unknown."""
+        if self.lua_sandbox is None or not self.current_tac_file:
+            return None
+        try:
+            lua_runtime = self.lua_sandbox.lua
+            for stack_level in range(2, 40):
+                frame_information = lua_runtime.eval(f"debug.getinfo({stack_level}, 'Sl')")
+                if not frame_information:
+                    return None
+                current_line = frame_information["currentline"]
+                if frame_information["what"] in ("Lua", "main") and current_line > 0:
+                    return int(current_line)
+        except Exception as lookup_error:
+            logger.debug("Could not read the Lua source line: %s", lookup_error)
+        return None
 
     def _get_code_context(
         self, file_path: str, line_number: int, context_lines: int = 3
