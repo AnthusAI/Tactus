@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any, AsyncIterator, Optional, Union
 
-from tactus.broker.protocol import read_message, write_message
+from tactus.broker.protocol import PRE_AUTH_MAX_MESSAGE_SIZE, read_message, write_message
 from tactus.broker.stdio import STDIO_REQUEST_PREFIX, STDIO_TRANSPORT_VALUE
 
 logger = logging.getLogger(__name__)
@@ -124,6 +124,7 @@ async def close_stdio_transport() -> None:
 class BrokerClient:
     def __init__(self, socket_path: Union[str, Path]):
         self.socket_path = str(socket_path)
+        self._host_decides_policy: Optional[bool] = None
 
     @classmethod
     def from_environment(cls) -> Optional["BrokerClient"]:
@@ -131,6 +132,95 @@ class BrokerClient:
         if not socket_path:
             return None
         return cls(socket_path)
+
+    async def _ticket_for(self, method: str, params: dict[str, Any]) -> Optional[str]:
+        if self._host_decides_policy is False or os.environ.get(
+            "TACTUS_BROKER_REQUIRES_TICKETS"
+        ) not in ("1", "true"):
+            return None
+        from tactus.broker.tickets import arguments_hash_for
+        from tactus.policy.decision_point import PolicyDeniedError
+        from tactus.policy.host_policy_service import (
+            REQUEST_OPERATION,
+            policy_decision_from_message,
+            policy_event_to_message,
+        )
+
+        policy_message: dict[str, Any] = {
+            "operation": REQUEST_OPERATION,
+            "ticket_for": {"method": method, "arguments_hash": arguments_hash_for(method, params)},
+        }
+        policy_event = self._policy_event_for(method, params)
+        if policy_event is not None:
+            policy_message["event"] = policy_event_to_message(policy_event)
+        answer = await self.policy_request(policy_message)
+        if "ok" not in answer:
+            return None
+        if not answer.get("ok"):
+            if answer.get("error") == "this broker does not decide policy":
+                self._host_decides_policy = False
+                return None
+            raise RuntimeError(str(answer.get("error") or "the host policy refused the call"))
+        self._host_decides_policy = True
+        decision_message = answer.get("decision")
+        if not isinstance(decision_message, dict):
+            raise RuntimeError("the host policy gave no decision")
+        policy_decision = policy_decision_from_message(decision_message)
+        if not policy_decision.allowed:
+            raise PolicyDeniedError(policy_decision)
+        ticket = answer.get("ticket")
+        if not isinstance(ticket, str) or not ticket:
+            raise RuntimeError("the host policy issued no ticket")
+        return ticket
+
+    @staticmethod
+    def _policy_event_for(method: str, params: dict[str, Any]) -> Any:
+        from tactus.policy.decision_point import PolicyEvent
+        from tactus.policy.vocabulary import (
+            HOST_ACTION_GROUP,
+            HOST_CALL_ACTION,
+            MODEL_ACTION_GROUP,
+            MODEL_CALL_ACTION,
+            REQUEST_EVENT_KIND,
+            TOOL_ACTION_GROUP,
+        )
+
+        if method == "llm.chat":
+            return PolicyEvent(
+                kind=REQUEST_EVENT_KIND,
+                action_name=MODEL_CALL_ACTION,
+                agent_name="",
+                action_group=MODEL_ACTION_GROUP,
+                input_arguments={
+                    "provider": params.get("provider") or "openai",
+                    "model": params.get("model") or "",
+                },
+            )
+        if method == "tool.call":
+            return PolicyEvent(
+                kind=REQUEST_EVENT_KIND,
+                action_name=HOST_CALL_ACTION,
+                agent_name="",
+                action_group=HOST_ACTION_GROUP,
+                input_arguments={"name": params.get("name")},
+            )
+        if method == "mcp.call_tool":
+            return PolicyEvent(
+                kind=REQUEST_EVENT_KIND,
+                action_name=f"{params.get('server')}_{params.get('name')}",
+                agent_name="",
+                action_group=TOOL_ACTION_GROUP,
+                input_arguments=params.get("args") or {},
+            )
+        return None
+
+    async def _request_with_ticket(
+        self, method: str, params: dict[str, Any]
+    ) -> AsyncIterator[dict[str, Any]]:
+        ticket = await self._ticket_for(method, params)
+        ticketed_params = {**params, "ticket": ticket} if ticket else params
+        async for event_payload in self._request(method, ticketed_params):
+            yield event_payload
 
     @staticmethod
     def _request_envelope(request_id: str, method: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -183,10 +273,16 @@ class BrokerClient:
                 list(params.keys()),
             )
             try:
-                await write_message(
-                    writer,
-                    self._request_envelope(request_id, method, params),
-                )
+                request_envelope = self._request_envelope(request_id, method, params)
+                if "token" in request_envelope and (
+                    len(json.dumps(request_envelope)) > PRE_AUTH_MAX_MESSAGE_SIZE
+                ):
+                    await write_message(
+                        writer,
+                        {"id": request_id, "method": "auth", "token": request_envelope["token"]},
+                    )
+                    request_envelope.pop("token")
+                await write_message(writer, request_envelope)
             except TypeError as error:
                 logger.error("[BROKER_CLIENT] JSON serialization error: %s", error)
                 logger.error("[BROKER_CLIENT] Params: %s", params)
@@ -226,7 +322,7 @@ class BrokerClient:
             except Exception:
                 pass
 
-    def llm_chat(
+    async def llm_chat(
         self,
         *,
         provider: str,
@@ -259,7 +355,8 @@ class BrokerClient:
         if tool_choice is not None:
             request_params["tool_choice"] = tool_choice
             logger.info("[BROKER_CLIENT] Adding tool_choice=%s to params", tool_choice)
-        return self._request("llm.chat", request_params)
+        async for event_payload in self._request_with_ticket("llm.chat", request_params):
+            yield event_payload
 
     async def call_tool(self, *, name: str, args: dict[str, Any]) -> Any:
         """
@@ -272,7 +369,9 @@ class BrokerClient:
         if not isinstance(args, dict):
             raise ValueError("tool args must be an object")
 
-        async for event_payload in self._request("tool.call", {"name": name, "args": args}):
+        async for event_payload in self._request_with_ticket(
+            "tool.call", {"name": name, "args": args}
+        ):
             event_type = event_payload.get("event")
             if event_type == "done":
                 data = event_payload.get("data") or {}
@@ -287,7 +386,9 @@ class BrokerClient:
         if not isinstance(server, str) or not server:
             raise ValueError("server must be a non-empty string")
 
-        async for event_payload in self._request("mcp.list_tools", {"server": server}):
+        async for event_payload in self._request_with_ticket(
+            "mcp.list_tools", {"server": server}
+        ):
             event_type = event_payload.get("event")
             if event_type == "done":
                 data = event_payload.get("data") or {}
@@ -309,7 +410,7 @@ class BrokerClient:
         if not isinstance(args, dict):
             raise ValueError("tool args must be an object")
 
-        async for event_payload in self._request(
+        async for event_payload in self._request_with_ticket(
             "mcp.call_tool", {"server": server, "name": name, "args": args}
         ):
             event_type = event_payload.get("event")

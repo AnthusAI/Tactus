@@ -802,6 +802,16 @@ def run(
             "more variables. Applies to runs without the Docker sandbox."
         ),
     ),
+    require_command_permit: bool = typer.Option(
+        False,
+        "--require-command-permit",
+        help=(
+            "Deny tools that run programs (cli.) or Python functions (plugin.) unless an "
+            "operator policy permits them. Without this switch, a run with no policy allows "
+            "them and warns. Also settable as procedure_access.require_command_permit in the "
+            "user configuration."
+        ),
+    ),
     accept_changed_policy: bool = typer.Option(
         False,
         "--accept-changed-policy",
@@ -1304,6 +1314,7 @@ def run(
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
         accept_unverified_state=accept_unverified_state is True,
+        require_command_permit=require_command_permit is True,
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),

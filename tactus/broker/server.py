@@ -23,13 +23,23 @@ from anyio.streams.buffered import BufferedByteReceiveStream
 from anyio.streams.tls import TLSStream
 
 from tactus.broker.protocol import (
+    PRE_AUTH_MAX_MESSAGE_SIZE,
     read_message,
     read_message_anyio,
     write_message,
     write_message_anyio,
 )
 
+from tactus.broker.payload_checks import emitted_event_problem, sandboxed_control_request
+from tactus.broker.tickets import (
+    TICKETED_BROKER_METHODS,
+    BrokerTicket,
+    HostPolicyTicketGate,
+)
+
 logger = logging.getLogger(__name__)
+
+PRE_AUTH_READ_TIMEOUT_SECONDS = 10.0
 
 
 try:
@@ -56,6 +66,24 @@ async def _write_event_anyio(stream: anyio.abc.ByteStream, event: dict[str, Any]
 async def _write_event_asyncio(writer: asyncio.StreamWriter, event: dict[str, Any]) -> None:
     """Write an event using length-prefixed protocol."""
     await write_message(writer, event)
+
+
+def _usage_from_completion(completion: Any) -> dict[str, int]:
+    usage = getattr(completion, "usage", None)
+
+    def token_count(field_name: str) -> int:
+        value = (
+            usage.get(field_name) if isinstance(usage, dict) else getattr(usage, field_name, None)
+        )
+        return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+    prompt_tokens = token_count("prompt_tokens")
+    completion_tokens = token_count("completion_tokens")
+    return {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": token_count("total_tokens") or prompt_tokens + completion_tokens,
+    }
 
 
 def _flatten_exceptions(exc: BaseException) -> list[BaseException]:
@@ -373,6 +401,47 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
+class _TerminalEventObserver:
+    def __init__(self) -> None:
+        self.terminal_event: Optional[dict[str, Any]] = None
+
+    def observe_payload(self, payload_bytes: bytes) -> None:
+        if not payload_bytes.startswith(b"{"):
+            return
+        try:
+            event = json.loads(payload_bytes.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return
+        if isinstance(event, dict) and event.get("event") in ("done", "error"):
+            self.terminal_event = event
+
+
+class _ObservedByteStream:
+    def __init__(self, byte_stream: Any, observer: _TerminalEventObserver):
+        self._byte_stream = byte_stream
+        self._observer = observer
+
+    async def send(self, data: bytes) -> None:
+        self._observer.observe_payload(bytes(data))
+        await self._byte_stream.send(data)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._byte_stream, name)
+
+
+class _ObservedStreamWriter:
+    def __init__(self, writer: Any, observer: _TerminalEventObserver):
+        self._writer = writer
+        self._observer = observer
+
+    def write(self, data: bytes) -> None:
+        self._observer.observe_payload(bytes(data))
+        self._writer.write(data)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._writer, name)
+
+
 class _BaseBrokerServer:
     def __init__(
         self,
@@ -398,6 +467,9 @@ class _BaseBrokerServer:
         self._control_handler = control_handler
         self._policy_handler = policy_handler
         self.access_token: Optional[str] = None
+        self._ticket_gate = (
+            HostPolicyTicketGate(policy_handler) if policy_handler is not None else None
+        )
 
     def _presented_token_is_acceptable(self, request_payload: dict[str, Any]) -> bool:
         if self.access_token is None:
@@ -461,27 +533,66 @@ class _BaseBrokerServer:
         policy_message = params.get("message") if isinstance(params, dict) else None
         if not isinstance(policy_message, dict):
             return {"ok": False, "error": "params.message must be an object"}
-        return self._policy_handler(policy_message)
+        return self._ticket_gate.answer_policy_request(params)
+
+    def _redeem_ticket(
+        self, method: str, params: dict[str, Any]
+    ) -> tuple[Optional[dict[str, Any]], Optional[BrokerTicket]]:
+        if self._ticket_gate is None:
+            return None, None
+        return self._ticket_gate.redeem(method, params)
+
+    def _record_ticket_outcome(
+        self, ticket: Optional[BrokerTicket], observer: Optional[_TerminalEventObserver]
+    ) -> None:
+        if ticket is None or observer is None or self._ticket_gate is None:
+            return
+        self._ticket_gate.record_outcome(ticket, observer.terminal_event)
+
+    async def _read_first_request_anyio(
+        self, buffered_stream: BufferedByteReceiveStream
+    ) -> Optional[dict[str, Any]]:
+        if self.access_token is None:
+            first_payload = await read_message_anyio(buffered_stream)
+            if first_payload.get("method") == "auth":
+                return await read_message_anyio(buffered_stream)
+            return first_payload
+        with anyio.fail_after(PRE_AUTH_READ_TIMEOUT_SECONDS):
+            first_payload = await read_message_anyio(
+                buffered_stream, max_bytes=PRE_AUTH_MAX_MESSAGE_SIZE
+            )
+        if not self._presented_token_is_acceptable(first_payload):
+            return None
+        if first_payload.get("method") == "auth":
+            return await read_message_anyio(buffered_stream)
+        return first_payload
 
     async def _handle_connection(self, byte_stream: anyio.abc.ByteStream) -> None:
         # For TLS connections, wrap the stream with TLS
         # Note: TcpBrokerServer subclass can override self.ssl_context
         if hasattr(self, "ssl_context") and self.ssl_context is not None:
-            byte_stream = await TLSStream.wrap(
-                byte_stream, ssl_context=self.ssl_context, server_side=True
-            )
+            try:
+                with anyio.fail_after(PRE_AUTH_READ_TIMEOUT_SECONDS):
+                    byte_stream = await TLSStream.wrap(
+                        byte_stream, ssl_context=self.ssl_context, server_side=True
+                    )
+            except Exception:
+                logger.debug("[BROKER] TLS handshake failed or timed out", exc_info=True)
+                await byte_stream.aclose()
+                return
 
-        # Wrap the stream for buffered reading
         buffered_stream = BufferedByteReceiveStream(byte_stream)
+        ticket: Optional[BrokerTicket] = None
+        observer: Optional[_TerminalEventObserver] = None
 
         try:
             # Use length-prefixed protocol to handle arbitrarily large messages
-            request_payload = await read_message_anyio(buffered_stream)
-            if not self._presented_token_is_acceptable(request_payload):
+            request_payload = await self._read_first_request_anyio(buffered_stream)
+            if request_payload is None:
                 await _write_event_anyio(
                     byte_stream,
                     {
-                        "id": request_payload.get("id") or "",
+                        "id": "",
                         "event": "error",
                         "error": {
                             "type": "Unauthorized",
@@ -504,6 +615,17 @@ class _BaseBrokerServer:
                     },
                 )
                 return
+
+            refusal, ticket = self._redeem_ticket(request_method, request_params)
+            if refusal is not None:
+                await _write_event_anyio(
+                    byte_stream, {"id": request_id, "event": "error", "error": refusal}
+                )
+                return
+            observer: Optional[_TerminalEventObserver] = None
+            if ticket is not None:
+                observer = _TerminalEventObserver()
+                byte_stream = _ObservedByteStream(byte_stream, observer)
 
             if request_method == "events.emit":
                 await self._handle_events_emit(request_id, request_params, byte_stream)
@@ -568,6 +690,7 @@ class _BaseBrokerServer:
                     "[BROKER] Failed writing error response to AnyIO stream", exc_info=True
                 )
         finally:
+            self._record_ticket_outcome(ticket, observer)
             try:
                 await byte_stream.aclose()
             except Exception:
@@ -581,6 +704,8 @@ class _BaseBrokerServer:
 
         UDS uses asyncio's StreamReader/StreamWriter APIs, while TCP uses AnyIO streams.
         """
+        ticket: Optional[BrokerTicket] = None
+        observer: Optional[_TerminalEventObserver] = None
         try:
             request_payload = await read_message(reader)
             request_id = request_payload.get("id")
@@ -597,6 +722,16 @@ class _BaseBrokerServer:
                     },
                 )
                 return
+
+            refusal, ticket = self._redeem_ticket(request_method, request_params)
+            if refusal is not None:
+                await _write_event_asyncio(
+                    writer, {"id": request_id, "event": "error", "error": refusal}
+                )
+                return
+            if ticket is not None:
+                observer = _TerminalEventObserver()
+                writer = _ObservedStreamWriter(writer, observer)
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, writer)
@@ -657,6 +792,7 @@ class _BaseBrokerServer:
                     exc_info=True,
                 )
         finally:
+            self._record_ticket_outcome(ticket, observer)
             try:
                 writer.close()
                 await writer.wait_closed()
@@ -667,13 +803,14 @@ class _BaseBrokerServer:
         self, req_id: str, params: dict[str, Any], writer: asyncio.StreamWriter
     ) -> None:
         event_payload = params.get("event")
-        if not isinstance(event_payload, dict):
+        event_problem = emitted_event_problem(event_payload)
+        if event_problem is not None:
             await _write_event_asyncio(
                 writer,
                 {
                     "id": req_id,
                     "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
+                    "error": {"type": "BadRequest", "message": event_problem},
                 },
             )
             return
@@ -869,7 +1006,7 @@ class _BaseBrokerServer:
             # Build response data
             done_data = {
                 "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                "usage": _usage_from_completion(resp),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data
@@ -1012,13 +1149,14 @@ class _BaseBrokerServer:
         self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
     ) -> None:
         event_payload = params.get("event")
-        if not isinstance(event_payload, dict):
+        event_problem = emitted_event_problem(event_payload)
+        if event_problem is not None:
             await _write_event_anyio(
                 byte_stream,
                 {
                     "id": req_id,
                     "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
+                    "error": {"type": "BadRequest", "message": event_problem},
                 },
             )
             return
@@ -1035,14 +1173,14 @@ class _BaseBrokerServer:
         self, req_id: str, params: dict[str, Any], byte_stream: anyio.abc.ByteStream
     ) -> None:
         """Handle control.request method for HITL requests from container."""
-        request_data = params.get("request")
-        if not isinstance(request_data, dict):
+        request_data, request_problem = sandboxed_control_request(params.get("request"))
+        if request_data is None:
             await _write_event_anyio(
                 byte_stream,
                 {
                     "id": req_id,
                     "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.request must be an object"},
+                    "error": {"type": "BadRequest", "message": request_problem},
                 },
             )
             return
@@ -1270,7 +1408,7 @@ class _BaseBrokerServer:
             # Build response data
             done_data = {
                 "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                "usage": _usage_from_completion(resp),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data
@@ -1652,6 +1790,8 @@ class BrokerServer(_BaseBrokerServer):
     async def _handle_connection_asyncio(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        ticket: Optional[BrokerTicket] = None
+        observer: Optional[_TerminalEventObserver] = None
         try:
             request_payload = await read_message(reader)
             request_id = request_payload.get("id")
@@ -1670,6 +1810,17 @@ class BrokerServer(_BaseBrokerServer):
                     }
                 )
                 return
+
+            refusal, ticket = self._redeem_ticket(request_method, request_params)
+            if refusal is not None:
+                await write_event({"id": request_id, "event": "error", "error": refusal})
+                return
+            if ticket is not None:
+                observer = _TerminalEventObserver()
+                observing_writer = _ObservedStreamWriter(writer, observer)
+
+                async def write_event(event: dict[str, Any]) -> None:
+                    await write_message(observing_writer, event)
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, write_event)
@@ -1729,6 +1880,7 @@ class BrokerServer(_BaseBrokerServer):
                     exc_info=True,
                 )
         finally:
+            self._record_ticket_outcome(ticket, observer)
             try:
                 writer.close()
                 await writer.wait_closed()
@@ -1742,12 +1894,13 @@ class BrokerServer(_BaseBrokerServer):
         write_event: Callable[[dict[str, Any]], Awaitable[None]],
     ) -> None:
         event_payload = params.get("event")
-        if not isinstance(event_payload, dict):
+        event_problem = emitted_event_problem(event_payload)
+        if event_problem is not None:
             await write_event(
                 {
                     "id": req_id,
                     "event": "error",
-                    "error": {"type": "BadRequest", "message": "params.event must be an object"},
+                    "error": {"type": "BadRequest", "message": event_problem},
                 }
             )
             return
@@ -2027,7 +2180,7 @@ class BrokerServer(_BaseBrokerServer):
             # Build response data
             done_data = {
                 "text": text,
-                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                "usage": _usage_from_completion(resp),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data

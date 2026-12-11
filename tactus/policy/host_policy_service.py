@@ -11,8 +11,11 @@ outside the container.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import threading
+import time
 import uuid
 from typing import Any, Callable, Mapping, Optional
 
@@ -28,6 +31,19 @@ logger = logging.getLogger(__name__)
 INSTALL_OPERATION = "install"
 REQUEST_OPERATION = "request"
 RECORD_OUTCOME_OPERATION = "record_outcome"
+ALLOWANCE_LIFETIME_SECONDS = 60.0
+
+
+def action_key_for(session: Any, policy_event: PolicyEvent) -> tuple[Any, ...]:
+    canonical_arguments = json.dumps(
+        dict(policy_event.input_arguments or {}), sort_keys=True, separators=(",", ":"), default=str
+    )
+    return (
+        str(session),
+        policy_event.action_group,
+        policy_event.action_name,
+        hashlib.sha256(canonical_arguments.encode("utf-8")).hexdigest(),
+    )
 
 
 def policy_event_to_message(policy_event: PolicyEvent) -> dict[str, Any]:
@@ -132,6 +148,9 @@ class HostPolicyService:
         self._run_identifier_for_history = run_identifier_for_history
         self._accept_changed_policy = accept_changed_policy
         self._layered_decision_points_by_session: dict[str, Any] = {}
+        self._root_session: Optional[str] = None
+        self._unused_allowance_expiries: dict[tuple[Any, ...], list[float]] = {}
+        self._outcomes_recorded_by_broker: dict[tuple[Any, ...], int] = {}
         self._lock = threading.RLock()
 
     def handle_policy_message(self, policy_message: Mapping[str, Any]) -> dict[str, Any]:
@@ -211,6 +230,8 @@ class HostPolicyService:
             return {"ok": True, "session": None}
         session = uuid.uuid4().hex
         self._layered_decision_points_by_session[session] = layered_decision_point
+        if caller_policy_decision_point is None and self._root_session is None:
+            self._root_session = session
         governed_action_names = sorted(
             {
                 tool_declaration.name
@@ -227,13 +248,87 @@ class HostPolicyService:
         }
 
     def _request(self, policy_message: Mapping[str, Any]) -> dict[str, Any]:
+        if isinstance(policy_message.get("ticket_for"), Mapping):
+            return self._request_for_broker_ticket(policy_message)
         layered_decision_point = self._layered_decision_point_for(policy_message)
-        policy_decision = layered_decision_point.request(
-            policy_event_from_message(policy_message["event"])
-        )
+        policy_event = policy_event_from_message(policy_message["event"])
+        policy_decision = layered_decision_point.request(policy_event)
+        if policy_decision.allowed:
+            self._remember_allowance(policy_message.get("session"), policy_event)
         return {"ok": True, "decision": policy_decision_to_message(policy_decision)}
 
+    def _request_for_broker_ticket(self, policy_message: Mapping[str, Any]) -> dict[str, Any]:
+        session = policy_message.get("session") or self._root_session
+        event_message = policy_message.get("event")
+        action_name = str((event_message or {}).get("action_name") or "")
+        if session is None or not event_message:
+            return {
+                "ok": True,
+                "session": session,
+                "decision": self._allow_without_policy_message(action_name),
+            }
+        layered_decision_point = self._layered_decision_point_for({"session": session})
+        policy_event = policy_event_from_message(event_message)
+        if self._consume_allowance(session, policy_event):
+            decision_message = self._allow_without_policy_message(
+                action_name, "already decided for this action"
+            )
+        elif layered_decision_point.governs_action(
+            policy_event.action_group, policy_event.action_name
+        ):
+            decision_message = policy_decision_to_message(
+                layered_decision_point.request(policy_event)
+            )
+        else:
+            decision_message = self._allow_without_policy_message(action_name)
+        return {"ok": True, "session": session, "decision": decision_message}
+
+    @staticmethod
+    def _allow_without_policy_message(
+        action_name: str, reason: str = "no policy rule governs this action"
+    ) -> dict[str, Any]:
+        return {
+            "allowed": True,
+            "action_name": action_name,
+            "layer": "host",
+            "deciding_rule_identifiers": [],
+            "deciding_rule_descriptions": [],
+            "reason": reason,
+            "layer_decisions": [],
+        }
+
+    def _remember_allowance(self, session: Any, policy_event: PolicyEvent) -> None:
+        expiries = self._unused_allowance_expiries.setdefault(
+            action_key_for(session, policy_event), []
+        )
+        expiries.append(time.monotonic() + ALLOWANCE_LIFETIME_SECONDS)
+
+    def _consume_allowance(self, session: Any, policy_event: PolicyEvent) -> bool:
+        action_key = action_key_for(session, policy_event)
+        live_expiries = [
+            expiry
+            for expiry in self._unused_allowance_expiries.get(action_key, [])
+            if expiry > time.monotonic()
+        ]
+        if not live_expiries:
+            self._unused_allowance_expiries.pop(action_key, None)
+            return False
+        self._unused_allowance_expiries[action_key] = live_expiries[1:]
+        return True
+
     def _record_outcome(self, policy_message: Mapping[str, Any]) -> dict[str, Any]:
-        layered_decision_point = self._layered_decision_point_for(policy_message)
-        layered_decision_point.record_outcome(policy_event_from_message(policy_message["event"]))
+        session = policy_message.get("session") or self._root_session
+        if session is None and policy_message.get("recorded_by_broker"):
+            return {"ok": True}
+        layered_decision_point = self._layered_decision_point_for({"session": session})
+        policy_event = policy_event_from_message(policy_message["event"])
+        action_key = action_key_for(session, policy_event)
+        if policy_message.get("recorded_by_broker"):
+            self._outcomes_recorded_by_broker[action_key] = (
+                self._outcomes_recorded_by_broker.get(action_key, 0) + 1
+            )
+        elif self._outcomes_recorded_by_broker.get(action_key, 0) > 0:
+            self._outcomes_recorded_by_broker[action_key] -= 1
+            return {"ok": True}
+        layered_decision_point.record_outcome(policy_event)
         return {"ok": True}

@@ -294,6 +294,14 @@ sandbox:
 ```
 In this mode you must rely on infrastructure controls (K8s NetworkPolicy / security groups) so the runtime can only reach the broker.
 
+**Where the TCP/TLS broker listens.** `sandbox.broker_bind_host` is unset by default. Unset means `127.0.0.1` on macOS and Windows (Docker Desktop reaches the host's loopback through `host.docker.internal`), and on Linux the gateway address of the docker bridge network, found with `docker network inspect bridge`. If that lookup fails, Tactus logs a warning and binds `127.0.0.1`, which containers on Linux cannot reach; set `broker_bind_host` to the gateway address yourself. Setting `0.0.0.0` listens on every interface and logs a warning.
+
+**How the broker protects itself.**
+- The per-run broker token reaches the container through a private `--env-file` (mode 0600, in a private temporary directory removed shortly after the container starts), so it is not in the `docker run` arguments, `ps`, or the debug log. Logged commands hide values of secret-looking variables.
+- Before a connection authenticates, the broker reads at most 64 KB and waits at most 10 seconds. Larger requests are preceded by a small authentication frame, which the bundled client sends on its own.
+- When the host decides policy, `llm.chat`, `mcp.call_tool`, `mcp.list_tools` and `tool.call` each need a single-use ticket. The runtime asks `policy.request` first; an allow answer carries a ticket bound to the method and to a hash of the arguments, valid for 60 seconds and consumed on first use. The broker checks and consumes it, then records the outcome (including model token usage for non-streaming calls) in the host's policy history itself. Code in the container that talks to the broker directly cannot skip the policy this way.
+- `events.emit` and `control.request` payloads are shape-checked, and control prompts shown to the operator are prefixed `[Sandboxed procedure]` and tagged `metadata.origin = sandboxed_procedure`.
+
 **Resource limits:**
 ```yaml
 sandbox:
