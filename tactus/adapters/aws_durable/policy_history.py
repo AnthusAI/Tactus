@@ -27,6 +27,7 @@ from tactus.adapters.aws_durable.execution_context import (
 )
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
+from tactus.policy.decision_point import PolicyDecision, PolicyDeniedError
 from tactus.policy.durable_policy_history import (
     POLICY_FINGERPRINTS_RECORD_TYPE,
     POLICY_EVENT_RECORD_TYPE,
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 POLICY_DELTA_MARKER_KEY = "__tactus_policy_delta__"
 POLICY_DELTA_VALUE_KEY = "value"
+POLICY_DENIAL_KEY = "policy_denial"
 POLICY_FINGERPRINT_STEP_PREFIX = "policy_fingerprints"
 
 RecordedPolicyRecord = Tuple[str, Dict[str, Any]]
@@ -137,9 +139,17 @@ class DurablePolicyHistoryStorage(MemoryStorage):
 class DurablePolicyHistory:
     """Policy history of one durable invocation, tied to its runtime and storage."""
 
-    def __init__(self, scope: DurableContextScope, runtime: TactusRuntime):
+    def __init__(
+        self,
+        scope: DurableContextScope,
+        runtime: TactusRuntime,
+        on_policy_events_recorded: Optional[
+            Callable[[TactusRuntime, "DurablePolicyHistoryStorage"], None]
+        ] = None,
+    ):
         self.runtime = runtime
         self.storage = DurablePolicyHistoryStorage(scope, runtime)
+        self._on_policy_events_recorded = on_policy_events_recorded
 
     @contextlib.contextmanager
     def delta_recorder(self) -> Iterator[List[RecordedPolicyRecord]]:
@@ -169,20 +179,37 @@ class DurablePolicyHistory:
     ) -> Callable[[], Any]:
         def run_and_attach_policy_delta() -> Any:
             function_ran_flag.append(True)
+            policy_denial: Optional[Dict[str, Any]] = None
+            checkpoint_result: Any = None
             with self.delta_recorder() as delta_records:
-                checkpoint_result = function_to_run()
+                try:
+                    checkpoint_result = function_to_run()
+                except PolicyDeniedError as policy_denied_error:
+                    # A denial is a decision, not a failure: the step is saved with the denial
+                    # and the events that led to it, so that a replay restores the denied
+                    # request into the history and raises the same denial again.
+                    policy_denial = {
+                        "message": str(policy_denied_error),
+                        "action_name": policy_denied_error.policy_decision.action_name,
+                    }
             event_records = [
                 [procedure_id, policy_record]
                 for procedure_id, policy_record in delta_records
                 if policy_record.get("record_type")
                 in (POLICY_EVENT_RECORD_TYPE, POLICY_FINGERPRINTS_RECORD_TYPE)
             ]
-            if not event_records:
+            if event_records and self._on_policy_events_recorded is not None:
+                # Runs inside the step body, so only when the step really runs, never on replay.
+                self._on_policy_events_recorded(self.runtime, self.storage)
+            if not event_records and policy_denial is None:
                 return checkpoint_result
-            return {
+            saved_result: Dict[str, Any] = {
                 POLICY_DELTA_MARKER_KEY: event_records,
                 POLICY_DELTA_VALUE_KEY: checkpoint_result,
             }
+            if policy_denial is not None:
+                saved_result[POLICY_DENIAL_KEY] = policy_denial
+            return saved_result
 
         return run_and_attach_policy_delta
 
@@ -196,7 +223,24 @@ class DurablePolicyHistory:
                     for procedure_id, policy_record in saved_result[POLICY_DELTA_MARKER_KEY]
                 ]
             )
+        policy_denial = saved_result.get(POLICY_DENIAL_KEY)
+        if policy_denial is not None:
+            raise saved_policy_denial(policy_denial)
         return saved_result[POLICY_DELTA_VALUE_KEY]
+
+
+def saved_policy_denial(policy_denial: Dict[str, Any]) -> PolicyDeniedError:
+    """The PolicyDeniedError a checkpoint raised, rebuilt from its saved message."""
+    denial_message = str(policy_denial.get("message", "Denied by policy"))
+    policy_denied_error = PolicyDeniedError(
+        PolicyDecision(
+            allowed=False,
+            action_name=str(policy_denial.get("action_name", "")),
+            reason=denial_message,
+        )
+    )
+    policy_denied_error.args = (denial_message,)
+    return policy_denied_error
 
 
 class PolicyHistoryDurableExecutionContext(DurableExecutionContext):
@@ -233,11 +277,19 @@ def policy_history_runtime_configurator(
     next_runtime_configurator: Optional[
         Callable[[TactusRuntime, DurableContextScope], None]
     ] = None,
+    on_policy_events_recorded: Optional[
+        Callable[[TactusRuntime, DurablePolicyHistoryStorage], None]
+    ] = None,
 ) -> Callable[[TactusRuntime, DurableContextScope], None]:
-    """Build a runtime configurator that keeps Dogwood policy history in the durable execution."""
+    """Build a runtime configurator that keeps Dogwood policy history in the durable execution.
+
+    `on_policy_events_recorded` is called after each checkpoint that recorded policy events,
+    inside the checkpoint's step, so that a host can also keep the history outside the
+    execution (a reactive inbox carries it over to its next execution).
+    """
 
     def configure_runtime(runtime: TactusRuntime, scope: DurableContextScope) -> None:
-        policy_history = DurablePolicyHistory(scope, runtime)
+        policy_history = DurablePolicyHistory(scope, runtime, on_policy_events_recorded)
         runtime.storage_backend = policy_history.storage
 
         def create_execution_context(**base_context_arguments: Any) -> DurableExecutionContext:

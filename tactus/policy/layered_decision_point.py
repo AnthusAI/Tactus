@@ -121,11 +121,16 @@ class LayeredPolicyDecisionPoint:
         return self._policy_history_journal
 
     def _append_to_policy_history_journal(
-        self, policy_event: PolicyEvent, verdicts_by_layer: dict[str, str]
+        self,
+        policy_event: PolicyEvent,
+        verdicts_by_layer: dict[str, str],
+        deciding_rules_by_layer: Optional[dict[str, list[str]]] = None,
     ) -> None:
         if self._policy_history_journal is None:
             return
-        self._policy_history_journal.append_policy_event(policy_event, verdicts_by_layer)
+        self._policy_history_journal.append_policy_event(
+            policy_event, verdicts_by_layer, deciding_rules_by_layer=deciding_rules_by_layer or {}
+        )
 
     def _with_calling_procedure(self, policy_event: PolicyEvent) -> PolicyEvent:
         if self._procedure_name_for_events is None and self._call_depth_for_events is None:
@@ -173,6 +178,11 @@ class LayeredPolicyDecisionPoint:
                 {
                     layer_decision.layer: layer_decision.verdict
                     for layer_decision in layer_decisions
+                },
+                {
+                    layer_decision.layer: list(layer_decision.deciding_rule_identifiers)
+                    for layer_decision in layer_decisions
+                    if layer_decision.deciding_rule_identifiers
                 },
             )
         except Exception:

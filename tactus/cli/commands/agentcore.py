@@ -6,7 +6,7 @@ import json
 import os
 import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import typer
 from rich.console import Console
@@ -177,6 +177,12 @@ def update_command(
         None, "--procedure", help="Path inside the zip to run instead (default: unchanged)"
     ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    stop_sessions: List[str] = typer.Option(
+        [],
+        "--stop-session",
+        help="A session to stop once the update is done, so its next invocation runs the new "
+        "code and policy (repeatable). Warm sessions otherwise keep the old code.",
+    ),
 ):
     """Replace a deployed runtime's code, keeping its memory, role and environment."""
     adapter_or_exit()
@@ -195,11 +201,15 @@ def update_command(
         exit_with_error(str(error))
     finally:
         record.save(record_path)
-    console.print(
-        f"Updated {record.name}. New sessions run the new code. A session that is still warm "
-        "keeps the old code (and the old policy) until it ends: run 'tactus agentcore "
-        "stop-session --session <id>' for each active session."
-    )
+    console.print(f"Updated {record.name}. New sessions run the new code.")
+    for session in stop_sessions:
+        stop_runtime_session(record, session)
+    if not stop_sessions:
+        console.print(
+            "A session that is still warm keeps the old code (and the old policy) until it "
+            "ends: run 'tactus agentcore stop-session --session <id>' for each active session, "
+            "or pass --stop-session <id> to update."
+        )
 
 
 @app.command("invoke")
@@ -272,7 +282,12 @@ def describe_policy_event(policy_event: dict) -> str:
         return f"{readable_timestamp(policy_event.get('timestamp'))}  policy in force: {layers}"
     verdicts = policy_event.get("verdicts_by_layer") or {}
     combined = "deny" if "deny" in verdicts.values() else "allow"
-    layers = ", ".join(f"{layer}: {verdict}" for layer, verdict in verdicts.items())
+    deciding_rules = policy_event.get("deciding_rules_by_layer") or {}
+    layers = ", ".join(
+        f"{layer}: {verdict}"
+        + (f" by {', '.join(deciding_rules[layer])}" if deciding_rules.get(layer) else "")
+        for layer, verdict in verdicts.items()
+    )
     kind = str(policy_event.get("kind") or "event")
     when = readable_timestamp(policy_event.get("timestamp"))
     action = f"{policy_event.get('action_group')}.{policy_event.get('action_name')}"
@@ -374,11 +389,14 @@ def stop_session_command(
     loses nothing: the session's state, conversation and policy history are in Memory.
     """
     adapter_or_exit()
-    import boto3
-
     from tactus.adapters.agentcore.deployment import DeploymentRecord
 
-    record = DeploymentRecord.load(record_path)
+    stop_runtime_session(DeploymentRecord.load(record_path), session)
+
+
+def stop_runtime_session(record: Any, session: str) -> None:
+    import boto3
+
     client = boto3.client("bedrock-agentcore", region_name=record.region)
     try:
         client.stop_runtime_session(agentRuntimeArn=record.runtime_arn, runtimeSessionId=session)

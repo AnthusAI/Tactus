@@ -105,6 +105,14 @@ class DurableInboxStore(Protocol):
 
     def is_stop_requested(self) -> bool: ...
 
+    def load_carried_policy_history(self) -> list[dict[str, Any]]:
+        """Policy events an earlier execution on this inbox saved for the next one."""
+        ...
+
+    def save_carried_policy_history(self, policy_records: list[dict[str, Any]]) -> None:
+        """Replace the saved policy events with these (the whole list, oldest first)."""
+        ...
+
 
 class DurableOutboxStore(Protocol):
     """Outbound side of the store: per-channel queues, pacing times and a bounded archive."""
@@ -163,6 +171,7 @@ class InMemoryReactiveStore:
         self._archived_messages: collections.deque[dict[str, Any]] = collections.deque(
             maxlen=archived_message_capacity
         )
+        self._carried_policy_history: list[dict[str, Any]] = []
         self.wake_registration_listeners: list[Callable[[WakeCallbackRecord], None]] = []
         self.claim_count = 0
 
@@ -251,6 +260,14 @@ class InMemoryReactiveStore:
     def is_stop_requested(self) -> bool:
         with self._lock:
             return self._stop_requested
+
+    def load_carried_policy_history(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [dict(record) for record in self._carried_policy_history]
+
+    def save_carried_policy_history(self, policy_records: list[dict[str, Any]]) -> None:
+        with self._lock:
+            self._carried_policy_history = [dict(record) for record in policy_records]
 
     def enqueue_outbound(self, message: dict[str, Any]) -> bool:
         well_formed_message = validate_outbound_message(message)

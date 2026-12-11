@@ -1321,6 +1321,7 @@ def run(
                     operator_policy_source=operator_policy_text,
                     operator_policy_source_label=operator_policy_label,
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
+                    control_handler=terminal_control_handler_for_sandbox(console),
                 )
             )
 
@@ -2254,6 +2255,31 @@ def test(
         if verbose:
             console.print_exception()
         raise typer.Exit(1)
+
+
+def terminal_control_handler_for_sandbox(console_for_prompts):
+    """Answer the sandboxed procedure's Human.approve / input requests at this terminal.
+
+    The procedure runs in a container that cannot read the terminal, so its control requests
+    come through the broker; this handler shows each one here and returns the answer.
+    """
+    from tactus.adapters.channels.cli import CLIControlChannel
+    from tactus.protocols.control import ControlRequest
+
+    terminal_channel = CLIControlChannel(console=console_for_prompts)
+
+    def ask_at_the_terminal(request: ControlRequest) -> dict:
+        terminal_channel._display_request(request)
+        answer = terminal_channel._prompt_for_input(request)
+        if answer is None:
+            return {"value": request.default_value, "timed_out": True, "channel_id": "cli"}
+        return {"value": answer, "timed_out": False, "channel_id": "cli"}
+
+    async def handle_control_request(request_data: dict) -> dict:
+        request = ControlRequest.model_validate(request_data)
+        return await asyncio.to_thread(ask_at_the_terminal, request)
+
+    return handle_control_request
 
 
 def _display_test_results(test_result):

@@ -107,3 +107,75 @@ def test_model_key_secret_is_not_read_when_the_key_is_already_present_or_not_con
     load_model_key_from_secret_when_configured(already_set, secret_reader=reader_that_must_not_run)
     assert already_set["OPENAI_API_KEY"] == "present"
     load_model_key_from_secret_when_configured({}, secret_reader=reader_that_must_not_run)
+
+
+class RecordingSqsClient:
+    def __init__(self):
+        self.visibility_changes = []
+
+    def change_message_visibility(self, QueueUrl, ReceiptHandle, VisibilityTimeout):
+        self.visibility_changes.append((QueueUrl, ReceiptHandle, VisibilityTimeout))
+
+
+QUEUE_ARN = "arn:aws:sqs:us-east-2:123456789012:desk-inbox.fifo"
+QUEUE_URL = "https://sqs.us-east-2.amazonaws.com/123456789012/desk-inbox.fifo"
+
+
+def queued(record, receipt_handle):
+    return {**record, "eventSourceARN": QUEUE_ARN, "receiptHandle": receipt_handle}
+
+
+def test_failed_messages_are_redelivered_after_the_short_retry_delay():
+    sqs_client = RecordingSqsClient()
+    handler = build_handler(
+        SUPPORT_AGENT_PATH,
+        FakeSessionTable(),
+        clock=lambda: 1700000000,
+        mock_all_agents=True,
+        retry_delay_seconds=30,
+        sqs_client=sqs_client,
+    )
+    handler(
+        {
+            "Records": [
+                queued(sqs_record("a", "desk", email_input("m-1")), "rh-a"),
+                queued({"messageId": "b", "body": "this is not json"}, "rh-b"),
+                queued(sqs_record("c", "desk", email_input("m-3")), "rh-c"),
+            ]
+        },
+        None,
+    )
+    assert sqs_client.visibility_changes == [(QUEUE_URL, "rh-b", 30), (QUEUE_URL, "rh-c", 30)]
+
+
+def test_a_handler_that_cannot_be_built_retries_its_messages_soon(monkeypatch):
+    import pytest
+
+    from tactus.session import lambda_handler
+
+    sqs_client = RecordingSqsClient()
+    monkeypatch.setattr(lambda_handler, "_cached_handler", None)
+    monkeypatch.setenv("TACTUS_RETRY_DELAY_SECONDS", "10")
+
+    def fail_to_build(*arguments, **options):
+        raise lambda_handler.ShortRunHandlerConfigurationError("operator_policy.dw is not a file")
+
+    monkeypatch.setattr(lambda_handler, "build_handler_from_environment", fail_to_build)
+    original_make_visible = lambda_handler.make_records_visible_again_soon
+    monkeypatch.setattr(
+        lambda_handler,
+        "make_records_visible_again_soon",
+        lambda records, delay: original_make_visible(records, delay, sqs_client),
+    )
+    with pytest.raises(lambda_handler.ShortRunHandlerConfigurationError):
+        lambda_handler.handler(
+            {"Records": [queued(sqs_record("a", "desk", email_input("m-1")), "rh-a")]}, None
+        )
+    assert sqs_client.visibility_changes == [(QUEUE_URL, "rh-a", 10)]
+
+
+def test_queue_urls_are_derived_from_event_source_arns():
+    from tactus.session.lambda_handler import queue_url_of_event_source
+
+    assert queue_url_of_event_source(QUEUE_ARN) == QUEUE_URL
+    assert queue_url_of_event_source("not an arn") is None
