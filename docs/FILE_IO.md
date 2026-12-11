@@ -1,6 +1,6 @@
 # File I/O in Tactus
 
-Tactus provides safe file I/O operations for reading and writing data files. All file operations are restricted to the current working directory and below for security.
+Tactus provides safe file I/O operations for reading and writing data files. All file operations are restricted to the procedure's folder and below, unless the operator allows another folder.
 
 ## Available Libraries
 
@@ -174,32 +174,44 @@ end)
 
 ### Security
 
-What is refused depends on which interface you use:
+`File` and the `tactus.io` modules work on files inside the procedure's folder, the folder that holds the `.tac` file. A relative path is resolved against that folder, wherever you start the run from.
 
 | Path | `File.read`, `File.write`, `File.exists`, `File.size` | `tactus.io.*` modules (`require("tactus.io.csv")` and the rest) |
 | --- | --- | --- |
 | Relative path inside the procedure's folder | Allowed | Allowed |
-| Path that leaves the folder with `../` | Refused | Refused |
-| Absolute path | **Allowed** | Refused |
+| Path that leaves the folder, with `../`, an absolute path or a symbolic link | Refused, unless it is in a folder the operator allowed | Refused |
+| `.tactus` and `.tac` folders, the operator's policy file, saved state and policy history | Refused | Refused |
 
 ```lua
 local csv = require("tactus.io.csv")
 
-File.read("../../../etc/passwd")   -- refused: path traversal
-csv.read("../../data.csv")         -- refused: path outside the working directory
-csv.read("/data/input.csv")        -- refused: path outside the working directory
-File.read("/etc/hostname")         -- allowed: File accepts absolute paths
+File.read("data/input.csv")        -- allowed: inside the procedure's folder
+File.read("../../../etc/passwd")   -- refused: outside the procedure's folder
+File.read("/etc/hostname")         -- refused: outside the procedure's folder
+csv.read("/data/input.csv")        -- refused: tactus.io stays in the procedure's folder
+File.write(".tactus/config.yml", "")  -- refused: belongs to the Tactus runtime
 ```
 
-Because `File` accepts absolute paths, a procedure that runs without the Docker sandbox can read or write any file your user can. In the Docker sandbox it sees only the container and the mounted workspace. To confine file access without a container, add a policy rule, ideally in the operator's policy file:
+#### Reading files somewhere else
 
-```
-@id("files_stay_in_the_project")
-forbid (principal, action in [Tactus::Action::"file.read", Tactus::Action::"file.write"], resource)
-when { context.input.path like "/*" };
+Whoever runs the procedure can allow more folders for `File`. The procedure itself cannot.
+
+```bash
+tactus run report.tac --no-sandbox --allow-files /data --allow-files ~/shared
 ```
 
-See the [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) for the full picture. Confining `File` by default is planned (risk R1 in the [threat model](THREAT_MODEL.md#risk-register)).
+```yaml
+# ~/.tactus/config.yml: applies to every run on this machine
+procedure_access:
+  file_directories:
+    - /data
+```
+
+On a deployed host, set `TACTUS_ALLOW_FILE_DIRECTORIES=/data:/shared`. In your own application, pass `allowed_file_directories=["/data"]` to `TactusRuntime`. The procedure then reads `File.read("/data/input.csv")` by absolute path.
+
+In the Docker sandbox, procedure code sees only the container and the mounted workspace, and these settings do not apply.
+
+Up to version 0.55, `File` accepted any absolute path. If you are upgrading, see [UPGRADING.md](UPGRADING.md). See the [trust model](TRUST_MODEL.md#what-procedure-code-can-reach) for the full picture.
 
 ## Example
 

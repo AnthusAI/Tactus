@@ -105,6 +105,7 @@ class LuaSandbox:
         python_modules: Optional[dict[str, Any]] = None,
         memory_limit_megabytes: Optional[float] = None,
         time_budget_seconds: Optional[float] = None,
+        procedure_code_access: Optional[Any] = None,
     ):
         """
         Initialize the Lua sandbox.
@@ -116,7 +117,11 @@ class LuaSandbox:
             python_modules: Optional host-provided Python modules available via require().
             memory_limit_megabytes: Optional cap on memory allocated by Lua code.
             time_budget_seconds: Optional cap on time spent running Lua code.
+            procedure_code_access: The files and environment variables the operator allows.
         """
+        from tactus.core.procedure_code_access import ProcedureCodeAccess
+
+        self.procedure_code_access = procedure_code_access or ProcedureCodeAccess()
         if not LUPA_AVAILABLE:
             raise LuaSandboxError("lupa library not available. Install with: pip install lupa")
 
@@ -438,7 +443,13 @@ class LuaSandbox:
             return self.execution_context
 
         safe_math_dict = create_safe_math_library(get_execution_context, self.strict_determinism)
-        safe_os_dict = create_safe_os_library(get_execution_context, self.strict_determinism)
+        safe_os_dict = create_safe_os_library(
+            get_execution_context,
+            self.strict_determinism,
+            environment_variable_value=lambda variable_name: (
+                self.procedure_code_access.environment_variable_value(variable_name)
+            ),
+        )
 
         safe_math_table = self._dict_to_lua_table(safe_math_dict)
         safe_os_table = self._dict_to_lua_table(safe_os_dict)

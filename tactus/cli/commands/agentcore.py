@@ -6,7 +6,7 @@ import json
 import os
 import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import typer
 from rich.console import Console
@@ -32,7 +32,9 @@ def adapter_or_exit():
 
 @app.command("package")
 def package_command(
-    procedure_files: List[Path] = typer.Argument(..., help="Procedure files to include"),
+    procedure_files: Optional[List[Path]] = typer.Argument(
+        None, help="Procedure files to include. Optional with --entry-point."
+    ),
     output: Path = typer.Option(Path("tactus-agentcore.zip"), "--output", "-o"),
     architecture: str = typer.Option("arm64", "--arch", help=ARCHITECTURE_HELP),
     python_version: str = typer.Option("3.12", "--python"),
@@ -47,6 +49,25 @@ def package_command(
         help="Dogwood operator policy file to package. Every run on the runtime is checked "
         "against it as well as the procedure's own Policy block.",
     ),
+    extra_requirements: List[str] = typer.Option(
+        [],
+        "--requirement",
+        "-r",
+        help="A further pip requirement to package, such as the host application and its "
+        "tools. Repeat it for several.",
+    ),
+    entry_point: Optional[str] = typer.Option(
+        None,
+        "--entry-point",
+        help="module:attribute of a BedrockAgentCoreApp that a packaged requirement provides. "
+        "main.py then starts that application in place of the Tactus runtime app.",
+    ),
+    manylinux_version: str = typer.Option(
+        "2_17",
+        "--manylinux",
+        help="Newest manylinux (glibc) version whose wheels are accepted: 2_17 or 2_28. "
+        "Use 2_28 when a dependency publishes no older wheel.",
+    ),
 ):
     """Build the direct-code zip for AgentCore Runtime."""
     adapter_or_exit()
@@ -54,12 +75,15 @@ def package_command(
 
     try:
         result = build_code_package(
-            procedure_files,
+            procedure_files or [],
             output,
             architecture=architecture,
             python_version=python_version,
             tactus_requirement=tactus_requirement,
             operator_policy_file=operator_policy,
+            extra_requirements=extra_requirements,
+            entry_point=entry_point,
+            manylinux_version=manylinux_version,
         )
     except PackagingError as error:
         exit_with_error(str(error))
@@ -67,6 +91,12 @@ def package_command(
         f"Built {result.path} for {result.architecture}: "
         f"{result.size_bytes / 1_000_000:.1f} MB, {result.file_count} files"
     )
+    console.print(
+        f"  zip {result.size_bytes / 1_048_576:.0f} of 250 MB allowed, "
+        f"unpacked {result.unpacked_size_bytes / 1_048_576:.0f} of 750 MB allowed"
+    )
+    if result.entry_point:
+        console.print(f"  entry point: {result.entry_point}")
     for procedure_path in result.procedure_paths:
         console.print(f"  procedure: {procedure_path}")
     if result.operator_policy_path:
@@ -147,6 +177,12 @@ def update_command(
         None, "--procedure", help="Path inside the zip to run instead (default: unchanged)"
     ),
     record_path: Path = typer.Option(DEFAULT_DEPLOYMENT_RECORD, "--record"),
+    stop_sessions: List[str] = typer.Option(
+        [],
+        "--stop-session",
+        help="A session to stop once the update is done, so its next invocation runs the new "
+        "code and policy (repeatable). Warm sessions otherwise keep the old code.",
+    ),
 ):
     """Replace a deployed runtime's code, keeping its memory, role and environment."""
     adapter_or_exit()
@@ -165,11 +201,15 @@ def update_command(
         exit_with_error(str(error))
     finally:
         record.save(record_path)
-    console.print(
-        f"Updated {record.name}. New sessions run the new code. A session that is still warm "
-        "keeps the old code (and the old policy) until it ends: run 'tactus agentcore "
-        "stop-session --session <id>' for each active session."
-    )
+    console.print(f"Updated {record.name}. New sessions run the new code.")
+    for session in stop_sessions:
+        stop_runtime_session(record, session)
+    if not stop_sessions:
+        console.print(
+            "A session that is still warm keeps the old code (and the old policy) until it "
+            "ends: run 'tactus agentcore stop-session --session <id>' for each active session, "
+            "or pass --stop-session <id> to update."
+        )
 
 
 @app.command("invoke")
@@ -242,7 +282,12 @@ def describe_policy_event(policy_event: dict) -> str:
         return f"{readable_timestamp(policy_event.get('timestamp'))}  policy in force: {layers}"
     verdicts = policy_event.get("verdicts_by_layer") or {}
     combined = "deny" if "deny" in verdicts.values() else "allow"
-    layers = ", ".join(f"{layer}: {verdict}" for layer, verdict in verdicts.items())
+    deciding_rules = policy_event.get("deciding_rules_by_layer") or {}
+    layers = ", ".join(
+        f"{layer}: {verdict}"
+        + (f" by {', '.join(deciding_rules[layer])}" if deciding_rules.get(layer) else "")
+        for layer, verdict in verdicts.items()
+    )
     kind = str(policy_event.get("kind") or "event")
     when = readable_timestamp(policy_event.get("timestamp"))
     action = f"{policy_event.get('action_group')}.{policy_event.get('action_name')}"
@@ -344,11 +389,14 @@ def stop_session_command(
     loses nothing: the session's state, conversation and policy history are in Memory.
     """
     adapter_or_exit()
-    import boto3
-
     from tactus.adapters.agentcore.deployment import DeploymentRecord
 
-    record = DeploymentRecord.load(record_path)
+    stop_runtime_session(DeploymentRecord.load(record_path), session)
+
+
+def stop_runtime_session(record: Any, session: str) -> None:
+    import boto3
+
     client = boto3.client("bedrock-agentcore", region_name=record.region)
     try:
         client.stop_runtime_session(agentRuntimeArn=record.runtime_arn, runtimeSessionId=session)

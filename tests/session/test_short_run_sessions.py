@@ -389,3 +389,74 @@ def test_a_tool_call_recorded_by_the_tool_adapter_and_then_by_the_agent_counts_o
     tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
     tool_primitive.record_call("done", {"reason": "ok"}, {"status": "completed"}, agent_name="desk")
     assert [call.name for call in tool_primitive.get_all_calls()] == ["done", "done"]
+
+
+UNPOLICED_PROCEDURE = """
+Procedure {
+    function(input)
+        State.increment("runs")
+        return { runs = State.get("runs") }
+    end
+}
+"""
+
+
+def test_a_session_that_gains_its_first_policy_warns_that_earlier_runs_are_not_in_the_history(
+    tmp_path, caplog
+):
+    import logging
+
+    caplog.set_level(logging.WARNING, logger="tactus.policy")
+    procedure_path = write_procedure(tmp_path, UNPOLICED_PROCEDURE)
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
+    procedure_path.write_text(POLICED_PROCEDURE % "")
+    caplog.clear()
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
+    assert any("earlier runs ran without a policy" in r.getMessage() for r in caplog.records)
+    caplog.clear()
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
+    assert not any("earlier runs ran without a policy" in r.getMessage() for r in caplog.records)
+
+
+def test_a_new_session_with_a_policy_gives_no_such_warning(tmp_path, caplog):
+    import logging
+
+    caplog.set_level(logging.WARNING, logger="tactus.policy")
+    procedure_path = write_procedure(tmp_path, POLICED_PROCEDURE % "")
+    assert (
+        ShortRunHost(procedure_path, FileStorage(storage_dir=str(tmp_path)))
+        .handle("desk", {})
+        .completed
+    )
+    assert not any("earlier runs ran without a policy" in r.getMessage() for r in caplog.records)
+
+
+def test_a_denied_request_in_the_saved_history_names_the_rule_that_denied_it(tmp_path):
+    import json
+
+    procedure_path = write_procedure(
+        tmp_path,
+        (
+            POLICED_PROCEDURE
+            % '@id("no_file_writes")\nforbid (principal, action == Tactus::Action::"file.write", resource);'
+        ).replace(
+            'State.increment("runs")',
+            'State.increment("runs")\n        pcall(function() File.write("x.txt", "x") end)',
+        ),
+    )
+    storage = FileStorage(storage_dir=str(tmp_path))
+    assert ShortRunHost(procedure_path, storage).handle("desk", {}).completed
+    saved = json.dumps(storage.load_policy_events("desk"))
+    assert '"deciding_rules_by_layer": {"author": ["no_file_writes"]}' in saved

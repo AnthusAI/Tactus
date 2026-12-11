@@ -29,8 +29,8 @@ desk = Agent {
     provider = "openai",
     model = "gpt-6-luna",
     system_prompt = [[You work a support inbox. Customers write about orders.
-Refund an order with the refund tool when the customer asks for one. Leave the amount out to
-refund the whole order. Then call done with reason set to the exact reply to send to the
+Refund an order with the refund tool when the customer asks for one, and always give the
+amount. Then call done with reason set to the exact reply to send to the
 customer, written to the customer, in two sentences at most. If the customer asks about an
 earlier message, answer from the conversation so far.]],
     tools = { done },
@@ -40,12 +40,9 @@ earlier message, answer from the conversation so far.]],
             description = "Refund an order",
             input = {
                 order_id = field.string{required = true},
-                amount = field.number{description = "Leave out to refund the whole order"}
+                amount = field.number{required = true, description = "How much to refund"}
             },
             handler = function(arguments)
-                if arguments.amount == nil then
-                    return "Refunded the whole of order " .. arguments.order_id
-                end
                 return "Refunded " .. arguments.amount .. " on order " .. arguments.order_id
             end
         },

@@ -40,6 +40,8 @@ def _validate_relative_path(path: str) -> None:
         raise PermissionError(f"Absolute paths not allowed: {path}")
     if any(part == ".." for part in p.parts):
         raise PermissionError(f"Path traversal not allowed: {path}")
+    if _ctx and hasattr(_ctx, "validate_path"):
+        _ctx.validate_path(path)
 
 
 def list_dir(dirpath: str, options: Optional[Dict[str, Any]] = None) -> List[str]:

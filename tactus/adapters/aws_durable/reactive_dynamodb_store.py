@@ -12,6 +12,7 @@ Record keys:
   wake#current                          the idle execution's registered callback
   cursor#<timer name>                   a timer's last_fired cursor
   control#stop                          present when a stop was requested
+  policy_history#carried                policy events kept for the inbox's next execution
   outbound#<channel>#<sequence>         one queued outbound message
   outbound_id#<message id>              marks an outbound id as seen
   outbound_last#<channel>               last dispatch time of a channel
@@ -188,6 +189,21 @@ class DynamoDbReactiveStore:
 
     def is_stop_requested(self) -> bool:
         return self._get("control#stop") is not None
+
+    def load_carried_policy_history(self) -> list[dict[str, Any]]:
+        carried_item = self._get("policy_history#carried")
+        if carried_item is None:
+            return []
+        return list(json.loads(carried_item["records_json"]))
+
+    def save_carried_policy_history(self, policy_records: list[dict[str, Any]]) -> None:
+        self._put(
+            "policy_history#carried",
+            {
+                "records_json": json.dumps(policy_records, default=str),
+                "saved_at": repr(self._clock()),
+            },
+        )
 
     def enqueue_outbound(self, message: dict[str, Any]) -> bool:
         well_formed_message = validate_outbound_message(message)

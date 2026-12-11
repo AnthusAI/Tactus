@@ -24,6 +24,7 @@ TEST_MODULES_THAT_NEED_THE_DURABLE_LAMBDA_HOST = [
     "adapters/aws_durable/test_reactive_front_door_and_sinks.py",
     "adapters/aws_durable/test_reactive_handlers.py",
     "adapters/aws_durable/test_reactive_idle_wait.py",
+    "adapters/aws_durable/test_reactive_policy_carry_over.py",
     "adapters/aws_durable/test_reactive_refund_desk.py",
     "adapters/aws_durable/test_reactive_stores.py",
     "adapters/aws_durable/test_reactive_timers_and_races.py",

@@ -755,6 +755,22 @@ def run(
             "user or system configuration."
         ),
     ),
+    allow_files: Optional[list[Path]] = typer.Option(
+        None,
+        "--allow-files",
+        help=(
+            "A folder, beyond the procedure's own, that procedure code may read and write "
+            "with File. Repeat for more folders. Applies to runs without the Docker sandbox."
+        ),
+    ),
+    allow_env: Optional[list[str]] = typer.Option(
+        None,
+        "--allow-env",
+        help=(
+            "An environment variable procedure code may read with os.getenv. Repeat for "
+            "more variables. Applies to runs without the Docker sandbox."
+        ),
+    ),
     accept_changed_policy: bool = typer.Option(
         False,
         "--accept-changed-policy",
@@ -1091,6 +1107,13 @@ def run(
         )
         raise typer.Exit(1)
 
+    if use_sandbox and (allow_files or allow_env):
+        console.print(
+            "[yellow]Note:[/yellow] --allow-files and --allow-env apply to runs without the "
+            "Docker sandbox. In the sandbox, procedure code sees only the mounted workspace "
+            "and the container's own environment."
+        )
+
     if not use_sandbox:
         if sandbox_config.is_explicitly_disabled():
             # User explicitly disabled sandbox - show notice
@@ -1203,6 +1226,10 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        allowed_file_directories=(
+            [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
+        ),
+        allowed_environment_variables=list(allow_env) if isinstance(allow_env, list) else [],
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
         short_run_session=bool(session),
         saved_history_message_limit=session_history_limit,
@@ -1294,6 +1321,7 @@ def run(
                     operator_policy_source=operator_policy_text,
                     operator_policy_source_label=operator_policy_label,
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
+                    control_handler=terminal_control_handler_for_sandbox(console),
                 )
             )
 
@@ -2227,6 +2255,31 @@ def test(
         if verbose:
             console.print_exception()
         raise typer.Exit(1)
+
+
+def terminal_control_handler_for_sandbox(console_for_prompts):
+    """Answer the sandboxed procedure's Human.approve / input requests at this terminal.
+
+    The procedure runs in a container that cannot read the terminal, so its control requests
+    come through the broker; this handler shows each one here and returns the answer.
+    """
+    from tactus.adapters.channels.cli import CLIControlChannel
+    from tactus.protocols.control import ControlRequest
+
+    terminal_channel = CLIControlChannel(console=console_for_prompts)
+
+    def ask_at_the_terminal(request: ControlRequest) -> dict:
+        terminal_channel._display_request(request)
+        answer = terminal_channel._prompt_for_input(request)
+        if answer is None:
+            return {"value": request.default_value, "timed_out": True, "channel_id": "cli"}
+        return {"value": answer, "timed_out": False, "channel_id": "cli"}
+
+    async def handle_control_request(request_data: dict) -> dict:
+        request = ControlRequest.model_validate(request_data)
+        return await asyncio.to_thread(ask_at_the_terminal, request)
+
+    return handle_control_request
 
 
 def _display_test_results(test_result):

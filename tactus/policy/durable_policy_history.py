@@ -68,8 +68,9 @@ def policy_event_record(
     run_identifier: Optional[str],
     timestamp: int,
     verdicts_by_layer: Mapping[str, str],
+    deciding_rules_by_layer: Optional[Mapping[str, Sequence[str]]] = None,
 ) -> dict[str, Any]:
-    return json_compatible(
+    record = json_compatible(
         {
             "record_type": POLICY_EVENT_RECORD_TYPE,
             "run_id": run_identifier,
@@ -85,6 +86,12 @@ def policy_event_record(
             "verdicts_by_layer": dict(verdicts_by_layer),
         }
     )
+    if deciding_rules_by_layer:
+        record["deciding_rules_by_layer"] = {
+            layer: list(rule_identifiers)
+            for layer, rule_identifiers in deciding_rules_by_layer.items()
+        }
+    return record
 
 
 def recorded_policy_event_from_record(record: Mapping[str, Any]) -> RecordedPolicyEvent:
@@ -135,7 +142,11 @@ class PolicyHistoryJournal:
         ]
 
     def append_policy_event(
-        self, policy_event: PolicyEvent, verdicts_by_layer: Mapping[str, str]
+        self,
+        policy_event: PolicyEvent,
+        verdicts_by_layer: Mapping[str, str],
+        *,
+        deciding_rules_by_layer: Optional[Mapping[str, Sequence[str]]] = None,
     ) -> None:
         self._storage_backend.append_policy_event(
             self._procedure_identifier,
@@ -144,6 +155,7 @@ class PolicyHistoryJournal:
                 run_identifier=self._run_identifier,
                 timestamp=self._whole_seconds_clock(),
                 verdicts_by_layer=verdicts_by_layer,
+                deciding_rules_by_layer=deciding_rules_by_layer,
             ),
         )
 
@@ -261,7 +273,14 @@ def restore_layered_history_from_journal(
     source_labels_by_layer: Mapping[str, str],
     accept_changed_policy: bool,
     policy_changes_are_between_runs: bool = False,
+    session_ran_before: bool = False,
 ) -> Sequence[str]:
+    if session_ran_before and not policy_history_journal.recorded_fingerprints_by_layer():
+        logger.warning(
+            "[POLICY] Policy warning: This session's earlier runs ran without a policy, so "
+            "nothing they did is in the policy history. Rules over the history (for example "
+            "'formerly within 24h') do not see those actions; they count from this run on."
+        )
     change_descriptions = policy_history_journal.check_and_record_fingerprints(
         fingerprints_by_layer,
         accept_changed_policy=accept_changed_policy,

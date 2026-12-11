@@ -19,6 +19,7 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/TOOLS.md` (tooling + MCP integration)
 - Deciding whether and how to use Tactus:
   - `docs/WHEN_TO_USE_TACTUS.md` (what Tactus is good at, when another tool is a better fit)
+  - `docs/UPGRADING.md` (changes that can break a working procedure, and what to do about each)
   - `docs/TRUST_MODEL.md` (who is trusted, what procedure code can reach with and without Docker, what each layer promises)
   - `docs/THREAT_MODEL.md` (threats, controls, the risk register and the red-team exercise list)
 - Policy:

@@ -25,14 +25,16 @@ logger = logging.getLogger(__name__)
 class PathValidator:
     """Validates file paths are within allowed base directory."""
 
-    def __init__(self, base_path: str):
+    def __init__(self, base_path: str, procedure_code_access: Optional[Any] = None):
         """
         Initialize path validator.
 
         Args:
             base_path: The base directory that all file operations are restricted to.
+            procedure_code_access: Which paths belong to the runtime and are refused.
         """
         self.base_path = os.path.realpath(base_path)
+        self.procedure_code_access = procedure_code_access
 
     def validate(self, file_path: str) -> str:
         """
@@ -56,6 +58,11 @@ class PathValidator:
             self.base_path + os.sep
         ):
             raise PermissionError(f"Access denied: path outside working directory: {file_path}")
+
+        if self.procedure_code_access is not None:
+            self.procedure_code_access.refuse_runtime_owned_path(
+                str(file_path), resolved_path, self.base_path
+            )
 
         return resolved_path
 
