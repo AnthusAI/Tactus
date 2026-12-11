@@ -12,6 +12,8 @@ import logging
 from pathlib import Path
 from typing import Any, Optional
 
+from tactus.core.procedure_code_access import ProcedureCodeAccess
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,16 +31,23 @@ class FilePrimitive:
     Wrap in Step.checkpoint() for durability.
     """
 
-    def __init__(self, base_path: Optional[str] = None, execution_context=None):
+    def __init__(
+        self,
+        base_path: Optional[str] = None,
+        execution_context=None,
+        procedure_code_access: Optional[ProcedureCodeAccess] = None,
+    ):
         """
         Initialize File primitive.
 
         Args:
             base_path: Optional base directory for relative paths (defaults to cwd)
             execution_context: Optional ExecutionContext for determinism checking
+            procedure_code_access: The folders the operator allows beyond base_path
         """
         self.base_path = Path(base_path) if base_path else Path.cwd()
         self.execution_context = execution_context
+        self.procedure_code_access = procedure_code_access or ProcedureCodeAccess()
         logger.debug("FilePrimitive initialized with base_path: %s", self.base_path)
 
     def _check_determinism(self, operation: str) -> None:
@@ -201,13 +210,14 @@ class FilePrimitive:
         from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
 
         refuse_while_evaluating_rule_condition(f"File access ({action_name})")
+        from tactus.policy.file_action_paths import path_as_policy_sees_it
         from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
         from tactus.policy.vocabulary import FILE_ACTION_GROUP
 
         return run_under_the_current_procedure_policy(
             action_name=action_name,
             action_group=FILE_ACTION_GROUP,
-            input_arguments={"path": str(path)},
+            input_arguments={"path": path_as_policy_sees_it(str(path), self.base_path)},
             perform_action=perform_action,
         )
 
@@ -241,35 +251,10 @@ class FilePrimitive:
 
     def _resolve_path(self, path: str) -> Path:
         """
-        Resolve file path relative to base_path with security validation.
-
-        Args:
-            path: File path to resolve (must be relative)
-
-        Returns:
-            Resolved Path object
-
-        Raises:
-            ValueError: If absolute path or path traversal detected
+        Resolve a path against base_path, refusing anything outside the folders
+        procedure code may use and anything that belongs to the runtime.
         """
-        input_path = Path(path)
-
-        if input_path.is_absolute():
-            # Absolute paths are allowed; resolve to follow symlinks but no
-            # containment check is needed since the caller already knows the location.
-            resolved_path = input_path.resolve()
-        else:
-            # Resolve relative to base_path
-            resolved_path = (self.base_path / input_path).resolve()
-
-            # Security: Verify resolved path is under base_path.
-            # Use resolved base_path to handle symlinks (e.g. /Users -> /private/Users on macOS).
-            try:
-                resolved_path.relative_to(self.base_path.resolve())
-            except ValueError:
-                raise ValueError(f"Path traversal detected: {path} resolves outside base directory")
-
-        return resolved_path
+        return self.procedure_code_access.resolved_file_path(str(path), self.base_path)
 
     def __repr__(self) -> str:
         return f"FilePrimitive(base_path={self.base_path})"

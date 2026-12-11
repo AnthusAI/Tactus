@@ -165,7 +165,11 @@ def create_safe_math_library(get_context: Callable, strict_mode: bool = False):
     }
 
 
-def create_safe_os_library(get_context: Callable, strict_mode: bool = False):
+def create_safe_os_library(
+    get_context: Callable,
+    strict_mode: bool = False,
+    environment_variable_value: Optional[Callable[[str], Optional[str]]] = None,
+):
     """
     Create safe os library with warnings for non-deterministic functions.
 
@@ -214,9 +218,19 @@ def create_safe_os_library(get_context: Callable, strict_mode: bool = False):
     @warn_if_unsafe("os.getenv()", get_context)
     def safe_getenv(variable_name):
         """Safe os.getenv() with checkpoint warning - environment variables can change."""
-        import os
+        from tactus.core.procedure_code_access import ProcedureCodeAccess
+        from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
+        from tactus.policy.vocabulary import ENVIRONMENT_ACTION_GROUP, ENVIRONMENT_READ_ACTION
 
-        return os.getenv(variable_name)
+        value_the_operator_allows = (
+            environment_variable_value or ProcedureCodeAccess().environment_variable_value
+        )
+        return run_under_the_current_procedure_policy(
+            action_name=ENVIRONMENT_READ_ACTION,
+            action_group=ENVIRONMENT_ACTION_GROUP,
+            input_arguments={"name": str(variable_name)},
+            perform_action=lambda: value_the_operator_allows(variable_name),
+        )
 
     @warn_if_unsafe("os.tmpname()", get_context)
     def safe_tmpname():

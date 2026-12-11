@@ -14,7 +14,9 @@ from tactus.adapters.agentcore.deployment import (
 
 
 def fake_install_that_writes(binary_name: str):
-    def install(target_directory, architecture, python_version, requirements):
+    def install(
+        target_directory, architecture, python_version, requirements, manylinux_version="2_17"
+    ):
         (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
         (target_directory / "tactus" / "__init__.py").write_text("")
         (target_directory / "native").mkdir()
@@ -62,7 +64,9 @@ def test_package_refuses_binaries_for_the_other_architecture(tmp_path, procedure
 def test_package_installs_wheels_for_the_requested_platform(tmp_path, procedure_file, monkeypatch):
     recorded = {}
 
-    def install(target_directory, architecture, python_version, requirements):
+    def install(
+        target_directory, architecture, python_version, requirements, manylinux_version="2_17"
+    ):
         recorded.update(architecture=architecture, python=python_version, requirements=requirements)
         (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
 
@@ -344,7 +348,9 @@ def test_package_from_a_checkout_builds_and_installs_a_wheel_of_it(
         wheel.write_bytes(b"")
         return wheel
 
-    def install(target_directory, architecture, python_version, requirements):
+    def install(
+        target_directory, architecture, python_version, requirements, manylinux_version="2_17"
+    ):
         recorded["requirements"] = requirements
         (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
 
@@ -359,7 +365,9 @@ def test_package_from_a_checkout_builds_and_installs_a_wheel_of_it(
 def test_package_refuses_a_tactus_without_the_agentcore_adapter(
     tmp_path, procedure_file, monkeypatch
 ):
-    def install_old_release(target_directory, architecture, python_version, requirements):
+    def install_old_release(
+        target_directory, architecture, python_version, requirements, manylinux_version="2_17"
+    ):
         (target_directory / "tactus").mkdir()
 
     monkeypatch.setattr(packaging, "install_wheels_for", install_old_release)
@@ -618,3 +626,76 @@ def test_the_runtime_reads_the_model_key_from_a_secret(monkeypatch, tmp_path):
     environment = {"TACTUS_MODEL_KEY_SECRET_ID": "desk-key", "TACTUS_PROCEDURE_PATH": str(procedure)}
     assert runtime_app.build_runtime_app_from_environment(environment) == "app"
     assert environment["OPENAI_API_KEY"] == "sk-from-desk-key"
+
+
+def test_package_adds_host_requirements_and_starts_the_host_entry_point(tmp_path, monkeypatch):
+    recorded = {}
+
+    def install(
+        target_directory, architecture, python_version, requirements, manylinux_version="2_17"
+    ):
+        recorded.update(requirements=list(requirements), manylinux_version=manylinux_version)
+        (target_directory / "tactus" / "adapters" / "agentcore").mkdir(parents=True)
+
+    monkeypatch.setattr(packaging, "install_wheels_for", install)
+    monkeypatch.setattr(packaging, "source_checkout_root", lambda: None)
+    result = packaging.build_code_package(
+        [],
+        tmp_path / "code.zip",
+        extra_requirements=["my-host[tools]==1.2.3"],
+        entry_point="my_host.runtime:app",
+        manylinux_version="2_28",
+    )
+    assert recorded["requirements"][1:] == ["my-host[tools]==1.2.3"]
+    assert recorded["manylinux_version"] == "2_28"
+    main_source = zipfile.ZipFile(result.path).read("main.py").decode()
+    assert "from my_host.runtime import app as app" in main_source
+    assert "TACTUS_PROCEDURE_PATH" not in main_source
+    assert result.entry_point == "my_host.runtime:app"
+    assert result.procedure_paths == []
+    assert result.unpacked_size_bytes > 0
+
+
+def test_package_refuses_a_malformed_entry_point_and_an_unknown_manylinux(tmp_path, procedure_file):
+    with pytest.raises(packaging.PackagingError, match="module:attribute"):
+        packaging.build_code_package(
+            [procedure_file], tmp_path / "code.zip", entry_point="my_host.runtime"
+        )
+    with pytest.raises(packaging.PackagingError, match="manylinux"):
+        packaging.build_code_package(
+            [procedure_file], tmp_path / "code.zip", manylinux_version="2_99"
+        )
+    with pytest.raises(packaging.PackagingError, match="at least one procedure"):
+        packaging.build_code_package([], tmp_path / "code.zip")
+
+
+def test_package_refuses_a_zip_over_the_direct_code_limit(tmp_path, procedure_file, monkeypatch):
+    monkeypatch.setattr(
+        packaging,
+        "install_wheels_for",
+        fake_install_that_writes("x.cpython-312-aarch64-linux-gnu.so"),
+    )
+    monkeypatch.setattr(packaging, "MAXIMUM_ZIP_BYTES", 10)
+    with pytest.raises(packaging.PackagingError, match="deploy a container"):
+        packaging.build_code_package([procedure_file], tmp_path / "code.zip")
+    assert not (tmp_path / "code.zip").exists()
+    monkeypatch.setattr(packaging, "MAXIMUM_UNPACKED_BYTES", 1)
+    with pytest.raises(packaging.PackagingError, match="unpacked"):
+        packaging.build_code_package([procedure_file], tmp_path / "code.zip")
+
+
+def test_newer_manylinux_accepts_older_wheels_too():
+    command = packaging.wheel_install_command(
+        packaging.Path("/tmp/target"), "arm64", "3.13", ["tactus"], "2_28"
+    )
+    if packaging.pip_is_available():
+        platform_tags = [
+            command[index + 1] for index, word in enumerate(command) if word == "--platform"
+        ]
+        assert platform_tags == [
+            "manylinux_2_28_aarch64",
+            "manylinux2014_aarch64",
+            "manylinux_2_17_aarch64",
+        ]
+    else:
+        assert "aarch64-manylinux_2_28" in command

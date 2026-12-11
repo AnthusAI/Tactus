@@ -2,6 +2,7 @@
 
 import warnings
 
+from tactus.core.procedure_code_access import ProcedureCodeAccess
 from tactus.utils.safe_libraries import (
     DeterminismWarning,
     NonDeterministicError,
@@ -86,7 +87,15 @@ def test_safe_os_time_clock_getenv_tmpname(monkeypatch):
     assert isinstance(safe_os["clock"](), float)
 
     monkeypatch.setenv("TACTUS_TEST_ENV", "ok")
-    assert safe_os["getenv"]("TACTUS_TEST_ENV") == "ok"
+    assert safe_os["getenv"]("TACTUS_TEST_ENV") is None
+
+    operator_allowed_os = create_safe_os_library(
+        lambda: FakeContext(inside=True),
+        environment_variable_value=ProcedureCodeAccess(
+            allowed_environment_variables=frozenset({"TACTUS_TEST_ENV"})
+        ).environment_variable_value,
+    )
+    assert operator_allowed_os["getenv"]("TACTUS_TEST_ENV") == "ok"
 
     tmpname = safe_os["tmpname"]()
     assert isinstance(tmpname, str)

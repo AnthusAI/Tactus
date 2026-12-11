@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "a5ce01be-9f58-4713-a509-b29bd627f75e",
+  "issue_id": "tcts-deb0e7bd-0187-4f08-838e-2e4481989cd3",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-11T00:27:16.423Z",
+  "actor_id": "unknown",
+  "payload": {
+    "comment_id": "760caa15-8beb-463d-bfc4-c68102dbab12",
+    "comment_author": "unknown",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "tactus-review"
+    }
+  }
+}

@@ -237,9 +237,8 @@ class StdlibModuleLoader:
 
         return lua_table
 
-    @staticmethod
     def _library_policy_action_for(
-        module_name: Optional[str], function_name: str
+        self, module_name: Optional[str], function_name: str
     ) -> Optional[Callable[[list], Any]]:
         if module_name is None:
             return None
@@ -248,7 +247,7 @@ class StdlibModuleLoader:
         )
 
         return lambda python_arguments: procedure_code_action_for_library_call(
-            module_name, function_name, python_arguments
+            module_name, function_name, python_arguments, self.base_path
         )
 
     @staticmethod
@@ -414,7 +413,9 @@ class TactusStdlibContext:
         if self._path_validator is None:
             from tactus.utils.safe_file_library import PathValidator
 
-            self._path_validator = PathValidator(self.base_path)
+            self._path_validator = PathValidator(
+                self.base_path, getattr(self._lua_sandbox, "procedure_code_access", None)
+            )
         return self._path_validator
 
     def validate_path(self, filepath: str) -> str:
