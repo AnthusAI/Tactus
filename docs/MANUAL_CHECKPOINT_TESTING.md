@@ -1,5 +1,7 @@
 # Manual Checkpoint/Resume Testing Guide
 
+This is a QA script. To resume a run as a user, and for the rule that decides when a rerun replays, read [RESUMING_RUNS.md](RESUMING_RUNS.md).
+
 This guide covers manual testing procedures for validating checkpoint/resume behavior in complex scenarios.
 
 ## Test 6: Kill at Different Points
