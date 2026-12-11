@@ -203,11 +203,11 @@ A tick is a message that EventBridge Scheduler puts on the same queue every minu
 
 You can also invoke the function directly with that JSON, which is handy for a first test. For a host without a FIFO queue, `DynamoDbSessionLock` is a lease in the same table that you pass to `ShortRunHost`.
 
-**Which Tactus to install.** The handler is in `tactus.session`, which is not yet in a PyPI release (0.54.2 does not have it; the function then fails with `No module named 'tactus.session'`). Until a release ships it, install from the source branch, for example `tactus[aws] @ git+https://github.com/AnthusAI/Tactus@claude/project-thread-leer3n`, or build a wheel from a checkout (`uv build --wheel`) and install that in the image.
+**Which Tactus to install.** The handler is in `tactus.session`, which ships from Tactus 0.55.0 on. Install `tactus[aws]>=0.55.0` from PyPI. Older versions fail with `No module named 'tactus.session'`.
 
 **Where to look.** Each run's outcome, and every policy denial (`[POLICY] deny <action> requested by ...` with the deciding rules), is in the function's CloudWatch log group (the handler logs both at INFO even when the function's log level is the default; if you set an application log level for the function, keep it at INFO or lower, or set `--logging-config LogFormat=JSON,ApplicationLogLevel=INFO` as the CDK stack does). The session's policy history is in the session's table item.
 
-A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`. Until it is merged to `main`, it is on the branch `claude/project-thread-wsl36j` (pull request 11).
+A working CDK stack for this, with the queue, table, function and schedule, is in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) as the stack `TactusShortRunDesk` in `deploy/aws-cdk/`.
 
 The table item for a session holds the state, the saved history and the policy history, and DynamoDB limits an item to 400 KB. At the default of 100 messages per agent that is comfortable for chat-sized messages. If your agents exchange long documents, lower `saved_history_message_limit` or keep the documents out of the conversation.
 

@@ -272,7 +272,7 @@ The adapter checks the size of each result before it saves it. If a result is to
 
 There are two ways to deploy: the example CDK stack, which builds everything including an approval endpoint, or a few AWS CLI commands for one function (see [Deploy without CDK](#deploy-without-cdk)).
 
-The CDK commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. Until it is merged to `main`, the stack is on the branch `claude/project-thread-wsl36j` (pull request 11), which holds all three example stacks; check it out after cloning. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`). `cdk bootstrap` creates the CDK's own stack (`CDKToolkit`), bucket, repository and roles once per account and region; skip it if the account already has them, and note that `cdk destroy` does not remove them (to remove a bootstrap you made only for this, delete the images in its ECR repository and empty its bucket first, then delete the `CDKToolkit` stack; otherwise the stack deletion fails). The stack names are fixed in `app.py` (`TactusDurableLongRunning` and others); change them there if your account has naming rules.
+The CDK commands below belong to the example stack in [AnthusAI/Tactus-examples](https://github.com/AnthusAI/Tactus-examples) under `deploy/aws-cdk/`, which has its own README with every option. It holds all three example stacks. You need an AWS account with credentials configured, Docker running, Node.js, and a current AWS CDK CLI (`npm install -g aws-cdk@latest`). `cdk bootstrap` creates the CDK's own stack (`CDKToolkit`), bucket, repository and roles once per account and region; skip it if the account already has them, and note that `cdk destroy` does not remove them (to remove a bootstrap you made only for this, delete the images in its ECR repository and empty its bucket first, then delete the `CDKToolkit` stack; otherwise the stack deletion fails). The stack names are fixed in `app.py` (`TactusDurableLongRunning` and others); change them there if your account has naming rules.
 
 ### Your own handler
 
@@ -404,7 +404,7 @@ Tactus does not depend on AWS. The durable execution SDK is an optional extra:
 pip install "tactus[aws-durable]"
 ```
 
-Until a release on PyPI includes the adapter, install from a checkout of the Tactus repository instead: `pip install "/path/to/Tactus[aws-durable]"`.
+The adapter ships from Tactus 0.55.0 on: `pip install "tactus[aws-durable]>=0.55.0"`.
 
 Without the extra, no module in Tactus imports anything from AWS. Local replay tests for the adapter run in CI against the SDK's testing package, without an AWS account or credentials.
 
