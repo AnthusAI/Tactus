@@ -39,11 +39,16 @@ collect_ignore = (
 )
 
 
+@pytest.fixture(scope="session")
+def session_integrity_key_directory(tmp_path_factory):
+    return tmp_path_factory.mktemp("integrity-key")
+
+
 @pytest.fixture(autouse=True)
-def isolate_integrity_key(tmp_path_factory, monkeypatch):
+def isolate_integrity_key(session_integrity_key_directory, monkeypatch):
     from tactus.core import state_integrity
 
-    key_file = tmp_path_factory.mktemp("integrity-key") / "integrity.key"
+    key_file = session_integrity_key_directory / "integrity.key"
     monkeypatch.setenv(state_integrity.INTEGRITY_KEY_FILE_ENVIRONMENT_VARIABLE, str(key_file))
     state_integrity.forget_cached_keys_and_warnings()
     yield key_file

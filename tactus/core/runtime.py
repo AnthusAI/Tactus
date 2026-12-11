@@ -1057,8 +1057,7 @@ class TactusRuntime:
                 "error": f"Lua execution error: {e}",
             }
 
-
-    except UnverifiedStateError as e:
+        except UnverifiedStateError as e:
             logger.error("Saved state refused: %s", e)
             return {
                 "success": False,

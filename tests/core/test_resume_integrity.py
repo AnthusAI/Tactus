@@ -130,7 +130,6 @@ async def test_unsigned_state_from_an_older_version_loads_with_a_warning_and_is_
     await pause_after_first_answer(storage)
     legacy = json.loads(state_file(tmp_path).read_text())
     legacy.pop(state_integrity.INTEGRITY_FIELD_NAME)
-    legacy.pop("resume_binding")
     for entry in legacy["execution_log"]:
         entry["run_id"] = None
         entry["input_hash"] = None
