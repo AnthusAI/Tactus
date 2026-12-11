@@ -1189,12 +1189,15 @@ class TactusRuntime:
                 self.host_policy_message_sender,
                 author_policy_source=author_policy_text,
                 author_policy_source_label=str(self.source_file_path or procedure_name),
-                tool_declarations=tool_declarations_from_agent_toolsets(
-                    declaration_sources,
-                    mcp_server_names,
-                    listed_tools_by_toolset_identity,
-                    additional_action_groups_by_tool_name,
-                ),
+                tool_declarations=[
+                    *tool_declarations_from_agent_toolsets(
+                        declaration_sources,
+                        mcp_server_names,
+                        listed_tools_by_toolset_identity,
+                        additional_action_groups_by_tool_name,
+                    ),
+                    *self._decision_action_declarations_for_policy(),
+                ],
                 agent_names_by_action_name=agent_names_by_action(
                     self.agents, mcp_server_names, listed_tools_by_toolset_identity
                 ),
@@ -1238,6 +1241,16 @@ class TactusRuntime:
 
     def _current_policy_decision_point(self) -> Optional[Any]:
         return self.policy_decision_point
+
+    def _decision_action_declarations_for_policy(self) -> list:
+        from tactus.decisions.policy_declarations import policy_action_declaration_for
+
+        declared_decisions = getattr(self.registry, "decisions", None) or {}
+        return [
+            policy_action_declaration_for(decision_declaration)
+            for decision_declaration in declared_decisions.values()
+            if decision_declaration is not None
+        ]
 
     async def _install_policy_layers(self) -> None:
         from tactus.policy.decision_point import PolicyConfigurationError
@@ -1308,6 +1321,7 @@ class TactusRuntime:
                 session_ran_before=self._session_ran_before(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
+                additional_action_declarations=self._decision_action_declarations_for_policy(),
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(
