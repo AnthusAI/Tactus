@@ -1,0 +1,28 @@
+{
+  "id": "tcts-8e2a49b2-a4d0-4163-aab3-52ac3d32d464",
+  "title": "Tool arguments turn Lua arrays into int-keyed dicts since 0.56.0",
+  "description": "Since 0.56.0 the Lua object boundary turns Python lists into Lua tables. When procedure code passes such a table (for example an agent's structured output with a findings array) to a tool, ToolHandle._lua_table_to_dict turns every nested table into a dict, so the tool receives {1: ..., 2: ...} instead of a list. 0.53.4 passed lists through. Also document lua_readable_attribute_names for host-injected objects in docs/UPGRADING.md.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "15749689-35fc-4549-afc8-81135db84f57",
+      "author": "ryan",
+      "text": "Fixed ToolHandle._lua_table_to_dict: outer args table stays a dict; nested tables with keys exactly 1..n become lists, nested empty tables become [] (matches dsl_stubs.lua_table_to_dict and 0.53.4 behaviour for empty lists), sparse/mixed tables stay dicts, Python dicts pass through as dicts. Regression test in tests/primitives/test_tool_handle.py goes through a real LuaSandbox. Added docs/UPGRADING.md entry for lua_readable_attribute_names on host-injected objects.",
+      "created_at": "2026-12-11T12:31:18.371386Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-11T12:25:14.388685Z",
+  "updated_at": "2026-12-11T12:31:19.778883Z",
+  "closed_at": "2026-12-11T12:31:19.778080Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

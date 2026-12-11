@@ -90,3 +90,35 @@ A file rule now sees the resolved path, named relative to the procedure's folder
 ### Why
 
 Most procedures run without the container. Before this change, any procedure, including one written by a model or downloaded from someone else, could read every file and secret its operator could. See the [trust model](TRUST_MODEL.md).
+
+## Host objects handed to procedures need an allow-list
+
+This arrived in 0.54.0 with the Lua sandbox fix, so it applies to any upgrade from 0.53 or earlier. It affects host applications that embed Tactus, not `.tac` files.
+
+**Before:** an object your application handed to procedure code, for example with `lua_sandbox.inject_primitive("papyrus", papyrus_api)` or as the return value of a host function, was readable from Lua by any attribute name.
+
+**Now:** procedure code reads an object only through the attribute names its class lists. An object whose class lists no names is opaque: Lua can hold it and pass it back to Python, but every read fails. Dicts, lists, dataclasses and Pydantic models are not affected; they arrive in Lua as plain tables.
+
+**Are you affected?** Yes, if your application gives procedures its own Python objects and Lua code reads attributes or calls methods on them. The error you will see:
+
+```
+Sandbox: procedure code cannot read 'search' on a PapyrusApi object
+```
+
+**What to do.** List the names procedure code may read on the class:
+
+```python
+class PapyrusApi:
+    lua_readable_attribute_names = frozenset({"search", "fetch"})
+```
+
+For a namespace object that resolves names dynamically, such as one that implements `__getattr__`, allow every public name instead:
+
+```python
+from tactus.core.lua_object_boundary import EveryPublicAttributeName
+
+class PapyrusNamespace:
+    lua_readable_attribute_names = EveryPublicAttributeName()
+```
+
+Names that start with `_` are never readable. See [SANDBOXING.md](SANDBOXING.md) for the full rules.

@@ -68,6 +68,70 @@ def test_lua_table_to_dict_none_and_scalar():
     assert handle._lua_table_to_dict("x") == "x"
 
 
+def test_tool_receives_lists_for_arrays_that_crossed_into_lua(tmp_path):
+    """Regression: since 0.56.0 the Lua object boundary turns Python lists into Lua
+    tables. Passing such a value on to a tool must give the tool lists again, not
+    dicts keyed 1..n."""
+    from tactus.core.lua_sandbox import LuaSandbox
+
+    received = {}
+
+    def record(review):
+        received["review"] = review
+        return "ok"
+
+    sandbox = LuaSandbox(base_path=str(tmp_path))
+    sandbox.inject_primitive("record", ToolHandle("record", record))
+    sandbox.set_global(
+        "result",
+        {
+            "output": {
+                "findings": [
+                    {"title": "first", "lines": [1, 2]},
+                    {"title": "second", "lines": []},
+                ],
+                "revisionNotes": [],
+                "summary": {"score": 3},
+            }
+        },
+    )
+
+    assert sandbox.execute("return record({review = result.output})") == "ok"
+    assert received["review"] == {
+        "findings": [
+            {"title": "first", "lines": [1, 2]},
+            {"title": "second", "lines": []},
+        ],
+        "revisionNotes": [],
+        "summary": {"score": 3},
+    }
+
+
+def test_lua_table_conversion_keeps_sparse_and_mixed_tables_as_dicts(tmp_path):
+    from tactus.core.lua_sandbox import LuaSandbox
+
+    sandbox = LuaSandbox(base_path=str(tmp_path))
+    handle = ToolHandle("noop", lambda args: args)
+    table = sandbox.lua.eval("{ sparse = {[1] = 'a', [3] = 'c'}, mixed = {'a', key = 'b'} }")
+    assert handle._lua_table_to_dict(table) == {
+        "sparse": {1: "a", 3: "c"},
+        "mixed": {1: "a", "key": "b"},
+    }
+
+
+def test_lua_table_conversion_keeps_the_outer_arguments_table_a_dict(tmp_path):
+    from tactus.core.lua_sandbox import LuaSandbox
+
+    sandbox = LuaSandbox(base_path=str(tmp_path))
+    handle = ToolHandle("noop", lambda args: args)
+    assert handle._lua_table_to_dict(sandbox.lua.eval("{}")) == {}
+
+
+def test_lua_table_conversion_keeps_python_dicts_as_dicts():
+    handle = ToolHandle("noop", lambda args: args)
+    assert handle._lua_table_to_dict({"a": {}, "b": {"c": [1]}}) == {"a": {}, "b": {"c": [1]}}
+
+
 @pytest.mark.asyncio
 async def test_run_async_with_running_loop_and_nest_asyncio(monkeypatch):
     async def impl(_args):
