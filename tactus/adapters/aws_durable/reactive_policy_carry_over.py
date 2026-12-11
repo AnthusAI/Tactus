@@ -123,7 +123,10 @@ def restore_carried_policy_history(
 ) -> int:
     """Read the inbox's saved policy events in a step and put them in the runtime's history."""
 
+    step_ran_this_invocation: list[bool] = []
+
     def read_carried_policy_history(step_context: Any) -> dict[str, Any]:
+        step_ran_this_invocation.append(True)
         return {"records": policy_events_of(store.load_carried_policy_history())}
 
     saved = scope.current_durable_context.step(
@@ -138,7 +141,10 @@ def restore_carried_policy_history(
         runtime.storage_backend.append_replayed_records(
             [(procedure_id, record) for record in carried_records]
         )
-        logger.info(
+        # Logged once per execution: a replay restores the same events without saying so again.
+        log_level = logging.INFO if step_ran_this_invocation else logging.DEBUG
+        logger.log(
+            log_level,
             "[POLICY] Carried over %d policy events from earlier executions on this inbox",
             len(carried_records),
         )
