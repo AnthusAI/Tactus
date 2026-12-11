@@ -191,6 +191,14 @@ def parse_cli_parameters(parameter_texts: list[str], input_schema: dict) -> dict
         except InputContractError as error:
             problems.extend(error.problems)
 
+    if problems and input_schema:
+        try:
+            validate_inputs_against_schema(
+                input_schema, parsed_values, require_required=False, reject_unknown=False
+            )
+        except InputContractError as remaining_problems_error:
+            problems.extend(remaining_problems_error.problems)
+
     if problems:
         raise InputContractError(problems)
     return parsed_values

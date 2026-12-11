@@ -147,3 +147,17 @@ def test_extract_input_schema_reports_failures_and_returns_empty(monkeypatch):
     problems = []
     assert extract_input_schema("anything", problems.append) == {}
     assert len(problems) == 1
+
+
+def test_every_bad_parameter_is_reported_together_including_enum_violations():
+    from tactus.core.input_contract import InputContractError, parse_cli_parameters
+
+    input_schema = {
+        "n": {"type": "integer"},
+        "color": {"type": "string", "enum": ["red", "green", "blue"]},
+    }
+    with pytest.raises(InputContractError) as raised_error:
+        parse_cli_parameters(["n=abc", "color=purple"], input_schema)
+    joined_problems = "\n".join(raised_error.value.problems)
+    assert "Input 'n' expects an integer" in joined_problems
+    assert "Input 'color' has invalid value 'purple'" in joined_problems
