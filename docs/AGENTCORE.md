@@ -99,7 +99,8 @@ What each command does:
 | `logs` | Prints the runtime's CloudWatch lines from the last `--since` minutes (60 by default). `--policy` keeps only `[POLICY]` lines (denials and policy warnings); `--session` keeps one session's lines. |
 | `policy-history` | Prints a session's policy history from AgentCore Memory, oldest first: each decision with its action, arguments and verdict per layer, and each outcome. `--session` is the `runtimeSessionId` you invoked with; `--denied` keeps only denials. |
 | `invoke` | Sends a payload to the runtime and prints the outcome. A new session id is made unless you pass `--session`. It makes one attempt and waits up to 15 minutes for the answer; it does not retry, because a retry would run the procedure's actions again. |
-| `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket only if this deployment created it and it is now empty (a bucket you made, or one another deployment created, is kept). It removes the record when everything is gone; run again with no record, it says there is nothing to delete. If something cannot be deleted, it says what, and rewrites the record to list only what is left, so running it again finishes the job. The runtime's log groups are kept: see the notes below. |
+| `destroy` | Deletes the runtime, memory and uploaded code named in the record, and the bucket only if this deployment created it and it is now empty (a bucket you made, or one another deployment created, is kept). It removes the record when everything is gone; run again with no record, it says there is nothing to delete. If something cannot be deleted, it says what, and rewrites the record to list only what is left, so running it again finishes the job. It also deletes the tick schedule first, and then the runtime's log groups (`/aws/bedrock-agentcore/runtimes/<runtime id>-*`); a log group that is already gone is not an error. |
+| `tick-schedule` | `--pause` or `--resume` the recurring tick schedule that `deploy --tick-every-minutes` created, without deleting it. |
 
 Add `--short-run-session` to `deploy` to run a reactive agent from short runs: every invocation of a runtime session becomes one short run, and the session keeps its State, conversation history and policy history between invocations in AgentCore Memory. See [Reactive agents from short runs](REACTIVE_AGENTS.md#agentcore-the-default-aws-host-for-agents). It sets `TACTUS_SHORT_RUN_SESSION=true` in the runtime's environment, and `TACTUS_SAVED_HISTORY_MESSAGE_LIMIT` (default 100) bounds the saved messages per agent. The runtime also stamps the current time, in seconds, into the procedure input named by `TACTUS_CLOCK_INPUT_NAME` (default `now_epoch`) when an invocation does not carry one, so a scheduled tick needs no clock of its own.
 
@@ -113,7 +114,7 @@ Notes:
 - `--arch` is `arm64` (the default) or `x86_64`. It selects the wheels and sets the runtime's CPU architecture, which cannot change after the runtime is created. The procedure is the same for both. Arm64 costs about 15% less per hour.
 - `--env NAME` copies a variable from your shell into the runtime's environment, such as a model key. The value is never printed or written to the deployment record. It stays on the runtime until the runtime is deleted.
 - When Tactus runs from a source checkout (an editable install), `package` builds a wheel of that checkout and packages it, so the runtime runs the same code you do. Otherwise it packages the installed release from PyPI. To package something else, pass a pip requirement with `--tactus`, such as `--tactus "tactus[agentcore] @ file:///path/to/tactus-<version>-py3-none-any.whl"`.
-- The service does not delete a runtime's log groups, and the least-privilege deployer role cannot. Delete them as an administrator once you no longer need the logs: `aws logs delete-log-group --log-group-name /aws/bedrock-agentcore/runtimes/<runtime id>-DEFAULT`. The runtime id is `runtime_id` in the record.
+- The service does not delete a runtime's log groups, so `destroy` does: it lists the groups whose names start with `/aws/bedrock-agentcore/runtimes/<runtime id>-` and deletes each. The deployer role needs `logs:DescribeLogGroups` and `logs:DeleteLogGroup` for that (see `docs/agentcore-iam/`). If a deletion fails, the record keeps the runtime id in `log_groups_pending_deletion_for_runtime_id` so running `destroy` again retries it.
 - To smoke-test a deployed procedure without a model key, deploy with `--env TACTUS_MOCK_MODE` (with `TACTUS_MOCK_MODE=1` set in your shell): the runtime then answers agents from the procedure's `Mocks {}` block, as `tactus run` does. Do not leave it set on a runtime that should call a model.
 - To give the runtime a model key, set it in your shell and pass its name: `--env OPENAI_API_KEY`. The value goes into the runtime's environment and is never printed or saved in the record. To keep the key out of the runtime's configuration, store it in Secrets Manager as a plain string, export `TACTUS_MODEL_KEY_SECRET_ID=<secret name>` and pass `--env TACTUS_MODEL_KEY_SECRET_ID` instead: the runtime reads the secret once when it starts and puts the value in `OPENAI_API_KEY`. The execution role then needs `secretsmanager:GetSecretValue` on that secret.
 - Policy denials are written to the runtime's log group as `[POLICY] deny ...` lines. `tactus agentcore logs --policy` prints them. The full policy history of a run is in AgentCore Memory under the session id `<procedure file name without .tac>-<runtimeSessionId>`; `tactus agentcore policy-history --session <runtimeSessionId>` prints it (older AWS CLI versions cannot print Memory payloads).
@@ -190,8 +191,9 @@ Every record is one immutable Memory event with one JSON payload `{"content": ..
 
 | `record_type` | Content | Written when |
 | --- | --- | --- |
-| `snapshot_chunk` | `{"chunk_index": n, "text": "..."}`, metadata `snapshot_id` | Every time the saved steps, state or status change. |
+| `snapshot_chunk` | `{"chunk_index": n, "text": "..."}`, metadata `snapshot_id` | A full snapshot is needed: the first save of a session, or when the deltas since the last snapshot have outgrown it. |
 | `snapshot_commit` | `{"snapshot_id", "chunk_count", "encoding"}` | After all chunks of a snapshot. |
+| `snapshot_delta` | `{"snapshot_id", "delta_sequence", "encoding", "text"}`, metadata `snapshot_id` | Every other time the saved steps, state or status change. Holds only what changed since the previous save. |
 | `policy_event` | `{"sequence_number", "record"}` | Every action the policy decided, with its verdicts. Records whose `record_type` is `policy_fingerprints` note which policy (a fingerprint per layer) was in force from that point on. |
 | `human_request` | `{"sequence_number", "record": {request_id, request_type, message, options, timeout_seconds, expires_at, created_at}}` | A `Human.*` call that has to wait. |
 | `human_response` | `{"sequence_number", "record": {request_id, value, responded_at}}` | A `human_response` resume event. |
@@ -211,16 +213,22 @@ for event in events:
     print(event["metadata"].get("record_type"), event["payload"][0])
 ```
 
-A snapshot is the whole procedure metadata (saved steps, state, status, waiting message) as JSON, compressed with zlib and base64 encoded (`encoding: "zlib+base64"`; `json` for an uncompressed one), split into chunks of 60,000 characters. A snapshot exists only when its commit event exists, so a reader that finds chunks without a commit ignores them. The newest commit wins. A save that would write the same document as the last save is skipped.
+A snapshot is the whole procedure metadata (saved steps, state, status, waiting message) as JSON, compressed with zlib and base64 encoded (`encoding: "zlib+base64"`; `json` for an uncompressed one), split into chunks of 60,000 characters. A snapshot exists only when its commit event exists, so a reader that finds chunks without a commit ignores them. The newest commit wins.
+
+A delta is a JSON document, compressed the same way when that is smaller, with the parts that changed since the previous save: `fields` (`replay_index`, `status`, `waiting_on_message_id`), `execution_log` (the new length and the `[position, entry]` pairs that were added or rewritten, so a shortened log is a smaller length), and `state`, `lua_state` and `agent_histories` (each as `set` values and `removed` keys). A delta belongs to the snapshot named in its `snapshot_id` and is ordered by `delta_sequence`, counting from 0. To load a session, a reader takes the newest committed snapshot, lists the events with that `snapshot_id`, and applies the deltas in sequence order. It stops at the first missing sequence number, and when one sequence number was written twice the newest write wins. A save that would change nothing writes nothing. Sessions stored before deltas existed hold only snapshots and load unchanged; their next save writes a delta on top of the old snapshot.
+
+A new full snapshot is written, instead of a delta, when the deltas since the last snapshot would total more than the snapshot itself (at least 8,000 characters), when there are already 200 of them, or when one delta would not fit in one event. Rewriting at a doubling threshold keeps the bytes written close to linear in the number of saved steps, and the event count bounded by the cap keeps loading fast.
+
+A run's status is saved with every outcome: `RUNNING` when an invocation starts (short-run sessions skip this, because the runtime reads the previous status to tell a paused run from a finished one), then `COMPLETED`, `FAILED`, `WAITING_FOR_HUMAN` (with `waiting_on_message_id` set to the request id), `WAITING_FOR_TIME` or `WAITING_FOR_CHILDREN`. A run whose host crashed mid-invocation reads `RUNNING`. `AgentCoreMemoryStorage.read_procedure_status(procedure_id)` returns the current status, the waiting message id and the number of saved steps, or `None` when the session has no saved state. Replaying a completed session again repeats its saved steps as before and ends `COMPLETED` again.
 
 Guarantees you can rely on:
 
-- A reader never sees half of a snapshot.
+- A reader never sees half of a snapshot. A delta is one event, so it is either there or it is not, and a crash while a new snapshot is being written leaves the previous snapshot and its deltas as the current state.
 - Policy events, human records and child records come back in the order they were written.
-- Events are never changed. A procedure's status moves forward by new snapshots, so an older snapshot still reads `RUNNING` after the run completed.
+- Events are never changed. A procedure's status moves forward by delta events (or a new snapshot), so the newest snapshot alone can still read an older status; read it through the snapshot's deltas.
 - Procedures are isolated: a session only reads its own events.
 
-Limits you plan for: the memory resource expires events after the `eventExpiryDuration` you choose when you create it (7 to 365 days). A run that waits longer than that loses its saved steps. Writes to one session must come from one invocation at a time; the runtime enforces that for one microVM. Each saved step rewrites a snapshot, so the number of events grows with the number of steps. Compression keeps a typical snapshot to one chunk.
+Limits you plan for: the memory resource expires events after the `eventExpiryDuration` you choose when you create it (7 to 365 days). A run that waits longer than that loses its saved steps. Writes to one session must come from one invocation at a time; the runtime enforces that for one microVM. A saved step writes one small delta event, so the number of events grows with the number of steps, and a full snapshot is rewritten only when the deltas have outgrown it.
 
 ## What was verified on real AWS
 
@@ -269,7 +277,8 @@ Choose AgentCore when runs spend most of their time waiting on models or tools, 
 
 | Limit | Value |
 | --- | --- |
-| One Memory JSON event | 102,400 bytes; larger snapshots are split into chunks |
+| One Memory JSON event | 102,400 bytes; larger snapshots are split into chunks, and a saved step too large for one delta event is written as a full snapshot |
+| Deltas per snapshot | At most 200, or until they outgrow the snapshot; a load reads the snapshot and its deltas |
 | Memory event lifetime | 7 to 365 days, chosen when the memory is created; a run that waits longer loses its saved steps |
 | One invocation payload | 100 MB |
 | Session id | At least 33 characters |
@@ -291,3 +300,18 @@ The extra adds `boto3` and `bedrock-agentcore`. Base Tactus never imports them.
 - [Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md)
 - [Policy](POLICY.md)
 - [IAM policies for the AgentCore adapter](agentcore-iam/README.md)
+
+## Recurring ticks for a short-run agent
+
+A reactive agent built from short runs needs something to wake it on a timer. `deploy` can create that: pass `--tick-every-minutes N` and `--tick-session-id <id>` together with `--scheduler-role`, and an EventBridge Scheduler schedule named `tactus-tick-<deployment name>` invokes the runtime, in that session, every N minutes with `{"input": {"kind": "tick"}}`. The session id is the agent's identity and must be at least 33 characters, as AgentCore requires. The schedule uses the same universal target as the resume schedules, with the payload as raw JSON text. A tick is not retried when an invocation fails, so a slow run does not stack up repeated ticks.
+
+```bash
+tactus agentcore deploy desk.zip --procedure procs/desk.tac --short-run-session \
+  --runtime-role ... --scheduler-role ... --bucket ... --region us-east-2 \
+  --tick-every-minutes 5 --tick-session-id support-desk-0000000000000000000000000001
+
+tactus agentcore tick-schedule --pause
+tactus agentcore tick-schedule --resume
+```
+
+The schedule's name is recorded in `created_schedule_names` in the deployment record, and `destroy` deletes it before the runtime. Tick schedules use the prefix `tactus-tick-` and the runtime's resume schedules use `tactus-resume-`, so cleaning up one kind never touches the other.

@@ -549,3 +549,127 @@ def test_an_agent_resumed_after_approval_still_has_the_earlier_conversation(tmp_
     # Only the turn after the approval ran for real, and it saw the first turn's messages.
     assert len(history_lengths_seen_by_real_turns) == 1
     assert history_lengths_seen_by_real_turns[0] >= 2
+
+
+def handler_keeping_runs_in_fake_memory(tmp_path, monkeypatch, procedure_name, source, **options):
+    from tactus.adapters.agentcore import invocation_handler as invocation_handler_module
+    from tactus.adapters.agentcore.memory_storage import AgentCoreMemoryStorage
+    from tests.adapters.agentcore.fake_memory_client import FakeAgentCoreMemoryClient
+
+    fake_client = FakeAgentCoreMemoryClient()
+    monkeypatch.setattr(
+        invocation_handler_module,
+        "build_storage_backend",
+        lambda memory_id, region_name: AgentCoreMemoryStorage(memory_id, client=fake_client),
+    )
+    handler = create_invocation_handler(
+        write_procedure(tmp_path, procedure_name, source), memory_id="memory-1", **options
+    )
+
+    def stored_status(runtime_session_id):
+        reader = AgentCoreMemoryStorage("memory-1", client=fake_client)
+        return reader.read_procedure_status(f"{procedure_name}-{runtime_session_id}")
+
+    return handler, stored_status
+
+
+def test_a_completed_run_is_stored_as_completed(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "summing", SUMMING_PROCEDURE
+    )
+    assert handler({"input": {"count": 4}}, "session-done")["status"] == "COMPLETED"
+    assert stored_status("session-done").status == "COMPLETED"
+
+
+def test_a_failed_run_is_stored_as_failed(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "failing", FAILING_PROCEDURE
+    )
+    assert handler({}, "session-failed")["status"] == "FAILED"
+    assert stored_status("session-failed").status == "FAILED"
+
+
+def test_a_waiting_run_is_stored_as_waiting_and_a_resume_stores_completed(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "approval", APPROVAL_PROCEDURE
+    )
+    waiting = handler({}, "session-wait")
+    report = stored_status("session-wait")
+    assert report.status == "WAITING_FOR_HUMAN"
+    assert report.waiting_on_message_id == waiting["request"]["request_id"]
+    resumed = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-wait",
+    )
+    assert resumed == {"status": "COMPLETED", "result": {"approved": True}}
+    report = stored_status("session-wait")
+    assert report.status == "COMPLETED"
+    assert report.waiting_on_message_id is None
+
+
+def test_a_time_wait_is_stored_as_waiting_for_time(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "deferring", DEFER_PROCEDURE
+    )
+    resume_at = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+    handler({"input": {"resume_at": resume_at.replace("+00:00", "Z")}}, "session-time-status")
+    assert stored_status("session-time-status").status == "WAITING_FOR_TIME"
+
+
+def test_a_completed_session_invoked_again_replays_and_stays_completed(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "summing", SUMMING_PROCEDURE
+    )
+    assert handler({"input": {"count": 3}}, "session-again")["result"] == {"total": 6}
+    assert handler({"input": {"count": 5}}, "session-again")["result"] == {"total": 15}
+    assert handler({}, "session-again")["result"] == {"total": 15}
+    assert stored_status("session-again").status == "COMPLETED"
+
+
+def test_a_run_that_raises_is_stored_as_failed(tmp_path, monkeypatch):
+    from tactus.core.runtime import TactusRuntime
+
+    async def raising_execute(self, *arguments, **keyword_arguments):
+        raise RuntimeError("host crashed")
+
+    monkeypatch.setattr(TactusRuntime, "execute", raising_execute)
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path, monkeypatch, "summing", SUMMING_PROCEDURE
+    )
+    with pytest.raises(RuntimeError):
+        handler({"input": {"count": 1}}, "session-raised")
+    assert stored_status("session-raised").status == "FAILED"
+
+
+def test_a_short_run_session_keeps_a_waiting_status_for_the_next_run(tmp_path, monkeypatch):
+    handler, stored_status = handler_keeping_runs_in_fake_memory(
+        tmp_path,
+        monkeypatch,
+        "approval",
+        APPROVAL_PROCEDURE,
+        runtime_options={"short_run_session": True},
+    )
+    waiting = handler({}, "session-short")
+    assert stored_status("session-short").status == "WAITING_FOR_HUMAN"
+    resumed = handler(
+        {
+            "resume": [
+                {
+                    "kind": "human_response",
+                    "request_id": waiting["request"]["request_id"],
+                    "value": True,
+                }
+            ]
+        },
+        "session-short",
+    )
+    assert resumed["status"] == "COMPLETED"
+    assert stored_status("session-short").status == "COMPLETED"
