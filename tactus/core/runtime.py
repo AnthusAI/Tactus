@@ -25,6 +25,7 @@ from tactus.core.message_history_manager import MessageHistoryManager
 from tactus.core.lua_sandbox import LuaSandbox, LuaSandboxError, validate_python_module_name
 from tactus.core.output_validator import OutputValidator, OutputValidationError
 from tactus.core.execution_context import BaseExecutionContext, ExecutionContextFactory
+from tactus.core.state_integrity import UnverifiedStateError
 from tactus.core.exceptions import (
     ProcedureWaitingForChildren,
     ProcedureWaitingForHuman,
@@ -111,6 +112,7 @@ class TactusRuntime:
         allowed_file_directories: Optional[Sequence[Union[str, Path]]] = None,
         allowed_environment_variables: Optional[Sequence[str]] = None,
         accept_changed_policy: bool = False,
+        accept_unverified_state: bool = False,
         reactive_session_state: Optional[Any] = None,
         retain_message_history_across_handlers: bool = False,
         short_run_session: bool = False,
@@ -156,6 +158,7 @@ class TactusRuntime:
                 with os.getenv.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            accept_unverified_state: Load saved state whose signature does not match.
             reactive_session_state: Inbox and loop state for a reactive procedure.
             retain_message_history_across_handlers: Keep agent conversation history between
                 reactive handlers instead of clearing it after each one.
@@ -279,6 +282,9 @@ class TactusRuntime:
         self.procedure_code_access: Optional[Any] = None
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
+        self.accept_unverified_state = accept_unverified_state
+        if accept_unverified_state and hasattr(storage_backend, "accept_unverified_state"):
+            storage_backend.accept_unverified_state = True
         self.procedure_name_for_policy: Optional[str] = None
         self.stop_after_installing_policy = False
         self.host_policy_message_sender: Optional[Callable[[Any], Any]] = None
@@ -1047,6 +1053,15 @@ class TactusRuntime:
                 "success": False,
                 "procedure_id": self.procedure_id,
                 "error": f"Lua execution error: {e}",
+            }
+
+
+    except UnverifiedStateError as e:
+            logger.error("Saved state refused: %s", e)
+            return {
+                "success": False,
+                "procedure_id": self.procedure_id,
+                "error": str(e),
             }
 
         except Exception as e:

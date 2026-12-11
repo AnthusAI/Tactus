@@ -40,6 +40,17 @@ collect_ignore = (
 
 
 @pytest.fixture(autouse=True)
+def isolate_integrity_key(tmp_path_factory, monkeypatch):
+    from tactus.core import state_integrity
+
+    key_file = tmp_path_factory.mktemp("integrity-key") / "integrity.key"
+    monkeypatch.setenv(state_integrity.INTEGRITY_KEY_FILE_ENVIRONMENT_VARIABLE, str(key_file))
+    state_integrity.forget_cached_keys_and_warnings()
+    yield key_file
+    state_integrity.forget_cached_keys_and_warnings()
+
+
+@pytest.fixture(autouse=True)
 def isolate_mock_mode_environment_variable():
     """
     Keep TACTUS_MOCK_MODE from leaking between tests.

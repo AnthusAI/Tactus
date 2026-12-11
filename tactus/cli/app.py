@@ -810,6 +810,14 @@ def run(
             "while it was paused."
         ),
     ),
+    accept_unverified_state: bool = typer.Option(
+        False,
+        "--accept-unverified-state",
+        help=(
+            "Load saved checkpoint or policy history files whose signature does not match "
+            "(they were edited outside Tactus or signed under another integrity key)."
+        ),
+    ),
     reactive: bool = typer.Option(
         False,
         "--reactive",
@@ -1295,6 +1303,7 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        accept_unverified_state=accept_unverified_state is True,
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),
