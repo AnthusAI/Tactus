@@ -1,0 +1,51 @@
+name: Windows desktop probe
+on:
+  push:
+    branches:
+      - claude/project-thread-thwpsk
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout build-critical paths
+        shell: bash
+        env:
+          RELEASE_TAG: v0.56.0
+        run: |
+          set -euxo pipefail
+          # Historic Kanbus event files under project/ contain ":" in their
+          # names, which Windows cannot represent. A sparse checkout alone is
+          # not enough because git still validates every tree path while
+          # building the index, so path validation is disabled and the
+          # directories the desktop build does not need are never materialized.
+          git init .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          git config core.protectNTFS false
+          git fetch --depth 1 origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          git sparse-checkout init --cone
+          git sparse-checkout set tactus tactus-desktop tactus-ide tactus-lsp-server
+          git checkout "refs/tags/${RELEASE_TAG}"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller
+          pip install -e .
+
+      - name: Install and build frontend
+        working-directory: ./tactus-desktop
+        shell: bash
+        run: |
+          npm install
+          npm run build:frontend
+          npm run build:backend
