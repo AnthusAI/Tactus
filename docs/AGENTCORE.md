@@ -2,6 +2,8 @@
 
 A Tactus procedure can run on [Amazon Bedrock AgentCore Runtime](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agents-tools-runtime.html) without any change to the `.tac` file. Each AgentCore runtime session is one run of the procedure. The run's saved steps and policy history are kept in [AgentCore Memory](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/memory.html), so a run that waits for a person, a timer or other runs can stop, release its compute, and continue later.
 
+AgentCore is the supported AWS host for Tactus procedures, including reactive agents built from short runs ([REACTIVE_AGENTS.md](REACTIVE_AGENTS.md)). [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when another host fits.
+
 This page is written for procedure authors and operators. The adapter is optional: base Tactus never imports it, and everything it adds is behind the `tactus[agentcore]` extra.
 
 ## Status

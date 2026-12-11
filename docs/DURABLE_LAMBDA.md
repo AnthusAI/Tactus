@@ -1,6 +1,8 @@
 # Running a Procedure as an AWS Lambda Durable Function
 
-> **Durability is about one run pausing and resuming. It is not what makes an agent reactive.** Use a durable function when a procedure must stop partway through, keep its local context, and continue days later. An agent that reacts to events over time is usually built from short runs instead, with no function that stays alive: see [Reactive agents from short runs](REACTIVE_AGENTS.md). [Choosing a host and a durability model](CHOOSING_A_HOST.md) says when each fits, including when to prefer AgentCore.
+> **Short runs on Amazon Bedrock AgentCore are the supported way to run Tactus procedures on AWS** (decided 11 December 2026). Start with [AGENTCORE.md](AGENTCORE.md) and [Choosing a host and a durability model](CHOOSING_A_HOST.md). This page is for one narrower job: a single run that must stop partway through, keep its local context, and continue days later. A durable function does that natively.
+>
+> **Durability is about one run pausing and resuming. It is not what makes an agent reactive.** An agent that reacts to events over time is built from short runs, with no function that stays alive: see [Reactive agents from short runs](REACTIVE_AGENTS.md).
 
 A Tactus procedure that waits for a person, waits for a date, or simply runs for a long time can run as an [AWS Lambda durable function](https://docs.aws.amazon.com/lambda/latest/dg/durable-functions.html). You do not change the procedure to do this. Finished steps are saved, so when the function is paused and later resumed, they are not run again. While the function waits, no compute is billed.
 
@@ -129,6 +131,8 @@ While a run is paused on an old version, CloudFormation cannot delete that versi
 
 ## Reactive procedures on Lambda
 
+> **This is a demonstration, not a supported way to run a reactive agent.** One durable execution has a limited life (see [Ceilings](#ceilings)), it is pinned to the code and policy it started on, and its `State` does not carry over to the next execution. Rollover into a successor execution is not planned. Build a reactive agent on AWS from short runs on AgentCore: [REACTIVE_AGENTS.md](REACTIVE_AGENTS.md).
+
 A reactive procedure ([REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md)) is a procedure that never returns: it waits for events and timers. The unchanged file [`examples/86-reactive-refund-desk.tac`](../examples/86-reactive-refund-desk.tac) runs as one long-lived durable execution, and it costs nothing while it waits. Nothing in the `.tac` file mentions AWS.
 
 ```
@@ -243,9 +247,20 @@ tactus durable outbox --table <table> --inbox-id <inbox id> --region us-east-2 -
 
 ### Ceilings
 
-AWS limits one durable execution to 30,000 operations, 100 MB of saved data, and 1,000 pause and resume requests, and none of these can be raised (see [Limits you must plan for](#limits-you-must-plan-for)). A reactive execution is meant to run for a long time, so it will reach them. A pass of the loop that handles one event costs two or three operations (observe, the handler's child context, and an outbox drain that is skipped when the handler queued nothing), plus the operations inside the handler. Every idle wait costs three operations (observe, callback, wake registration) and one pause and resume. Plan on the order of ten thousand events or five hundred pauses and resumes per execution, whichever comes first, and fewer if handlers make many agent turns.
+AWS limits one durable execution to 30,000 operations and 100 MB of data written, neither of which can be raised, and to one year (see [Limits you must plan for](#limits-you-must-plan-for)). A reactive execution is meant to run for a long time, so it will reach one of them. A pass of the loop that handles one event costs two or three operations (observe, the handler's child context, and an outbox drain that is skipped when the handler queued nothing), plus the operations inside the handler. Every idle wait costs three operations (observe, callback, wake registration). Suspending at a wait or a callback is not itself limited: the quota of 1,000 pause and resume requests counts calls to the operator APIs `PauseDurableExecution` and `ResumeDurableExecution`, not waits.
 
-The rollover of a run into a successor execution before it reaches a ceiling is **future work**. The store is already the source of truth for what remains, and the timer cursors are in it, so a successor can start from the store. What is missing is saving a snapshot of the policy history to the store, a handover that does not lose the wake callback, and a rule for when to roll over. Until then, an execution that reaches a ceiling fails, and an operator starts a new one on the same inbox.
+What that means for the life of one execution. These figures are arithmetic from the operation counts above, not measurements:
+
+| Load | Operations | Life of the execution |
+| --- | --- | --- |
+| A timer every 15 minutes with an empty handler, no events | About 6 per firing (observe, handler, observe, callback, wake registration, and an outbox drain when the handler queued something): about 576 a day | About 52 days |
+| A timer every minute, no events | About 8,640 a day | About 4 days |
+| Events only, handlers with no agent turn | 5 to 6 per event when the function sleeps between events | About 5,000 to 6,000 events |
+| Events whose handler makes five agent turns or tool calls | 10 to 11 per event | About 2,700 to 3,000 events |
+
+The 100 MB limit is reached separately. Each handler's saved summary carries the whole `State`, and data written adds up over the execution: a `State` of 10 KB reaches 100 MB after about 10,000 handlers and timer firings, and a `State` of 100 KB after about 1,000.
+
+The rollover of a run into a successor execution before it reaches a ceiling is **not planned** (decided 11 December 2026). An execution that reaches a ceiling fails, and an operator starts a new one on the same inbox. The new execution reads the remaining events, the timer cursors and the carried policy history from the store; it does not get the old execution's `State` or silence countdowns. An agent that must run for months belongs on short runs, where every event is a new run and nothing accumulates: [REACTIVE_AGENTS.md](REACTIVE_AGENTS.md).
 
 ## Limits you must plan for
 
@@ -256,9 +271,11 @@ AWS limits durable executions, and none of these can be raised:
 | Durable operations in one execution | 30,000 |
 | Total persisted data in one execution | 100 MB |
 | Saved result of one step | 1 MB |
-| Pause and resume requests in one execution | 1,000 |
+| Length of one execution | 1 year |
 
-Tactus does not roll a run over into a new execution when it reaches these limits. That is out of scope for the first version. A run that goes past one fails, and the function reports which limit it reached. Design long loops so that they stay under the limits. For example, process a long list in batches and make each batch its own execution.
+An earlier version of this page listed "1,000 pause and resume requests" as a limit on how often a run may wait. That was a misreading. The quota counts calls to the operator APIs `PauseDurableExecution` and `ResumeDurableExecution`, which stop and restart an execution from outside ([AWS: Pausing and resuming durable executions](https://docs.aws.amazon.com/lambda/latest/dg/durable-pause-resume.html)). A run may suspend at waits and callbacks as often as its operation count allows. A `Human.approve` costs three or more operations, a `Procedure.defer` two, and each agent turn or tool call one.
+
+Tactus does not roll a run over into a new execution when it reaches these limits, and that is not planned. A run that goes past one fails, and the function reports which limit it reached. Design long loops so that they stay under the limits. For example, process a long list in batches and make each batch its own execution.
 
 ### Keeping a saved step under 1 MB
 

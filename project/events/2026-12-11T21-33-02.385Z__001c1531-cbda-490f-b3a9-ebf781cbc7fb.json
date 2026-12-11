@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "001c1531-cbda-490f-b3a9-ebf781cbc7fb",
+  "issue_id": "tcts-24cf51e8-f775-4864-9d3f-6bf36918a490",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:33:02.385Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Short-run reactive agents: one run per event with a shared session",
+    "description": "Intent: a reactive agent on any host is a series of short runs of an ordinary procedure, one per event, that share a saved session (State, each agent's recent conversation, Dogwood policy history pruned to the longest policy window). Nothing stays running between events.\n\nThis work was built on 10 and 11 December 2026 without a board item. It is filed closed, as a record, after Ryan's decision of 11 December that short runs on AgentCore are the supported way to run Tactus procedures on AWS (see tcts-57f2cd).\n\nWhat was built, with evidence:\n- tactus.session: ShortRunHost, FileSessionLock, DynamoDbSessionLock, DynamoDB session storage, and the plain-Lambda entry point tactus.session.lambda_handler.handler (tactus/session/). PR 154 (merge 3cf6a612, 'reactive short runs').\n- tactus run --session and --session-history-limit; examples/87-short-run-support-agent.tac; examples/short-run/local_host.py. PR 154.\n- AgentCore short-run sessions: tactus agentcore deploy --short-run-session; the runtime stamps now_epoch on ticks. PR 154, PR 164.\n- Tick schedule on AgentCore (EventBridge Scheduler, --tick-every-minutes, tick-schedule --pause/--resume), run on real AWS on 11 December: about 100 ticks in 50 minutes. PR 175.\n- Round-5 acceptance fixes: policy history survives a restart, a session runs under the policy deployed now once its last run finished, short-run retries return in 30 seconds, the model key is read from Secrets Manager. PR 164.\n- Released in 0.55.0 (PR 158) and 0.56.0 (PR 168).\n- Docs: docs/REACTIVE_AGENTS.md, docs/CHOOSING_A_HOST.md, docs/AGENTCORE.md. PR 154, PR 165.\n\nKnown gaps are stories in the hardening epic under tcts-57f2cd.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+    "labels": []
+  }
+}
