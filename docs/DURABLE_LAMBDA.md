@@ -324,7 +324,7 @@ The model key goes into the function's environment, as above; `--query` keeps th
 
 **What a paused run looks like.** `aws lambda get-durable-execution` reports a run that waits for a person as `RUNNING`. The history (`get-durable-execution-history`) shows why: the last events are a `CallbackStarted` for the approval and an `InvocationCompleted`, and no invocation is running, so nothing is billed until the callback arrives.
 
-**Where policy decisions are.** Every denial is a `[POLICY] deny <action> requested by ...` line, with the deciding rules, in the function's log group. The full policy history is in the execution's saved steps: each step's result carries a `__tactus_policy_delta__` with the events it recorded.
+**Where policy decisions are.** Every denial is a `[POLICY] deny <action> requested by ...` line, with the deciding rules, in the function's log group. The full policy history is in the execution's saved steps: each step's result carries a `__tactus_policy_delta__` with the events it recorded, allowed and denied (see them with `aws lambda get-durable-execution-history --include-execution-data`). A step whose action was denied is saved as a succeeded step with a `policy_denial` entry, not as a failed step, so that a replay restores the denied request into the history (rules that count denials keep counting it) and raises the same denial again.
 
 To change the procedure, push a new tag, run `aws lambda update-function-code --function-name my-durable --image-uri ...:v2`, publish a version, and `aws lambda update-alias --name live --function-version 2`. To tear down, delete the function (deletion finishes in the background, about 30 seconds), its log group `/aws/lambda/my-durable`, the repository and the role.
 

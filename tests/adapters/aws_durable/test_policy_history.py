@@ -230,3 +230,40 @@ def test_policy_history_can_be_turned_off(monkeypatch):
     result = run_example_83(scenario, hours=5, keep_policy_history=False)
 
     assert not any(name.startswith("policy_fingerprints") for name in step_names(result))
+
+
+class _NoScope:
+    current_durable_context = None
+
+
+class _NoPolicyRuntime:
+    policy_decision_point = None
+    policy_layer_sources = []
+
+
+def test_a_denied_checkpoint_is_saved_with_its_events_and_denied_again_on_replay():
+    from tactus.adapters.aws_durable.policy_history import DurablePolicyHistory
+    from tactus.policy.decision_point import PolicyDecision, PolicyDeniedError
+    from tactus.policy.durable_policy_history import POLICY_EVENT_RECORD_TYPE
+
+    denied_request = {"record_type": POLICY_EVENT_RECORD_TYPE, "kind": "deny", "action_name": "refund"}
+    first_invocation = DurablePolicyHistory(_NoScope(), _NoPolicyRuntime())
+
+    def call_refund():
+        first_invocation.storage.append_policy_event("proc", denied_request)
+        raise PolicyDeniedError(
+            PolicyDecision(allowed=False, action_name="refund", reason="refund_cap: over 100")
+        )
+
+    function_ran: List[bool] = []
+    saved_result = first_invocation.wrap_checkpoint_function(call_refund, function_ran)()
+    json.dumps(saved_result)  # the step result must serialize
+    with pytest.raises(PolicyDeniedError) as first_denial:
+        first_invocation.unwrap_checkpoint_result(saved_result, function_ran=True)
+
+    replay = DurablePolicyHistory(_NoScope(), _NoPolicyRuntime())
+    with pytest.raises(PolicyDeniedError) as replayed_denial:
+        replay.unwrap_checkpoint_result(saved_result, function_ran=False)
+    assert str(replayed_denial.value) == str(first_denial.value)
+    assert "refund_cap" in str(replayed_denial.value)
+    assert [record for _, record in replay.storage.records_since(0)] == [denied_request]
