@@ -12,6 +12,7 @@ import json
 from typing import Any, Callable, Dict, List
 
 from tactus.adapters.memory import MemoryStorage
+from tactus.adapters.storage_identifiers import validate_storage_identifier
 from tactus.adapters.metadata_codec import decode_procedure_metadata, encode_procedure_metadata
 from tactus.protocols.models import ProcedureMetadata
 
@@ -30,6 +31,7 @@ class DynamoDbSessionStorage(MemoryStorage):
         self._table = table
 
     def _key(self, procedure_id: str, sort_key: str) -> Dict[str, str]:
+        validate_storage_identifier(procedure_id, "session id")
         return {
             PARTITION_KEY_ATTRIBUTE_NAME: f"session#{procedure_id}",
             SORT_KEY_ATTRIBUTE_NAME: sort_key,

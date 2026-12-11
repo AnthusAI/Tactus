@@ -27,7 +27,7 @@ Use IPC control in another terminal:
 ```bash
 # Respond to all 10 iterations
 for i in {1..10}; do
-  printf "y\n" | tactus control --socket /tmp/tactus-control-test-resume-many-checkpoints.sock
+  printf "y\n" | tactus control --socket "$XDG_RUNTIME_DIR"/tactus/tactus-control-test-resume-many-checkpoints.sock
   sleep 0.5
 done
 ```
@@ -50,7 +50,7 @@ tactus run examples/test-resume-many-checkpoints.tac \
 In another terminal, respond to first 3 only:
 ```bash
 for i in {1..3}; do
-  printf "y\n" | tactus control --socket /tmp/tactus-control-test-resume-many-checkpoints.sock
+  printf "y\n" | tactus control --socket "$XDG_RUNTIME_DIR"/tactus/tactus-control-test-resume-many-checkpoints.sock
   sleep 0.5
 done
 ```
@@ -74,7 +74,7 @@ tactus run examples/test-resume-many-checkpoints.tac \
 In control terminal, respond to remaining 7:
 ```bash
 for i in {4..10}; do
-  printf "y\n" | tactus control --socket /tmp/tactus-control-test-resume-many-checkpoints.sock
+  printf "y\n" | tactus control --socket "$XDG_RUNTIME_DIR"/tactus/tactus-control-test-resume-many-checkpoints.sock
   sleep 0.5
 done
 ```
@@ -171,7 +171,7 @@ tactus run examples/98-test-resume-timeout.tac \
 
 In another terminal (within 5 seconds):
 ```bash
-printf "y\n" | tactus control --socket /tmp/tactus-control-test-resume-timeout.sock
+printf "y\n" | tactus control --socket "$XDG_RUNTIME_DIR"/tactus/tactus-control-test-resume-timeout.sock
 ```
 
 **Expected:**
@@ -278,7 +278,7 @@ If running in background without tty, the CLI channel can't read stdin. Use the 
 
 ### Checkpoint file not found
 
-The procedure ID might have a prefix. Check `/tmp/tactus-control-*.sock` to see the actual socket name, then look for the corresponding JSON file in the storage path.
+The procedure ID might have a prefix. Check the control socket directory (`$XDG_RUNTIME_DIR/tactus` or `~/.tactus/run`) to see the actual socket name, then look for the corresponding JSON file in the storage path.
 
 ### Checkpoint count mismatch
 

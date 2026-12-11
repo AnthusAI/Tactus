@@ -6,6 +6,7 @@ Provides HTTP-based LSP server for the Tactus IDE.
 
 import hmac
 import secrets
+from tactus.adapters.storage_identifiers import identifier_from_file_stem
 import json
 import logging
 import os
@@ -875,7 +876,7 @@ def create_app(
             if not path.exists():
                 return jsonify({"error": f"File not found: {file_path}"}), 404
 
-            procedure_id = f"ide-{path.stem}"
+            procedure_id = f"ide-{identifier_from_file_stem(path.stem)}"
 
             def generate_events():
                 """Generator function that yields SSE events."""

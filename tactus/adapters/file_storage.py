@@ -12,6 +12,12 @@ from typing import Any, Callable, Optional
 from datetime import datetime
 
 from tactus.adapters.memory import _detach_lua_value
+from tactus.adapters.storage_identifiers import (
+    PRIVATE_DIRECTORY_MODE,
+    open_private_file,
+    resolve_path_inside_directory,
+    validate_storage_identifier,
+)
 from tactus.protocols.models import (
     ProcedureMetadata,
     CheckpointEntry,
@@ -42,7 +48,7 @@ class FileStorage:
         # Try to create directories, but don't fail if we can't
         # This allows read-only testing and defers errors to write operations
         try:
-            self.storage_dir.mkdir(parents=True, exist_ok=True)
+            self.storage_dir.mkdir(mode=PRIVATE_DIRECTORY_MODE, parents=True, exist_ok=True)
         except (PermissionError, OSError):
             pass  # Defer error to actual write operations
 
@@ -54,15 +60,18 @@ class FileStorage:
 
         # Try to create subdirectories, but defer errors to write operations
         try:
-            self.traces_dir.mkdir(parents=True, exist_ok=True)
-            self.runs_dir.mkdir(parents=True, exist_ok=True)
-            self.breakpoints_dir.mkdir(parents=True, exist_ok=True)
+            for private_directory in (self.traces_dir, self.runs_dir, self.breakpoints_dir):
+                private_directory.mkdir(mode=PRIVATE_DIRECTORY_MODE, parents=True, exist_ok=True)
         except (PermissionError, OSError):
             pass  # Defer error to actual write operations
 
     def _get_file_path(self, procedure_id: str) -> Path:
         """Get the file path for a procedure."""
-        return self.storage_dir / f"{procedure_id}.json"
+        return self._safe_path(self.storage_dir, procedure_id, ".json", "procedure id")
+
+    def _safe_path(self, directory: Path, identifier: str, suffix: str, description: str) -> Path:
+        validate_storage_identifier(identifier, description)
+        return resolve_path_inside_directory(directory, f"{identifier}{suffix}")
 
     def _read_file(self, procedure_id: str) -> dict:
         """Read procedure file, return empty dict if not found."""
@@ -81,7 +90,7 @@ class FileStorage:
         file_path = self._get_file_path(procedure_id)
 
         try:
-            with open(file_path, "w") as file_handle:
+            with open_private_file(file_path, "w") as file_handle:
                 json.dump(data, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to write procedure file {file_path}: {error}")
@@ -218,13 +227,15 @@ class FileStorage:
         self.save_procedure_metadata(procedure_id, procedure_metadata)
 
     def _policy_event_file_path(self, procedure_id: str) -> Path:
-        return self.storage_dir / f"{procedure_id}.policy-events.jsonl"
+        return self._safe_path(
+            self.storage_dir, procedure_id, ".policy-events.jsonl", "procedure id"
+        )
 
     def append_policy_event(self, procedure_id: str, policy_event: dict[str, Any]) -> None:
         policy_event_file_path = self._policy_event_file_path(procedure_id)
         try:
             with self._policy_event_file_lock:
-                with open(policy_event_file_path, "a") as file_handle:
+                with open_private_file(policy_event_file_path, "a") as file_handle:
                     file_handle.write(json.dumps(policy_event, default=str) + "\n")
                     file_handle.flush()
                     os.fsync(file_handle.fileno())
@@ -254,7 +265,7 @@ class FileStorage:
                 policy_event_file_path.name + ".compacting"
             )
             try:
-                with open(compacted_file_path, "w") as file_handle:
+                with open_private_file(compacted_file_path, "w") as file_handle:
                     for policy_event in kept_policy_events:
                         file_handle.write(json.dumps(policy_event, default=str) + "\n")
                     file_handle.flush()
@@ -308,7 +319,7 @@ class FileStorage:
     def _save_index(self, index: dict[str, Any]) -> None:
         """Save the run index."""
         try:
-            with open(self.index_file, "w") as file_handle:
+            with open_private_file(self.index_file, "w") as file_handle:
                 json.dump(index, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to write index file: {error}")
@@ -333,7 +344,7 @@ class FileStorage:
         Args:
             run: Execution run to save
         """
-        run_path = self.runs_dir / f"{run.run_id}.json"
+        run_path = self._safe_path(self.runs_dir, run.run_id, ".json", "run id")
 
         # Convert to dict with proper serialization
         data = run.model_dump()
@@ -350,7 +361,7 @@ class FileStorage:
                 checkpoint["timestamp"] = checkpoint["timestamp"].isoformat()
 
         try:
-            with open(run_path, "w") as file_handle:
+            with open_private_file(run_path, "w") as file_handle:
                 json.dump(data, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to save run {run.run_id}: {error}")
@@ -371,7 +382,7 @@ class FileStorage:
         Raises:
             FileNotFoundError: If run not found
         """
-        run_path = self.runs_dir / f"{run_id}.json"
+        run_path = self._safe_path(self.runs_dir, run_id, ".json", "run id")
 
         if not run_path.exists():
             raise FileNotFoundError(f"Run {run_id} not found")
@@ -457,12 +468,14 @@ class FileStorage:
             procedure_name: Procedure name
             breakpoints: List of breakpoints
         """
-        bp_path = self.breakpoints_dir / f"{procedure_name}.json"
+        bp_path = self._safe_path(
+            self.breakpoints_dir, procedure_name, ".json", "procedure name"
+        )
 
         data = [bp.model_dump() for bp in breakpoints]
 
         try:
-            with open(bp_path, "w") as file_handle:
+            with open_private_file(bp_path, "w") as file_handle:
                 json.dump(data, file_handle, indent=2)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to save breakpoints for {procedure_name}: {error}")
@@ -477,7 +490,9 @@ class FileStorage:
         Returns:
             List of breakpoints
         """
-        bp_path = self.breakpoints_dir / f"{procedure_name}.json"
+        bp_path = self._safe_path(
+            self.breakpoints_dir, procedure_name, ".json", "procedure name"
+        )
 
         if not bp_path.exists():
             return []

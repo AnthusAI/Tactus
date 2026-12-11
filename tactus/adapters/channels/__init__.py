@@ -152,8 +152,13 @@ def load_default_channels(
     # IPC channel - always enabled for control CLI connectivity
     from tactus.adapters.channels.ipc import IPCControlChannel
 
-    channels.append(IPCControlChannel(procedure_id=procedure_id))
-    logger.debug("Loaded IPC control channel")
+    from tactus.adapters.channels.control_socket_paths import InsecureControlSocketError
+
+    try:
+        channels.append(IPCControlChannel(procedure_id=procedure_id))
+        logger.debug("Loaded IPC control channel")
+    except (ValueError, InsecureControlSocketError, OSError) as error:
+        logger.warning("IPC control channel disabled: %s", error)
 
     return channels
 
