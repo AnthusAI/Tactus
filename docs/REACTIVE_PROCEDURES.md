@@ -414,6 +414,8 @@ cat events.jsonl | tactus run support.tac --reactive --events -
 
 ### On AWS Lambda
 
+> **A demonstration, not the supported way to run a reactive agent on AWS.** The supported way is short runs on Amazon Bedrock AgentCore: one run per event, sharing a session ([REACTIVE_AGENTS.md](REACTIVE_AGENTS.md), [CHOOSING_A_HOST.md](CHOOSING_A_HOST.md)). What follows shows that the same file can run inside one durable execution, which has a limited life.
+
 The same file runs as an AWS Lambda durable function with no change. Events arrive through a forwarder Lambda that writes them to a DynamoDB inbox and wakes the suspended function, and the function costs nothing while it waits. A few things differ from a local run:
 
 - Events, the archive, timer cursors and the outbox queue live in the external store, not in `~/.tactus`.
@@ -421,7 +423,7 @@ The same file runs as an AWS Lambda durable function with no change. Events arri
 - Handlers are replayed from saved steps, so the rules in [Durability](DURABILITY.md) apply to handler code: put anything non-deterministic inside a checkpointed step.
 - A handler that pauses for a person pauses the whole function, as locally, and events that arrive meanwhile wait in the store.
 - The `Outbox` pacing clock and the `On.silence` countdowns follow clock readings saved in the execution, so they behave the same on replay.
-- AWS limits one execution to 30,000 operations, 100 MB and 1,000 pauses. A very busy procedure will reach them, and rolling over into a successor execution is future work.
+- AWS limits one execution to 30,000 operations, 100 MB of data written and one year. Every procedure reaches one of them: by arithmetic from the operation counts, a timer every 15 minutes ends an execution in about 52 days and a timer every minute in about 4 days. The execution then fails and an operator starts a new one, which does not get the old one's `State`. Rolling over into a successor execution is not planned. (The quota of 1,000 pause and resume requests, cited here before, counts operator API calls and does not limit waits.)
 
 [DURABLE_LAMBDA.md](DURABLE_LAMBDA.md#reactive-procedures-on-lambda) has the architecture, the store layout, the environment variables and the design trade-offs.
 

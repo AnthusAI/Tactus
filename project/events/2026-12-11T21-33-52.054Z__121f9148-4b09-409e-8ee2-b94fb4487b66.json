@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "121f9148-4b09-409e-8ee2-b94fb4487b66",
+  "issue_id": "tcts-eb530616-f893-4b89-b417-ef3e221aeef8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:33:52.054Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "One structured record per run on AgentCore, and a way to see failures without reading logs",
+    "description": "As an operator of short-run agents on AgentCore, I want each run to leave one structured record and failed runs to be findable, so that I can answer what ran, what it cost and what was denied.\n\nToday allowed tool calls are not logged on hosted runtimes, denials are free-text [POLICY] lines, and a failed tick or invocation is found only by reading CloudWatch (docs/REACTIVE_AGENTS.md, docs/AGENTCORE.md).\n\nAcceptance:\n- Each run writes one JSON line at INFO with: session id, run id, procedure id and version, outcome (completed, waiting with its reason, failed with its error class), duration, model calls with token counts per model, tool calls counted by name, policy denials with rule ids, and the size of the saved session.\n- The same record is returned to the invoker in the response, so a host such as Papyrus can store it without parsing logs.\n- tactus agentcore logs gains a --runs view that prints these records, and --failed to show only failures.\n- The saved session's size is compared with the store's limit (AgentCore Memory event size; 400 KB for a DynamoDB item) and a warning is logged at 70 percent.\n- docs/AGENTCORE.md documents the record's fields and one CloudWatch Logs Insights query for failures.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
+    "labels": []
+  }
+}

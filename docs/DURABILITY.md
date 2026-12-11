@@ -9,8 +9,10 @@ canonical, current syntax (including the Model primitive call pattern), see:
 To resume a run from the command line and for the replay rule, see
 [Resuming a run](RESUMING_RUNS.md).
 
-To run a procedure as an AWS Lambda durable function, see
-[Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
+To choose where a procedure runs, see [Choosing a host and a durability model](CHOOSING_A_HOST.md).
+On AWS the supported host is Amazon Bedrock AgentCore: see
+[Running a Procedure on Amazon Bedrock AgentCore](AGENTCORE.md). For a single run that pauses for
+days, see [Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
 
 ## Overview
 

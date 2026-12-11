@@ -1,0 +1,25 @@
+{
+  "id": "tcts-f9fd8bf0-abe2-40e9-a502-8718722e3812",
+  "title": "A run on AgentCore can stay busy for more than 15 minutes",
+  "description": "As a host that moves long agent runs to AgentCore (Papyrus: docs/procedure-runner.md says 'Not yet: runs longer than 15 minutes'), I want a Tactus run in an AgentCore session to keep working past 15 minutes, up to the service's session limit, so that the 15-minute ceiling of the Lambda runner is really gone.\n\nToday docs/AGENTCORE.md lists 'Long-running /ping sessions' under Not built and 'a session that stays busy for more than 15 minutes' under Not verified.\n\nAcceptance:\n- The runtime app reports itself busy while a run is in progress, in the way the AgentCore runtime contract requires, so the service does not end the session.\n- A procedure that works for 40 minutes (model turns and tool calls, no pause) completes on real AWS, and its checkpoints and policy history are in Memory at the end.\n- A run cut off by the service limit ends with a recorded outcome that names the limit; a retry of the same session resumes from the saved steps and does not repeat finished model or tool calls.\n- docs/AGENTCORE.md moves both lines out of Not built and Not verified, with the date and region of the run.\n- The repeatable acceptance suite (tcts-1d2dd9) includes this run.",
+  "type": "story",
+  "status": "open",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T21:33:48.734650Z",
+  "updated_at": "2026-12-11T21:34:03.711826Z",
+  "closed_at": null,
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  },
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

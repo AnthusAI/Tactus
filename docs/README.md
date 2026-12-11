@@ -40,8 +40,8 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/REACTIVE_PROCEDURES.md` (the always-on option: one process that runs `On.event` rules, with timers and an outbox)
 - Durability:
   - `docs/DURABILITY.md` (checkpoint/replay design; includes historical snippets, but links to canonical patterns)
-  - `docs/DURABLE_LAMBDA.md` (running a procedure as an AWS Lambda durable function: usage, quotas, deploy, approve, teardown)
-  - `docs/AGENTCORE.md` (running a procedure on Amazon Bedrock AgentCore: portability, policy layers, deploy for Arm64 and x86_64, resume payloads, storage specification, cost guide)
+  - `docs/AGENTCORE.md` (the supported AWS host. Running a procedure on Amazon Bedrock AgentCore: portability, policy layers, deploy for Arm64 and x86_64, resume payloads, storage specification, cost guide)
+  - `docs/DURABLE_LAMBDA.md` (for a single run that pauses for days: running a procedure as an AWS Lambda durable function: usage, quotas, deploy, approve, teardown)
   - `docs/MODEL_ATTEMPT_AUTHORITY.md` (host authorization and durable replay for physical model attempts)
 - Configuration:
   - `docs/CONFIGURATION.md` (config cascade, sandbox config, registry env vars)

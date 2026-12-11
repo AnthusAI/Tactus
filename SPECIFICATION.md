@@ -584,7 +584,7 @@ For development and simple deployments:
 
 ### Lambda Durable Execution Context
 
-For production deployments on AWS:
+For a single run on AWS that pauses for days. The supported AWS host for most procedures is Amazon Bedrock AgentCore; see `docs/CHOOSING_A_HOST.md`.
 
 - Uses AWS Lambda Durable Functions SDK
 - Native checkpoint/replay mechanism
