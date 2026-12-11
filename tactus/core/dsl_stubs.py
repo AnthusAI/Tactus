@@ -845,6 +845,11 @@ def create_dsl_stubs(
                 mock_manager=(_runtime_context or {}).get("mock_manager") or mock_manager,
                 log_handler=(_runtime_context or {}).get("log_handler"),
                 resolve_template=(_runtime_context or {}).get("resolve_decision_template"),
+                answers_given_by_the_scenario=lambda: (
+                    (_runtime_context or {})
+                    .get("decision_answers_given_by_the_scenario", {})
+                    .get(decision_name, {})
+                ),
             )
         return created_decisions[decision_name]
 

@@ -43,6 +43,7 @@ class OpenAIDecisionsAdapter(DecisionProviderAdapter):
     )
     maximum_questions_per_request = 400
     provider_options_passed_through = frozenset({"prompt_cache_key", "prompt_cache_options"})
+    request_url = OPENAI_DECISIONS_URL
 
     def http_request_for(
         self,

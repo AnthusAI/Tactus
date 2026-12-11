@@ -295,6 +295,9 @@ class ConfigManager:
         env_var_to_config_path = {
             "OPENAI_API_KEY": ("openai", "api_key"),
             "GOOGLE_API_KEY": ("google", "api_key"),
+            "TYPESAFE_API_KEY": ("typesafe", "api_key"),
+            "DEFAULT_DECISION_PROVIDER": "default_decision_provider",
+            "DEFAULT_DECISION_MODEL": "default_decision_model",
             "AWS_ACCESS_KEY_ID": ("aws", "access_key_id"),
             "AWS_SECRET_ACCESS_KEY": ("aws", "secret_access_key"),
             "AWS_DEFAULT_REGION": ("aws", "default_region"),

@@ -33,6 +33,8 @@ class DecisionProviderAdapter:
     supported_question_types: frozenset[str]
     maximum_questions_per_request: Optional[int]
     provider_options_passed_through: frozenset[str] = frozenset()
+    request_url: str
+    header_names_the_adapter_may_send: frozenset[str] = frozenset()
 
     def http_request_for(
         self,

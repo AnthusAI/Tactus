@@ -60,6 +60,7 @@ class DecisionPrimitive:
         log_handler: Any = None,
         resolve_template: Optional[TemplateResolver] = None,
         send_provider_request: Optional[ProviderRequestSender] = None,
+        answers_given_by_the_scenario: Optional[Callable[[], Mapping[str, Any]]] = None,
     ):
         self.declaration = declaration
         self.execution_context = execution_context
@@ -67,7 +68,10 @@ class DecisionPrimitive:
         self.log_handler = log_handler
         self.resolve_template = resolve_template
         self.send_provider_request = send_provider_request
+        self.answers_given_by_the_scenario = answers_given_by_the_scenario
         self.facts_about_the_last_call: Optional[dict[str, Any]] = None
+        self.answers_of_the_last_call: Optional[dict[str, Any]] = None
+        self.number_of_times_asked = 0
 
     @property
     def name(self) -> str:
@@ -98,6 +102,8 @@ class DecisionPrimitive:
             )
 
         self.facts_about_the_last_call = dict(saved_call["call"])
+        self.answers_of_the_last_call = dict(saved_call["answers"])
+        self.number_of_times_asked += 1
         return dict(saved_call["answers"])
 
     def _questions_for_this_call(self, call_options: Any) -> tuple[DecisionQuestion, ...]:
@@ -187,12 +193,22 @@ class DecisionPrimitive:
     def _mocked_answers_for(
         self, evidence: DecisionEvidence, questions: Sequence[DecisionQuestion]
     ) -> Optional[dict[str, dict[str, Any]]]:
-        if self.mock_manager is None:
-            return None
         arguments_a_mock_condition_can_match = {"evidence": evidence.as_one_text()}
-        mocked_values = self.mock_manager.get_mock_response(
-            self.name, arguments_a_mock_condition_can_match
+        mocked_values = (
+            self.mock_manager.get_mock_response(self.name, arguments_a_mock_condition_can_match)
+            if self.mock_manager is not None
+            else None
         )
+        scenario_answers = (
+            dict(self.answers_given_by_the_scenario() or {})
+            if self.answers_given_by_the_scenario is not None
+            else {}
+        )
+        if scenario_answers:
+            mocked_values = {
+                **(mocked_values if isinstance(mocked_values, Mapping) else {}),
+                **scenario_answers,
+            }
         if mocked_values is None:
             if os.environ.get("TACTUS_MOCK_MODE") == "1":
                 raise DecisionAnswerError(
@@ -226,9 +242,10 @@ class DecisionPrimitive:
             for question in questions
         }
         try:
-            self.mock_manager.record_call(
-                self.name, arguments_a_mock_condition_can_match, dict(mocked_values)
-            )
+            if self.mock_manager is not None:
+                self.mock_manager.record_call(
+                    self.name, arguments_a_mock_condition_can_match, dict(mocked_values)
+                )
         except Exception as recording_failure:
             logger.debug(
                 "Could not record the mocked call to decision %s: %s",
@@ -261,11 +278,8 @@ class DecisionPrimitive:
                     provider_adapter, http_request, self.declaration.timeout_seconds
                 )
             else:
-                response_body = send_provider_request_over_https(
-                    provider_adapter,
-                    http_request,
-                    self.declaration.timeout_seconds,
-                    decision_name=self.name,
+                response_body = self._send_from_this_process_or_through_the_broker(
+                    provider_adapter, http_request
                 )
             provider_response = provider_adapter.response_from(
                 questions_in_this_request, response_body
@@ -283,6 +297,32 @@ class DecisionPrimitive:
             output_tokens,
             cached_input_tokens,
             request_count=request_count,
+        )
+
+    def _send_from_this_process_or_through_the_broker(
+        self, provider_adapter: Any, http_request: Any
+    ) -> Any:
+        if not os.environ.get(provider_adapter.api_key_environment_variable):
+            from tactus.broker.client import BrokerClient
+
+            broker_client = BrokerClient.from_environment()
+            if broker_client is not None:
+                from tactus.decisions.host_requests import (
+                    send_provider_request_through_the_broker,
+                )
+
+                return send_provider_request_through_the_broker(
+                    broker_client,
+                    provider_adapter,
+                    http_request,
+                    self.declaration.timeout_seconds,
+                    decision_name=self.name,
+                )
+        return send_provider_request_over_https(
+            provider_adapter,
+            http_request,
+            self.declaration.timeout_seconds,
+            decision_name=self.name,
         )
 
     def _call_facts(

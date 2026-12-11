@@ -121,6 +121,7 @@ class ContainerRunner:
         "AWS_SESSION_TOKEN",
         "AZURE_OPENAI_API_KEY",
         "ANTHROPIC_API_KEY",
+        "TYPESAFE_API_KEY",
     }
 
     def __init__(

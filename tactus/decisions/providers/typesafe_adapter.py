@@ -45,6 +45,8 @@ class TypesafeSystemOneAdapter(DecisionProviderAdapter):
     )
     maximum_questions_per_request = None
     provider_options_passed_through = frozenset({LONG_CONTEXT_OPTION})
+    request_url = TYPESAFE_SYSTEM_ONE_URL
+    header_names_the_adapter_may_send = frozenset({LONG_CONTEXT_HEADER})
 
     def http_request_for(
         self,

@@ -286,6 +286,8 @@ class TactusRuntime:
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
+        self.decision_primitives_by_name: dict[str, Any] = {}
+        self.decision_answers_given_by_the_scenario: dict[str, dict[str, Any]] = {}
 
         # Toolset registry (name -> AbstractToolset instance)
         self.toolset_registry: dict[str, Any] = {}
@@ -4482,6 +4484,8 @@ class TactusRuntime:
             "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
             "resolve_decision_template": self._resolve_decision_template,
+            "_created_decisions": self.decision_primitives_by_name,
+            "decision_answers_given_by_the_scenario": self.decision_answers_given_by_the_scenario,
         }
 
         # Inject DSL stubs (pass tool_primitive, mock_manager, and runtime_context)

@@ -48,6 +48,12 @@ def _json_dumps(obj: Any) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
 
 
+async def _decision_answer_for(request_params: Any) -> dict[str, Any]:
+    from tactus.decisions.host_requests import answer_decision_request_on_the_host
+
+    return await asyncio.to_thread(answer_decision_request_on_the_host, request_params)
+
+
 async def _write_event_anyio(stream: anyio.abc.ByteStream, event: dict[str, Any]) -> None:
     """Write an event using length-prefixed protocol."""
     await write_message_anyio(stream, event)
@@ -513,6 +519,17 @@ class _BaseBrokerServer:
                 await self._handle_control_request(request_id, request_params, byte_stream)
                 return
 
+            if request_method == "decision.request":
+                await _write_event_anyio(
+                    byte_stream,
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": await _decision_answer_for(request_params),
+                    },
+                )
+                return
+
             if request_method == "policy.request":
                 await _write_event_anyio(
                     byte_stream,
@@ -600,6 +617,17 @@ class _BaseBrokerServer:
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, writer)
+                return
+
+            if request_method == "decision.request":
+                await _write_event_asyncio(
+                    writer,
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": await _decision_answer_for(request_params),
+                    },
+                )
                 return
 
             if request_method == "policy.request":
@@ -1673,6 +1701,16 @@ class BrokerServer(_BaseBrokerServer):
 
             if request_method == "events.emit":
                 await self._handle_events_emit_asyncio(request_id, request_params, write_event)
+                return
+
+            if request_method == "decision.request":
+                await write_event(
+                    {
+                        "id": request_id,
+                        "event": "done",
+                        "data": await _decision_answer_for(request_params),
+                    }
+                )
                 return
 
             if request_method == "policy.request":
