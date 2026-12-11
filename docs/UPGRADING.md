@@ -2,6 +2,20 @@
 
 Changes that can break a procedure that worked before, newest first. Each entry says what changed, how to tell if it affects you, and what to do.
 
+## Programs and Python functions without a policy: a warning now, a denial later
+
+**Before:** with a policy, a `cli.` or `plugin.` tool runs only if the operator's policy permits it. With no policy at all, nothing asked, so these tools ran.
+
+**Now (this release warns):** a run with no policy still runs them, but logs one warning per run that lists the `cli.` and `plugin.` tools in use and says how to permit them. **A later release will deny them** unless an operator policy permits them, the same as runs that have a policy.
+
+**Are you affected?** Yes, if a procedure declares `Tool { use = "cli.<program>" }` or `Tool { use = "plugin.<module>.<function>" }` and you run it without `--policy` or an operator policy in your configuration.
+
+**What to do.** Write an operator policy that permits each tool by name (see [POLICY.md](POLICY.md#programs-and-python-functions-need-the-operators-permit)). To get the future behavior today, run with `--require-command-permit`, set `procedure_access.require_command_permit: true` in `~/.tactus/config.yml`, or set `TACTUS_REQUIRE_COMMAND_PERMIT=1`. Runs that already have a policy behave exactly as before.
+
+## The Docker sandbox broker listens on loopback or the docker bridge, and decides policy
+
+`sandbox.broker_bind_host` used to default to `0.0.0.0`. It now defaults to `127.0.0.1` on macOS and Windows and to the docker bridge gateway on Linux. If you set it yourself, nothing changes. If your containers reach the broker through another address, set `sandbox.broker_bind_host` to it. Code that spoke to the broker directly now needs a policy ticket for model, tool and MCP calls when the host decides policy (see [SANDBOXING.md](SANDBOXING.md)); the bundled runtime does this for you.
+
 ## File and environment access are closed by default
 
 Two changes arrive together. Both apply to procedure code (the Lua in a `.tac` file) when it runs **without** the Docker sandbox. Inside the sandbox nothing changes in practice, because the container already limited both.

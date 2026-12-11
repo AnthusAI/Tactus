@@ -82,9 +82,12 @@ class SandboxConfig(BaseModel):
         default="host.docker.internal",
         description="Broker hostname for tcp/tls (as seen from inside the container)",
     )
-    broker_bind_host: str = Field(
-        default="0.0.0.0",
-        description="Bind address for the host-side broker server in tcp/tls modes",
+    broker_bind_host: Optional[str] = Field(
+        default=None,
+        description=(
+            "Bind address for the host-side broker server in tcp/tls modes. Unset means "
+            "127.0.0.1 on macOS and Windows and the docker bridge gateway on Linux"
+        ),
     )
     broker_port: int = Field(
         default=0,

@@ -36,6 +36,91 @@ from .protocol import (
 
 logger = logging.getLogger(__name__)
 
+SECRET_RUN_ENV_KEYS = frozenset({"TACTUS_BROKER_TOKEN"})
+ENV_FILE_REMOVAL_DELAY_SECONDS = 3.0
+LOOPBACK_BIND_HOST = "127.0.0.1"
+
+
+def write_private_env_file(environment: Dict[str, str]) -> Path:
+    private_directory = Path(tempfile.mkdtemp(prefix="tactus-env-"))
+    env_file_path = private_directory / "run.env"
+    file_descriptor = os.open(env_file_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(file_descriptor, "w", encoding="utf-8") as env_file:
+        for key, value in environment.items():
+            env_file.write(f"{key}={value}\n")
+    return env_file_path
+
+
+def remove_private_env_files(docker_command: List[str]) -> None:
+    for position, argument in enumerate(docker_command[:-1]):
+        if argument != "--env-file":
+            continue
+        env_file_path = Path(docker_command[position + 1])
+        if env_file_path.name == "run.env" and env_file_path.parent.name.startswith("tactus-env-"):
+            shutil.rmtree(env_file_path.parent, ignore_errors=True)
+
+
+def redacted_command_text(docker_command: List[str]) -> str:
+    redacted_arguments = []
+    for argument in docker_command:
+        key, separator, _ = argument.partition("=")
+        secret_looking = any(
+            marker in key.upper() for marker in ("TOKEN", "KEY", "SECRET", "PASSWORD")
+        )
+        redacted_arguments.append(f"{key}=<redacted>" if separator and secret_looking else argument)
+    return " ".join(redacted_arguments)
+
+
+def discover_docker_bridge_gateway(network_name: str = "bridge") -> Optional[str]:
+    import subprocess
+
+    try:
+        completed = subprocess.run(
+            [
+                "docker",
+                "network",
+                "inspect",
+                network_name,
+                "--format",
+                "{{range .IPAM.Config}}{{.Gateway}} {{end}}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for gateway in completed.stdout.split():
+        if completed.returncode == 0 and "." in gateway:
+            return gateway
+    return None
+
+
+def resolve_broker_bind_host(configured_bind_host: Optional[str], network: str) -> str:
+    if configured_bind_host:
+        if configured_bind_host in ("0.0.0.0", "::"):
+            logger.warning(
+                "[BROKER] sandbox.broker_bind_host=%s exposes the broker on every interface; "
+                "the per-run token is the only protection",
+                configured_bind_host,
+            )
+        return configured_bind_host
+    if not sys.platform.startswith("linux") or network == "host":
+        return LOOPBACK_BIND_HOST
+    network_to_inspect = network if network not in ("none", "default") else "bridge"
+    gateway = discover_docker_bridge_gateway(network_to_inspect)
+    if gateway is None:
+        logger.warning(
+            "[BROKER] Could not discover the docker %s gateway; binding the broker to %s, which "
+            "containers on Linux cannot reach. Set sandbox.broker_bind_host to the gateway "
+            "address.",
+            network_to_inspect,
+            LOOPBACK_BIND_HOST,
+        )
+        return LOOPBACK_BIND_HOST
+    return gateway
+
 _CONTAINER_LOG_RE = re.compile(
     r"^(?P<asctime>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) "
     r"\[(?P<level>[A-Z]+)\] "
@@ -409,10 +494,14 @@ class ContainerRunner:
         if callback_url:
             docker_command.extend(["--env", f"TACTUS_CALLBACK_URL={callback_url}"])
 
-        # Extra env vars for this run
+        # Extra env vars for this run; secrets travel in a private env file, never in argv.
         if extra_env:
+            secret_env = {k: v for k, v in extra_env.items() if k in SECRET_RUN_ENV_KEYS}
             for key, value in extra_env.items():
-                docker_command.extend(["--env", f"{key}={value}"])
+                if key not in secret_env:
+                    docker_command.extend(["--env", f"{key}={value}"])
+            if secret_env:
+                docker_command.extend(["--env-file", str(write_private_env_file(secret_env))])
 
         # Working directory inside container
         docker_command.extend(["-w", "/workspace"])
@@ -509,6 +598,7 @@ class ContainerRunner:
         execution_identifier = str(uuid.uuid4())[:8]
         start_timestamp = time.time()
         broker_server = None
+        docker_cmd: List[str] = []
 
         # Create temporary workspace if not provided
         temp_workspace_path = None
@@ -594,9 +684,12 @@ class ContainerRunner:
                     openai_key = llm_backend_config.get("openai_api_key")
 
                 broker_access_token = secrets.token_urlsafe(32)
+                broker_bind_host = await asyncio.to_thread(
+                    resolve_broker_bind_host, self.config.broker_bind_host, self.config.network
+                )
                 broker_server = TcpBrokerServer(
                     access_token=broker_access_token,
-                    host=self.config.broker_bind_host,
+                    host=broker_bind_host,
                     port=self.config.broker_port,
                     ssl_context=ssl_context,
                     openai_backend=OpenAIChatBackend(api_key=openai_key),
@@ -629,7 +722,7 @@ class ContainerRunner:
                 volume_base_dir=volume_base_dir,
             )
 
-            logger.debug("Docker command: %s", " ".join(docker_cmd))
+            logger.debug("Docker command: %s", redacted_command_text(docker_cmd))
 
             # Create execution request
             sanitized_mcp_servers = self._sanitize_mcp_servers_for_container(self.mcp_servers)
@@ -713,6 +806,7 @@ class ContainerRunner:
                 duration_seconds=time.time() - start_timestamp,
             )
         finally:
+            remove_private_env_files(docker_cmd)
             if broker_server is not None:
                 try:
                     await broker_server.aclose()
@@ -779,7 +873,50 @@ class ContainerRunner:
                 except (BrokenPipeError, ConnectionResetError):
                     return
 
+            from tactus.broker.payload_checks import (
+                emitted_event_problem,
+                sandboxed_control_request,
+            )
+            from tactus.broker.server import _ObservedStreamWriter, _TerminalEventObserver
+            from tactus.broker.tickets import HostPolicyTicketGate
+
+            ticket_gate = (
+                HostPolicyTicketGate(policy_handler) if policy_handler is not None else None
+            )
+
             async def handle_broker_request(
+                writer: asyncio.StreamWriter, request_payload: dict[str, Any]
+            ) -> None:
+                request_method = request_payload.get("method")
+                request_params = request_payload.get("params") or {}
+                ticket = None
+                observer = None
+                if (
+                    ticket_gate is not None
+                    and isinstance(request_method, str)
+                    and isinstance(request_params, dict)
+                ):
+                    refusal, ticket = ticket_gate.redeem(request_method, request_params)
+                    if refusal is not None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": str(request_payload.get("id") or ""),
+                                "event": "error",
+                                "error": refusal,
+                            },
+                        )
+                        return
+                    if ticket is not None:
+                        observer = _TerminalEventObserver()
+                        writer = _ObservedStreamWriter(writer, observer)
+                try:
+                    await handle_gated_broker_request(writer, request_payload)
+                finally:
+                    if ticket_gate is not None and observer is not None:
+                        ticket_gate.record_outcome(ticket, observer.terminal_event)
+
+            async def handle_gated_broker_request(
                 writer: asyncio.StreamWriter, request_payload: dict[str, Any]
             ) -> None:
                 request_id = request_payload.get("id") or ""
@@ -801,7 +938,18 @@ class ContainerRunner:
                     event = (
                         request_params.get("event") if isinstance(request_params, dict) else None
                     )
-                    if isinstance(event, dict) and event_handler is not None:
+                    event_problem = emitted_event_problem(event)
+                    if event_problem is not None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": request_id,
+                                "event": "error",
+                                "error": {"type": "BadRequest", "message": event_problem},
+                            },
+                        )
+                        return
+                    if event_handler is not None:
                         try:
                             event_handler(event)
                         except Exception:
@@ -821,16 +969,26 @@ class ContainerRunner:
                     elif not isinstance(policy_message, dict):
                         policy_answer = {"ok": False, "error": "params.message must be an object"}
                     else:
-                        policy_answer = policy_handler(policy_message)
+                        policy_answer = ticket_gate.answer_policy_request(request_params)
                     await send_event(
                         writer, {"id": request_id, "event": "done", "data": policy_answer}
                     )
                     return
 
                 if request_method == "control.request":
-                    request_data = (
+                    request_data, request_problem = sandboxed_control_request(
                         request_params.get("request") if isinstance(request_params, dict) else None
                     )
+                    if request_data is None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": request_id,
+                                "event": "error",
+                                "error": {"type": "BadRequest", "message": request_problem},
+                            },
+                        )
+                        return
                     if control_handler is not None:
                         try:
                             # Send delivered event
@@ -1256,6 +1414,9 @@ class ContainerRunner:
             stderr=asyncio.subprocess.PIPE,
         )
         logger.debug("[SANDBOX] Spawned container process pid=%s", process.pid)
+        asyncio.get_running_loop().call_later(
+            ENV_FILE_REMOVAL_DELAY_SECONDS, remove_private_env_files, docker_cmd
+        )
 
         stdout_task: Optional[asyncio.Task[None]] = None
         stderr_task: Optional[asyncio.Task[None]] = None
