@@ -18,6 +18,7 @@ from tactus.adapters.storage_identifiers import (
     resolve_path_inside_directory,
     validate_storage_identifier,
 )
+from tactus.adapters.tenant_scope import resolve_tenant_scope, tenant_scope_is_required
 from tactus.core import state_integrity
 from tactus.protocols.models import (
     ProcedureMetadata,
@@ -36,14 +37,28 @@ class FileStorage:
     {storage_dir}/{procedure_id}.json
     """
 
-    def __init__(self, storage_dir: str = "~/.tactus/storage", accept_unverified_state: bool = False):
+    def __init__(
+        self,
+        storage_dir: str = "~/.tactus/storage",
+        accept_unverified_state: bool = False,
+        tenant_scope: Optional[str] = None,
+        require_tenant_scope: bool = False,
+    ):
         """
         Initialize file storage.
 
         Args:
             storage_dir: Directory to store procedure files
+            tenant_scope: Optional host-supplied tenant; files go under tenants/<scope>
+            require_tenant_scope: Refuse to construct without a tenant scope
         """
         self.storage_dir = Path(storage_dir).expanduser()
+        if tenant_scope or require_tenant_scope or tenant_scope_is_required():
+            resolved_scope = resolve_tenant_scope(
+                tenant_scope, "FileStorage", require_tenant_scope
+            )
+            if resolved_scope is not None:
+                self.storage_dir = self.storage_dir / "tenants" / resolved_scope
         self._policy_event_file_lock = threading.Lock()
         self.accept_unverified_state = accept_unverified_state
 

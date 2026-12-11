@@ -11,6 +11,12 @@ Point the function handler at tactus.session.lambda_handler.handler and set:
                             Set it to an empty string to turn that off.
   TACTUS_RETRY_DELAY_SECONDS optional, default 30: how soon SQS redelivers a message that
                             failed, instead of after the queue's whole visibility timeout.
+  TACTUS_TENANT_SCOPE       optional: a fixed tenant scope for every session this function serves.
+  TACTUS_TENANT_SCOPE_EVENT_FIELD optional: the name of a message field that carries the tenant
+                            scope. Name a field only when a trusted upstream (an authorizer or
+                            the producer that owns the queue) sets it; never one the end caller
+                            can write.
+  TACTUS_REQUIRE_TENANT_SCOPE optional: 1 to refuse to run without a scope.
 
 This is an ordinary Lambda function, not a durable function. It is fed by an SQS FIFO queue
 whose MessageGroupId is the session id, which makes each session handle one event at a time.
@@ -36,10 +42,15 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
+from tactus.adapters.tenant_scope import (
+    TENANT_SCOPE_ENVIRONMENT_VARIABLE,
+    tenant_scope_is_required,
+)
 from tactus.session.dynamodb_storage import DynamoDbSessionStorage
 from tactus.session.short_run_host import ShortRunHost
 
 PROCEDURE_PATH_ENVIRONMENT_VARIABLE = "TACTUS_PROCEDURE_PATH"
+TENANT_SCOPE_EVENT_FIELD_ENVIRONMENT_VARIABLE = "TACTUS_TENANT_SCOPE_EVENT_FIELD"
 SESSION_TABLE_ENVIRONMENT_VARIABLE = "TACTUS_SESSION_TABLE"
 CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
 RETRY_DELAY_ENVIRONMENT_VARIABLE = "TACTUS_RETRY_DELAY_SECONDS"
@@ -139,14 +150,45 @@ def build_handler(
     clock: Callable[[], float] = time.time,
     retry_delay_seconds: Optional[int] = DEFAULT_RETRY_DELAY_SECONDS,
     sqs_client: Any = None,
+    tenant_scope: Optional[str] = None,
+    tenant_scope_event_field: Optional[str] = None,
+    require_tenant_scope: bool = False,
     **host_options: Any,
 ) -> Callable[[Any, Any], Dict[str, Any]]:
-    short_run_host = ShortRunHost(
-        procedure_path, DynamoDbSessionStorage(session_table), **host_options
-    )
+    if tenant_scope is not None and tenant_scope_event_field:
+        raise ShortRunHandlerConfigurationError(
+            "Set a fixed tenant scope or a tenant scope event field, not both."
+        )
+    if (
+        tenant_scope_is_required(require_tenant_scope)
+        and not tenant_scope
+        and not tenant_scope_event_field
+    ):
+        raise ShortRunHandlerConfigurationError(
+            f"A tenant scope is required: set {TENANT_SCOPE_ENVIRONMENT_VARIABLE} or "
+            f"{TENANT_SCOPE_EVENT_FIELD_ENVIRONMENT_VARIABLE}."
+        )
+    short_run_host_by_scope: Dict[Optional[str], ShortRunHost] = {}
+
+    def short_run_host_for(message: Mapping[str, Any]) -> ShortRunHost:
+        scope = tenant_scope
+        if tenant_scope_event_field:
+            scope = message.get(tenant_scope_event_field)
+            if not isinstance(scope, str) or not scope:
+                raise ValueError(f"the message has no {tenant_scope_event_field!r} tenant scope")
+        if scope not in short_run_host_by_scope:
+            short_run_host_by_scope[scope] = ShortRunHost(
+                procedure_path,
+                DynamoDbSessionStorage(
+                    session_table, tenant_scope=scope, require_tenant_scope=require_tenant_scope
+                ),
+                **host_options,
+            )
+        return short_run_host_by_scope[scope]
 
     def handle_one_message(message: Mapping[str, Any]) -> Dict[str, Any]:
         session_id = message["session_id"]
+        short_run_host = short_run_host_for(message)
         procedure_input = dict(message.get("input") or {})
         if clock_input_name and clock_input_name not in procedure_input:
             procedure_input[clock_input_name] = int(clock())
@@ -204,6 +246,14 @@ def build_handler_from_environment(
         host_options.get("runtime_options"), environment
     )
     host_options.setdefault("retry_delay_seconds", retry_delay_seconds_from(environment))
+    host_options.setdefault("tenant_scope", environment.get(TENANT_SCOPE_ENVIRONMENT_VARIABLE) or None)
+    host_options.setdefault(
+        "tenant_scope_event_field",
+        environment.get(TENANT_SCOPE_EVENT_FIELD_ENVIRONMENT_VARIABLE) or None,
+    )
+    host_options.setdefault(
+        "require_tenant_scope", tenant_scope_is_required(environment=environment)
+    )
     return build_handler(
         resolve_procedure_path(environment),
         open_session_table(table_name),
