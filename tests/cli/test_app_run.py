@@ -263,6 +263,7 @@ def test_run_waiting_for_children_is_a_pause_not_a_failure(tmp_path, monkeypatch
 
 
 def test_run_missing_required_prompts(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli_app.sys.stdin, "isatty", lambda: True, raising=False)
     workflow = tmp_path / "workflow.tac"
     workflow.write_text("print('hi')")
 
@@ -291,6 +292,7 @@ def test_run_missing_required_prompts(tmp_path, monkeypatch):
 
 
 def test_run_missing_required_prints_warning(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli_app.sys.stdin, "isatty", lambda: True, raising=False)
     workflow = tmp_path / "workflow.tac"
     workflow.write_text("print('hi')")
 

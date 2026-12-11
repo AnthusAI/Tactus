@@ -1595,8 +1595,8 @@ tactus run workflow.tac --param config='{"key":"value","nested":{"data":true}}'
 # Interactive mode - prompts for all inputs with confirmation
 tactus run workflow.tac --interactive
 
-# Missing required inputs will prompt automatically
-tactus run workflow.tac  # If procedure has required inputs, you'll be prompted
+# Missing required inputs prompt at a terminal; without one, the run stops and names the field
+tactus run workflow.tac  # Error: Missing required input 'name' (string). Pass it with --param name=text
 
 # Use file storage (instead of memory)
 tactus run workflow.tac --storage file --storage-path ./data
@@ -1617,7 +1617,9 @@ tactus run workflow.tac --log-format terminal  # no timestamps, higher-signal te
 tactus run workflow.tac --log-format raw       # one-line-per-record, timestamped (CloudWatch-friendly)
 ```
 
-The CLI automatically parses parameter types:
+Parameters are checked against the procedure's declared `input` before the first line runs: a bad enum, integer, boolean or array value, or an unknown name, fails with the field name and a non-zero exit code. A return value that does not match the declared `output` fails the run too. See [docs/CONTRACTS.md](docs/CONTRACTS.md).
+
+The CLI parses parameters using the declared types:
 - **Strings**: Direct values or quoted strings
 - **Numbers**: Integers or floats are auto-detected
 - **Booleans**: `true`, `false`, `yes`, `no`, `1`, `0`

@@ -809,13 +809,8 @@ class TactusRuntime:
 
             # 11. Validate workflow output
             logger.info("Step 11: Validating workflow output")
-            try:
-                validated_result = self.output_validator.validate(workflow_result)
-                logger.info("✓ Output validation passed")
-            except OutputValidationError as e:
-                logger.error(f"Output validation failed: {e}")
-                # Still continue but mark as validation failure
-                validated_result = workflow_result
+            validated_result = self.output_validator.validate(workflow_result)
+            logger.info("✓ Output validation passed")
 
             # 12. Flush all queued chat recordings
             if self.chat_recorder:
@@ -1050,7 +1045,11 @@ class TactusRuntime:
             }
 
         except Exception as e:
-            logger.error("Unexpected error: %s", e, exc_info=True)
+            is_output_contract_violation = isinstance(e, OutputValidationError)
+            if is_output_contract_violation:
+                logger.error("%s", e)
+            else:
+                logger.error("Unexpected error: %s", e, exc_info=True)
 
             # Apply error_prompt if specified (future: inject to agent for explanation)
             if self.config and self.config.get("error_prompt"):
@@ -1089,7 +1088,7 @@ class TactusRuntime:
             return {
                 "success": False,
                 "procedure_id": self.procedure_id,
-                "error": f"Unexpected error: {e}",
+                "error": str(e) if is_output_contract_violation else f"Unexpected error: {e}",
             }
 
         finally:

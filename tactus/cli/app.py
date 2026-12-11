@@ -25,6 +25,7 @@ import sys
 import typer
 from rich.console import Console
 from rich.logging import RichHandler
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
@@ -513,6 +514,69 @@ def _check_missing_required_inputs(input_schema: dict, provided_params: dict) ->
     return missing
 
 
+def _resolve_run_inputs_or_exit(
+    console: Console,
+    *,
+    procedure_file_name: str,
+    input_schema: dict,
+    parameter_texts: list,
+    interactive: bool,
+) -> dict:
+    """Parse, prompt for, and validate run inputs; print a short message and exit 1 on failure."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        describe_missing_required_inputs,
+        format_input_contract_error,
+        missing_required_inputs,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        context = parse_cli_parameters(parameter_texts, input_schema)
+        if input_schema:
+            missing_names = missing_required_inputs(input_schema, context)
+            can_prompt = interactive or sys.stdin.isatty()
+            if missing_names and can_prompt and not interactive:
+                console.print(
+                    f"[yellow]Missing required inputs: {', '.join(missing_names)}[/yellow]\n"
+                )
+            if interactive or (missing_names and can_prompt):
+                context = _prompt_for_inputs(console, input_schema, context)
+            elif missing_names:
+                raise InputContractError(
+                    describe_missing_required_inputs(input_schema, missing_names)
+                )
+            context = validate_inputs_against_schema(input_schema, context)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+    return context
+
+
+def _parse_test_params_or_exit(
+    console: Console, procedure_file_name: str, input_schema: dict, parameter_texts
+) -> dict:
+    """Parse `tactus test --param` values exactly as `tactus run --param` does."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        format_input_contract_error,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        parsed = parse_cli_parameters([p for p in (parameter_texts or []) if p], input_schema)
+        return validate_inputs_against_schema(input_schema, parsed, require_required=False)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+
+
 def _print_available_tasks(
     console: Console,
     *,
@@ -924,21 +988,23 @@ def run(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    # For Lua DSL files, extract input schema first
     input_schema = {}
     if file_format == "lua":
-        try:
-            validator = TactusValidator()
-            validation_result = validator.validate(source_content, ValidationMode.QUICK)
-            if validation_result.registry:
-                input_schema = validation_result.registry.input_schema or {}
-        except Exception as e:
-            # If validation fails, we'll continue without input schema
-            if verbose:
-                console.print(f"[dim]Warning: Could not extract input schema: {e}[/dim]")
+        from tactus.core.input_contract import extract_input_schema
 
-    # Parse parameters from CLI with type information from schema
-    context = {}
+        input_schema = extract_input_schema(
+            source_content,
+            report_problem=(
+                (
+                    lambda error: console.print(
+                        f"[dim]Warning: Could not extract input schema: {error}[/dim]"
+                    )
+                )
+                if verbose
+                else None
+            ),
+        )
+
     if not isinstance(param, list):
         param = None
     if not isinstance(task, str):
@@ -953,57 +1019,13 @@ def run(
         param = [task]
         task = None
 
-    if param:
-        for p in param:
-            if "=" not in p:
-                console.print(
-                    f"[red]Error:[/red] Invalid parameter format: {p} (expected key=value)"
-                )
-                raise typer.Exit(1)
-            key, value = p.split("=", 1)
-
-            # Use type information from schema if available
-            if input_schema and key in input_schema:
-                field_def = input_schema[key]
-                if isinstance(field_def, dict):
-                    field_type = field_def.get("type", "string")
-                    context[key] = _parse_value(value, field_type)
-                    if verbose:
-                        console.print(
-                            f"[dim]Parsed {key} as {field_type}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                else:
-                    # Fallback to JSON parsing
-                    try:
-                        context[key] = json.loads(value)
-                    except json.JSONDecodeError:
-                        context[key] = value
-            else:
-                # No schema info, try to parse JSON values
-                try:
-                    context[key] = json.loads(value)
-                    if verbose:
-                        console.print(
-                            f"[dim]JSON parsed {key}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                except json.JSONDecodeError:
-                    context[key] = value
-                    if verbose:
-                        console.print(f"[dim]String parsed {key}: {context[key]}[/dim]")
-
-    # Handle interactive mode or missing required inputs
-    if input_schema:
-        missing_required = _check_missing_required_inputs(input_schema, context)
-
-        if interactive:
-            # Interactive mode: prompt for all inputs
-            context = _prompt_for_inputs(console, input_schema, context)
-        elif missing_required:
-            # Missing required inputs - prompt for them
-            console.print(
-                f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
-            )
-            context = _prompt_for_inputs(console, input_schema, context)
+    context = _resolve_run_inputs_or_exit(
+        console,
+        procedure_file_name=workflow_file.name,
+        input_schema=input_schema,
+        parameter_texts=param,
+        interactive=interactive,
+    )
 
     if session and storage in (None, "memory"):
         storage = "file"
@@ -2139,12 +2161,12 @@ def test(
                 console.print("[cyan]Using default mocks[/cyan]")
 
         # Parse parameters
-        test_params = {}
-        if param:
-            for p in param:
-                if "=" in p:
-                    key, value = p.split("=", 1)
-                    test_params[key] = value
+        test_params = _parse_test_params_or_exit(
+            console,
+            procedure_file.name,
+            getattr(result.registry, "input_schema", None) or {},
+            param,
+        )
 
         if runs > 1:
             # Run consistency evaluation

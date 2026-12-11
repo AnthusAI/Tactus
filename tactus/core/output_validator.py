@@ -154,14 +154,16 @@ class OutputValidator:
         expected_type = self.schema.get("type")
         if expected_type and not self._check_type(output, expected_type):
             raise OutputValidationError(
-                f"Output should be {expected_type}, got {type(output).__name__}"
+                f"Output validation failed: output should be {expected_type}, "
+                f"got {type(output).__name__}"
             )
 
         if "enum" in self.schema and self.schema["enum"]:
             allowed_values = self.schema["enum"]
             if output not in allowed_values:
                 raise OutputValidationError(
-                    f"Output has invalid value '{output}'. Allowed values: {allowed_values}"
+                    f"Output validation failed: output has invalid value '{output}'. "
+                    f"Allowed values: {allowed_values}"
                 )
 
         return self._wrap_validated_output(wrapped_result, output)
@@ -178,7 +180,8 @@ class OutputValidator:
 
         if not isinstance(output, dict):
             raise OutputValidationError(
-                f"Output must be an object/table, got {type(output).__name__}"
+                f"Output validation failed: output must be an object/table, "
+                f"got {type(output).__name__}"
             )
 
         validation_errors: list[str] = []
