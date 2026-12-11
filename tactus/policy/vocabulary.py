@@ -151,7 +151,16 @@ class NumberPolicyFieldType(PolicyFieldType):
     def policy_value_for(self, value: Any) -> Any:
         if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
             raise ToolInputDoesNotMatchDeclaration(f"expected a number, got {value!r}")
-        return Decimal(str(value)).quantize(CEDAR_DECIMAL_PLACES, rounding=ROUND_HALF_EVEN)
+        exact_value = Decimal(str(value))
+        if not exact_value.is_finite():
+            raise ToolInputDoesNotMatchDeclaration(f"expected a finite number, got {value!r}")
+        policy_value = exact_value.quantize(CEDAR_DECIMAL_PLACES, rounding=ROUND_HALF_EVEN)
+        if policy_value != exact_value:
+            raise ToolInputDoesNotMatchDeclaration(
+                f"number {value!r} has more than 4 decimal places, so the policy engine "
+                "cannot compare it exactly; round it before calling the tool"
+            )
+        return policy_value
 
     def policy_value_when_absent(self) -> Any:
         return Decimal("0").quantize(CEDAR_DECIMAL_PLACES)

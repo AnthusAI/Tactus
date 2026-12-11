@@ -58,7 +58,7 @@ Files and environment variables are closed by default and opened by the operator
 | A folder for `File` | `--allow-files <folder>` | `procedure_access.file_directories` in `~/.tactus/config.yml` | `TACTUS_ALLOW_FILE_DIRECTORIES` | `allowed_file_directories=[...]` |
 | An environment variable | `--allow-env <NAME>` | `procedure_access.environment_variables` in `~/.tactus/config.yml` | `TACTUS_ALLOW_ENVIRONMENT_VARIABLES` | `allowed_environment_variables=[...]` |
 
-These settings are read only from places the procedure's author does not control. A sidecar file or a project `.tactus/config.yml` that names them is ignored. Allowed folders apply to `File`; `tactus.io` always stays inside the procedure's folder.
+These settings are read only from places the procedure's author does not control. A sidecar file or a project `.tactus/config.yml` that names them is ignored. A `.env` file beside a procedure may supply credentials, but any `TACTUS_` variable in it, and any variable ending in `_BASE_URL`, `_API_BASE` or `_ENDPOINT_URL`, is ignored with a warning; set those in your own environment. Allowed folders apply to `File`; `tactus.io` always stays inside the procedure's folder.
 
 Versions up to 0.55 allowed both by default. If you are upgrading, read [UPGRADING.md](UPGRADING.md).
 

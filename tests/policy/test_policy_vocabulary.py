@@ -92,7 +92,7 @@ def test_omitted_optional_fields_read_as_empty_values():
 
 def test_numbers_become_four_place_decimals_and_loose_fields_become_json_text():
     policy_input_record = TRANSFER_TOOL.policy_input_record_for(
-        {"amount": 12.345678, "anything": {"b": 1, "a": [2]}}
+        {"amount": 12.3457, "anything": {"b": 1, "a": [2]}}
     )
 
     assert policy_input_record["amount"] == Decimal("12.3457")
