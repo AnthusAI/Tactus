@@ -1209,6 +1209,7 @@ def run(
             source_text=source_content,
             fresh=_coerce_bool(fresh),
             keeps_saved_steps_on_host=not use_sandbox,
+            run_options={"sandbox": bool(use_sandbox)},
         )
         if command_line_run.decision.refusal:
             console.print(f"[red]Error:[/red] {command_line_run.decision.refusal}")

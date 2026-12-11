@@ -115,7 +115,7 @@ Starting a new run would throw away the place that run is waiting at. Choose one
 $ tactus resume adder-20261211-130001-4619bc
 ```
 
-This runs the same file with the same task and inputs the run started with, and it replays the finished steps. The run's other options are not remembered: pass them again after the id and they go to `tactus run`, for example `tactus resume <id> --no-sandbox`. What it does by the run's status:
+This runs the same file with the same task and inputs the run started with, and it replays the finished steps. The sandbox mode is remembered: a run started with `--no-sandbox` resumes without the sandbox, and `tactus resume <id> --sandbox` (or `--no-sandbox`) overrides it. The run's other options are not remembered: pass them again after the id and they go to `tactus run`, for example `tactus resume <id> --policy policy.yml`. What it does by the run's status:
 
 - Paused, interrupted or failed: resumes it.
 - Completed: prints the run's saved result and does nothing else. It never runs the procedure again.
@@ -141,3 +141,7 @@ In the sandbox the steps are saved inside the container, not on your machine. Th
 ## Not covered here
 
 [MANUAL_CHECKPOINT_TESTING.md](MANUAL_CHECKPOINT_TESTING.md) is the QA script for killing a run at different points and checking the saved steps. [DURABILITY.md](DURABILITY.md) is the design of the checkpoint-and-replay model.
+
+## When Docker is not available
+
+Without `--no-sandbox`, `tactus run` and `tactus resume` need a reachable Docker daemon. The check gives up after 5 seconds and exits with a `[SANDBOX ERROR]` message that names the reason (daemon not running, permission denied, no answer in time) instead of waiting. Start Docker, or pass `--no-sandbox` to run without isolation.

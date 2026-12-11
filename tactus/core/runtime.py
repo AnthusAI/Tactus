@@ -2746,22 +2746,6 @@ class TactusRuntime:
                     logger.info(f"Created structured output model for agent '{agent_name}'")
                 except Exception as e:
                     logger.warning(f"Failed to create output model for agent '{agent_name}': {e}")
-            elif self.config.get("output"):
-                # Procedure-level output schemas apply to procedures, not agents.
-                # Only use them as a fallback for agent structured output when they are
-                # object-shaped (i.e., a dict of fields). Scalar procedure outputs
-                # (e.g., `output = field.string{...}`) are not agent output schemas.
-                procedure_output_schema = self.config["output"]
-                if (
-                    isinstance(procedure_output_schema, dict)
-                    and "type" not in procedure_output_schema
-                ):
-                    output_schema = procedure_output_schema
-                    try:
-                        self._create_output_model_from_schema(output_schema, f"{agent_name}Output")
-                        logger.info(f"Using procedure-level output schema for agent '{agent_name}'")
-                    except Exception as e:
-                        logger.warning(f"Failed to create output model from procedure schema: {e}")
 
             # Extract message history filter if configured
             message_history_filter = None

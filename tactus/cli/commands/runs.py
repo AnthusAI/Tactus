@@ -18,6 +18,7 @@ from tactus.cli.run_identity import (
     STATUS_COMPLETED,
     STATUS_DISCARDED,
     command_line_arguments_for_inputs,
+    command_line_arguments_for_run_options,
     default_run_storage_directory,
     hash_of_text,
     latest_run_of_procedure,
@@ -96,7 +97,8 @@ def resume_saved_run(
 ):
     """Resume an unfinished run: same file, same inputs, finished steps replayed.
 
-    Other options (--no-sandbox, --policy, --mcp-config ...) are passed on to `tactus run`.
+    The sandbox mode of the original run is reused; pass --sandbox or --no-sandbox to override it.
+    Other options (--policy, --mcp-config ...) are passed on to `tactus run`.
     """
     storage_backend = run_storage(storage_path)
     try:
@@ -151,6 +153,9 @@ def resume_saved_run(
     run_arguments.extend(command_line_arguments_for_inputs(saved_run.inputs))
     if storage_path:
         run_arguments.extend(["--storage-path", str(storage_path)])
+    run_arguments.extend(
+        command_line_arguments_for_run_options(saved_run.run_options, context.args)
+    )
     run_arguments.extend(context.args)
     exit_code = run_command.main(args=run_arguments, prog_name="tactus run", standalone_mode=False)
     raise typer.Exit(exit_code if isinstance(exit_code, int) else 0)
