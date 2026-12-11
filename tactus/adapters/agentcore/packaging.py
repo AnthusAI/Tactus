@@ -25,13 +25,20 @@ SUPPORTED_ARCHITECTURES = {
         "platform_tag": "manylinux2014_aarch64",
         "uv_platform": "aarch64-manylinux_2_17",
         "binary_marker": "aarch64",
+        "machine": "aarch64",
     },
     "x86_64": {
         "platform_tag": "manylinux2014_x86_64",
         "uv_platform": "x86_64-manylinux_2_17",
         "binary_marker": "x86_64",
+        "machine": "x86_64",
     },
 }
+DEFAULT_MANYLINUX_VERSION = "2_17"
+SUPPORTED_MANYLINUX_VERSIONS = ("2_17", "2_28")
+MAXIMUM_ZIP_BYTES = 250 * 1024 * 1024
+MAXIMUM_UNPACKED_BYTES = 750 * 1024 * 1024
+ENTRY_POINT_PATTERN = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
 ADAPTER_DIRECTORY_IN_PACKAGE = Path("tactus") / "adapters" / "agentcore"
 SUPPORTED_PYTHON_VERSIONS = ("3.10", "3.11", "3.12", "3.13")
 PROCEDURES_DIRECTORY_NAME = "procs"
@@ -57,6 +64,20 @@ if __name__ == "__main__":
     app.run()
 """
 
+HOST_ENTRY_MAIN_FILE_SOURCE = """import os
+from pathlib import Path
+
+package_directory = Path(__file__).resolve().parent
+{operator_policy_line}configured_policy_path = os.environ.get("TACTUS_OPERATOR_POLICY_PATH", "")
+if configured_policy_path and not os.path.isabs(configured_policy_path):
+    os.environ["TACTUS_OPERATOR_POLICY_PATH"] = str(package_directory / configured_policy_path)
+
+from {entry_module} import {entry_attribute} as app
+
+if __name__ == "__main__":
+    app.run()
+"""
+
 COMPILED_BINARY_PATTERN = re.compile(r"-(aarch64|x86_64)-linux-gnu\.so$")
 
 
@@ -73,6 +94,8 @@ class PackageResult:
     file_count: int
     procedure_paths: List[str]
     operator_policy_path: Optional[str] = None
+    unpacked_size_bytes: int = 0
+    entry_point: Optional[str] = None
 
 
 def procedure_path_inside_package(procedure_file_name: str) -> str:
@@ -92,11 +115,33 @@ def pip_is_available() -> bool:
     return importlib.util.find_spec("pip") is not None
 
 
+def pip_platform_tags(architecture: str, manylinux_version: str) -> List[str]:
+    """Every platform tag a runtime with this glibc accepts, newest first."""
+    machine = SUPPORTED_ARCHITECTURES[architecture]["machine"]
+    tags = [SUPPORTED_ARCHITECTURES[architecture]["platform_tag"], f"manylinux_2_17_{machine}"]
+    if manylinux_version == "2_28":
+        tags.insert(0, f"manylinux_2_28_{machine}")
+    return tags
+
+
 def wheel_install_command(
-    target_directory: Path, architecture: str, python_version: str, requirements: Sequence[str]
+    target_directory: Path,
+    architecture: str,
+    python_version: str,
+    requirements: Sequence[str],
+    manylinux_version: str = DEFAULT_MANYLINUX_VERSION,
 ) -> List[str]:
     """pip when this Python has it, otherwise uv (a uv-made virtual environment has no pip)."""
     if pip_is_available():
+        platform_arguments: List[str] = []
+        if manylinux_version == DEFAULT_MANYLINUX_VERSION:
+            platform_arguments = [
+                "--platform",
+                SUPPORTED_ARCHITECTURES[architecture]["platform_tag"],
+            ]
+        else:
+            for platform_tag in pip_platform_tags(architecture, manylinux_version):
+                platform_arguments += ["--platform", platform_tag]
         return [
             sys.executable,
             "-m",
@@ -105,8 +150,7 @@ def wheel_install_command(
             "--quiet",
             "--target",
             str(target_directory),
-            "--platform",
-            SUPPORTED_ARCHITECTURES[architecture]["platform_tag"],
+            *platform_arguments,
             "--python-version",
             python_version,
             "--implementation",
@@ -130,7 +174,7 @@ def wheel_install_command(
         "--target",
         str(target_directory),
         "--python-platform",
-        SUPPORTED_ARCHITECTURES[architecture]["uv_platform"],
+        f"{SUPPORTED_ARCHITECTURES[architecture]['machine']}-manylinux_{manylinux_version}",
         "--python-version",
         python_version,
         "--only-binary",
@@ -144,9 +188,12 @@ def install_wheels_for(
     architecture: str,
     python_version: str,
     requirements: Sequence[str],
+    manylinux_version: str = DEFAULT_MANYLINUX_VERSION,
 ) -> None:
     platform_tag = SUPPORTED_ARCHITECTURES[architecture]["platform_tag"]
-    command = wheel_install_command(target_directory, architecture, python_version, requirements)
+    command = wheel_install_command(
+        target_directory, architecture, python_version, requirements, manylinux_version
+    )
     completed = subprocess.run(command, capture_output=True, text=True)
     if completed.returncode != 0:
         raise PackagingError(
@@ -236,6 +283,8 @@ def build_code_package(
     tactus_requirement: Optional[str] = None,
     extra_requirements: Sequence[str] = (),
     operator_policy_file: Optional[Path] = None,
+    entry_point: Optional[str] = None,
+    manylinux_version: str = DEFAULT_MANYLINUX_VERSION,
 ) -> PackageResult:
     if architecture not in SUPPORTED_ARCHITECTURES:
         raise PackagingError(
@@ -248,7 +297,16 @@ def build_code_package(
     missing = [str(path) for path in procedure_paths if not Path(path).is_file()]
     if missing:
         raise PackagingError(f"procedure files not found: {missing}")
-    if not procedure_paths:
+    if manylinux_version not in SUPPORTED_MANYLINUX_VERSIONS:
+        raise PackagingError(
+            f"manylinux version must be one of {list(SUPPORTED_MANYLINUX_VERSIONS)}, "
+            f"got {manylinux_version!r}"
+        )
+    if entry_point is not None and not ENTRY_POINT_PATTERN.match(entry_point):
+        raise PackagingError(
+            f"entry point must be module:attribute, such as my_host.runtime:app, got {entry_point!r}"
+        )
+    if not procedure_paths and entry_point is None:
         raise PackagingError("at least one procedure file is required")
     reactive_problems = reactive_procedure_problems(procedure_paths)
     if reactive_problems:
@@ -269,7 +327,9 @@ def build_code_package(
         requirements = [tactus_requirement, *extra_requirements]
         package_directory = Path(working_directory) / "package"
         package_directory.mkdir()
-        install_wheels_for(package_directory, architecture, python_version, requirements)
+        install_wheels_for(
+            package_directory, architecture, python_version, requirements, manylinux_version
+        )
         check_adapter_is_packaged(package_directory, tactus_requirement)
         found = compiled_binary_architectures(package_directory)
         wrong = found - {SUPPORTED_ARCHITECTURES[architecture]["binary_marker"]}
@@ -293,9 +353,26 @@ def build_code_package(
             operator_policy_line = (
                 f'os.environ.setdefault("TACTUS_OPERATOR_POLICY_PATH", "{packaged_policy_path}")\n'
             )
+        main_file_source = MAIN_FILE_SOURCE
+        if entry_point is not None:
+            entry_module, entry_attribute = entry_point.split(":")
+            main_file_source = HOST_ENTRY_MAIN_FILE_SOURCE.replace(
+                "{entry_module}", entry_module
+            ).replace("{entry_attribute}", entry_attribute)
         (package_directory / MAIN_FILE_NAME).write_text(
-            MAIN_FILE_SOURCE.replace("{operator_policy_line}", operator_policy_line)
+            main_file_source.replace("{operator_policy_line}", operator_policy_line)
         )
+        unpacked_size_bytes = sum(
+            file_path.stat().st_size
+            for file_path in package_directory.rglob("*")
+            if file_path.is_file()
+        )
+        if unpacked_size_bytes > MAXIMUM_UNPACKED_BYTES:
+            raise PackagingError(
+                f"the package is {unpacked_size_bytes / 1_048_576:.0f} MB unpacked, over AgentCore's "
+                f"{MAXIMUM_UNPACKED_BYTES // 1_048_576} MB limit for a direct-code deployment. "
+                "Remove dependencies or deploy a container."
+            )
         result = write_zip(
             package_directory,
             output_path,
@@ -303,7 +380,21 @@ def build_code_package(
             python_version,
             [Path(path).name for path in procedure_paths],
         )
-        return PackageResult(**{**result.__dict__, "operator_policy_path": packaged_policy_path})
+        if result.size_bytes > MAXIMUM_ZIP_BYTES:
+            Path(result.path).unlink()
+            raise PackagingError(
+                f"the zip is {result.size_bytes / 1_048_576:.0f} MB, over AgentCore's "
+                f"{MAXIMUM_ZIP_BYTES // 1_048_576} MB limit for a direct-code deployment. "
+                "Remove dependencies or deploy a container."
+            )
+        return PackageResult(
+            **{
+                **result.__dict__,
+                "operator_policy_path": packaged_policy_path,
+                "unpacked_size_bytes": unpacked_size_bytes,
+                "entry_point": entry_point,
+            }
+        )
 
 
 def write_zip(
