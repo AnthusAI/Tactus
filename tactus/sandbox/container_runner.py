@@ -20,7 +20,12 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .config import SandboxConfig
+from .config import (
+    DEFAULT_WORKSPACE_VOLUME,
+    SandboxConfig,
+    container_environment_name_is_allowed,
+    reason_host_path_is_dangerous_to_mount,
+)
 from .docker_manager import (
     DockerManager,
     calculate_source_hash,
@@ -111,17 +116,6 @@ class ContainerRunner:
     - Streaming stderr for logs
     - Timeout handling
     """
-
-    _BLOCKED_CONTAINER_ENV_KEYS = {
-        # Keep sandbox containers secretless by default.
-        "OPENAI_API_KEY",
-        "GOOGLE_API_KEY",
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_SESSION_TOKEN",
-        "AZURE_OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
-    }
 
     def __init__(
         self,
@@ -366,40 +360,48 @@ class ContainerRunner:
         if mcp_servers_path and mcp_servers_path.exists():
             docker_command.extend(["-v", f"{mcp_servers_path}:/mcp-servers:ro"])
 
-        # Development mode: mount live Tactus source code
+        # Development mode (explicit opt-in): mount only package source directories
         if self.config.dev_mode:
+            mounted_host_paths = []
             tactus_src_dir = self._find_tactus_source_dir()
             if tactus_src_dir:
-                logger.info("[DEV MODE] Mounting live Tactus source from: %s", tactus_src_dir)
-                docker_command.extend(["-v", f"{tactus_src_dir}/tactus:/app/tactus:ro"])
+                tactus_package_dir = tactus_src_dir / "tactus"
+                docker_command.extend(["-v", f"{tactus_package_dir}:/app/tactus:ro"])
+                mounted_host_paths.append(str(tactus_package_dir))
                 biblicus_src_dir = self._find_biblicus_source_dir(tactus_src_dir)
                 if biblicus_src_dir:
-                    logger.info(
-                        "[DEV MODE] Mounting live Biblicus source from: %s",
-                        biblicus_src_dir,
+                    biblicus_package_source_dir = biblicus_src_dir / "src"
+                    docker_command.extend(
+                        ["-v", f"{biblicus_package_source_dir}:/app/biblicus/src:ro"]
                     )
-                    docker_command.extend(["-v", f"{biblicus_src_dir}:/app/biblicus:ro"])
+                    mounted_host_paths.append(str(biblicus_package_source_dir))
                     existing_pythonpath = self.config.env.get("PYTHONPATH", "")
                     pythonpath_entries = ["/app/biblicus/src"]
                     if existing_pythonpath:
                         pythonpath_entries.append(existing_pythonpath)
                     self.config.env["PYTHONPATH"] = ":".join(pythonpath_entries)
+                logger.warning(
+                    "[DEV MODE] Mounting host source read-only into the container: %s",
+                    ", ".join(mounted_host_paths),
+                )
             else:
                 logger.warning(
                     "[DEV MODE] Could not locate Tactus source directory, using baked-in version"
                 )
 
-        # Additional user-configured volumes
+        # Additional configured volumes (operator-only), refusing dangerous host paths
         for volume in self.config.volumes:
-            docker_command.extend(
-                ["-v", self._normalize_volume_spec(volume, base_dir=volume_base_dir)]
-            )
+            normalized_volume = self._normalize_volume_spec(volume, base_dir=volume_base_dir)
+            self._refuse_dangerous_volume(volume, normalized_volume)
+            logger.info("[SANDBOX] Mounting volume: %s", normalized_volume)
+            docker_command.extend(["-v", normalized_volume])
 
         # User-configured additional env vars
         for key, value in self.config.env.items():
-            if key in self._BLOCKED_CONTAINER_ENV_KEYS:
+            if not container_environment_name_is_allowed(key, self.config.env_allow):
                 logger.warning(
-                    "[SANDBOX] Refusing to pass secret env var into container: %s",
+                    "[SANDBOX] Not passing env var into container (not on the allow-list; "
+                    "operators can add it to sandbox.env_allow): %s",
                     key,
                 )
                 continue
@@ -421,6 +423,19 @@ class ContainerRunner:
         docker_command.append(self.config.image)
 
         return docker_command
+
+    def _refuse_dangerous_volume(self, original_volume: str, normalized_volume: str) -> None:
+        if self.config.allow_dangerous_mounts or original_volume == DEFAULT_WORKSPACE_VOLUME:
+            return
+        host_part = normalized_volume.split(":")[0]
+        if not host_part.startswith("/"):
+            return
+        reason = reason_host_path_is_dangerous_to_mount(Path(host_part))
+        if reason:
+            raise SandboxError(
+                f"Refusing to mount {host_part}: {reason}. "
+                "Set sandbox.allow_dangerous_mounts: true in your user configuration to allow it."
+            )
 
     def _normalize_volume_spec(self, volume: str, base_dir: Optional[Path]) -> str:
         """

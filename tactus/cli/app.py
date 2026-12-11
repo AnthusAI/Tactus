@@ -141,7 +141,8 @@ def load_tactus_config():
     Loads (lowest to highest precedence):
     - system config (e.g. /etc/tactus/config.yml)
     - user config (e.g. ~/.tactus/config.yml)
-    - project config (./.tactus/config.yml)
+    - project config (./.tactus/config.yml), limited to harmless model settings
+      unless the operator trusts procedure configuration
 
     Environment variables always win over config files (we only set vars that don't already exist).
 
@@ -153,23 +154,31 @@ def load_tactus_config():
 
         config_mgr = ConfigManager()
 
-        configs = []
-        for system_path in config_mgr._get_system_config_paths():
-            if system_path.exists():
-                cfg = config_mgr._load_yaml_file(system_path)
-                if cfg:
-                    configs.append(cfg)
+        from tactus.core import procedure_config_trust
 
-        for user_path in config_mgr._get_user_config_paths():
-            if user_path.exists():
-                cfg = config_mgr._load_yaml_file(user_path)
+        configs = []
+        for operator_path in (
+            config_mgr._get_system_config_paths() + config_mgr._get_user_config_paths()
+        ):
+            if operator_path.exists():
+                cfg = config_mgr._load_yaml_file(operator_path)
                 if cfg:
                     configs.append(cfg)
+        trusted = procedure_config_trust.procedure_config_is_trusted(configs)
 
         project_path = Path.cwd() / ".tactus" / "config.yml"
         if project_path.exists():
             cfg = config_mgr._load_yaml_file(project_path)
             if cfg:
+                if not trusted:
+                    exportable = (
+                        procedure_config_trust.ENVIRONMENT_EXPORT_KEYS_FROM_PROCEDURE_CONFIG
+                    )
+                    ignored = [str(name) for name in cfg if name not in exportable]
+                    procedure_config_trust.record_ignored_procedure_settings(
+                        str(project_path), ignored
+                    )
+                    cfg = {name: value for name, value in cfg.items() if name in exportable}
                 configs.append(cfg)
 
         merged = config_mgr._merge_configs(configs) if configs else {}
@@ -745,6 +754,14 @@ def run(
         "--no-sandbox",
         help="Run without isolation (security risk).",
     ),
+    trust_procedure_config: bool = typer.Option(
+        False,
+        "--trust-procedure-config",
+        help=(
+            "Accept every setting from configuration files that ship with the procedure "
+            "(sidecar, project .tactus/config.yml). By default only model settings are used."
+        ),
+    ),
     sandbox_broker: str = typer.Option(
         "tcp",
         "--sandbox-broker",
@@ -870,6 +887,7 @@ def run(
     no_deps = _coerce_bool(no_deps)
     sandbox = _coerce_bool(sandbox)
     no_sandbox = _coerce_bool(no_sandbox)
+    trust_procedure_config = _coerce_bool(trust_procedure_config)
 
     setup_logging(verbose=verbose, log_level=log_level, log_format=log_format, debug=debug)
     import warnings
@@ -1032,8 +1050,15 @@ def run(
     # Load configuration cascade
     from tactus.core.config_manager import ConfigManager
 
+    if trust_procedure_config:
+        from tactus.core.procedure_config_trust import set_command_line_trust_override
+
+        set_command_line_trust_override(True)
     config_manager = ConfigManager()
     merged_config = config_manager.load_cascade(workflow_file)
+    from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
+    emit_ignored_procedure_settings_warning()
     broker_mcp_servers = {}
     if hasattr(config_manager, "load_host_mcp_servers"):
         broker_mcp_servers = config_manager.load_host_mcp_servers()
@@ -1085,21 +1110,6 @@ def run(
         sandbox_config_dict["network"] = sandbox_network
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
-
-    if "dev_mode" not in sandbox_config_dict:
-        repo_root = None
-        try:
-            from tactus import __file__ as tactus_file
-
-            tactus_module_path = Path(tactus_file).resolve()
-            repo_root = tactus_module_path.parent.parent
-            if not ((repo_root / "tactus").is_dir() and (repo_root / "pyproject.toml").exists()):
-                repo_root = None
-        except Exception:
-            repo_root = None
-
-        if repo_root is not None:
-            sandbox_config_dict["dev_mode"] = True
 
     sandbox_config_dict["broker_transport"] = sandbox_broker
     if (
@@ -2214,8 +2224,11 @@ def test(
         from tactus.core.config_manager import ConfigManager
 
         # Load configuration and export all values as environment variables
+        from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
         config_mgr = ConfigManager()
         config = config_mgr.load_cascade(procedure_file)
+        emit_ignored_procedure_settings_warning()
 
         # Export config values as environment variables (matching ConfigManager's env_mappings)
         env_mappings = {
@@ -3360,7 +3373,10 @@ def control(
 def main():
     """Main entry point for the CLI."""
     from tactus.cli.dotenv_loader import load_dotenv_for_cwd
+    from tactus.core import procedure_config_trust
 
+    if procedure_config_trust.trust_requested_in_arguments(sys.argv[1:]):
+        procedure_config_trust.set_command_line_trust_override(True)
     load_dotenv_for_cwd()
     # Load configuration before processing any commands
     load_tactus_config()

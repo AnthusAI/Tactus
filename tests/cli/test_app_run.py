@@ -760,7 +760,7 @@ def test_run_ignores_dev_mode_detection_errors(tmp_path, monkeypatch):
     )
 
 
-def test_run_sets_dev_mode_from_repo(tmp_path, monkeypatch):
+def test_run_does_not_auto_enable_dev_mode_for_editable_install(tmp_path, monkeypatch):
     workflow = tmp_path / "workflow.tac"
     workflow.write_text("print('hi')")
 
@@ -796,7 +796,7 @@ def test_run_sets_dev_mode_from_repo(tmp_path, monkeypatch):
         log_format="rich",
     )
 
-    assert captured.get("dev_mode") is True
+    assert "dev_mode" not in captured
 
 
 def test_run_skips_dev_mode_detection_when_configured(tmp_path, monkeypatch):

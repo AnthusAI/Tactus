@@ -46,7 +46,7 @@ def test_build_docker_command_filters_secret_env_vars(tmp_path: Path) -> None:
         SandboxConfig(
             env={
                 "OPENAI_API_KEY": "sk-test-should-not-leak",
-                "SAFE_SETTING": "ok",
+                "LANG": "C.UTF-8",
             }
         )
     )
@@ -58,7 +58,7 @@ def test_build_docker_command_filters_secret_env_vars(tmp_path: Path) -> None:
         execution_id="abc123",
     )
 
-    assert "SAFE_SETTING=ok" in cmd
+    assert "LANG=C.UTF-8" in cmd
     assert "OPENAI_API_KEY=sk-test-should-not-leak" not in cmd
 
 
