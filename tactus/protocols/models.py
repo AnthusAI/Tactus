@@ -562,5 +562,9 @@ class ExecutionRun(BaseModel):
     )
     result: Any = Field(default=None, description="Result the run returned, once it completed")
     error: Optional[str] = Field(default=None, description="Why the run failed")
+    waiting_request: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="The Human request a paused run is waiting on (id, type, message)",
+    )
 
     model_config = {"arbitrary_types_allowed": True}
