@@ -32,7 +32,9 @@ def adapter_or_exit():
 
 @app.command("package")
 def package_command(
-    procedure_files: List[Path] = typer.Argument(..., help="Procedure files to include"),
+    procedure_files: Optional[List[Path]] = typer.Argument(
+        None, help="Procedure files to include. Optional with --entry-point."
+    ),
     output: Path = typer.Option(Path("tactus-agentcore.zip"), "--output", "-o"),
     architecture: str = typer.Option("arm64", "--arch", help=ARCHITECTURE_HELP),
     python_version: str = typer.Option("3.12", "--python"),
@@ -47,6 +49,25 @@ def package_command(
         help="Dogwood operator policy file to package. Every run on the runtime is checked "
         "against it as well as the procedure's own Policy block.",
     ),
+    extra_requirements: List[str] = typer.Option(
+        [],
+        "--requirement",
+        "-r",
+        help="A further pip requirement to package, such as the host application and its "
+        "tools. Repeat it for several.",
+    ),
+    entry_point: Optional[str] = typer.Option(
+        None,
+        "--entry-point",
+        help="module:attribute of a BedrockAgentCoreApp that a packaged requirement provides. "
+        "main.py then starts that application in place of the Tactus runtime app.",
+    ),
+    manylinux_version: str = typer.Option(
+        "2_17",
+        "--manylinux",
+        help="Newest manylinux (glibc) version whose wheels are accepted: 2_17 or 2_28. "
+        "Use 2_28 when a dependency publishes no older wheel.",
+    ),
 ):
     """Build the direct-code zip for AgentCore Runtime."""
     adapter_or_exit()
@@ -54,12 +75,15 @@ def package_command(
 
     try:
         result = build_code_package(
-            procedure_files,
+            procedure_files or [],
             output,
             architecture=architecture,
             python_version=python_version,
             tactus_requirement=tactus_requirement,
             operator_policy_file=operator_policy,
+            extra_requirements=extra_requirements,
+            entry_point=entry_point,
+            manylinux_version=manylinux_version,
         )
     except PackagingError as error:
         exit_with_error(str(error))
@@ -67,6 +91,12 @@ def package_command(
         f"Built {result.path} for {result.architecture}: "
         f"{result.size_bytes / 1_000_000:.1f} MB, {result.file_count} files"
     )
+    console.print(
+        f"  zip {result.size_bytes / 1_048_576:.0f} of 250 MB allowed, "
+        f"unpacked {result.unpacked_size_bytes / 1_048_576:.0f} of 750 MB allowed"
+    )
+    if result.entry_point:
+        console.print(f"  entry point: {result.entry_point}")
     for procedure_path in result.procedure_paths:
         console.print(f"  procedure: {procedure_path}")
     if result.operator_policy_path:

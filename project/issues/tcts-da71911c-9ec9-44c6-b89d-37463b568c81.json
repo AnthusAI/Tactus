@@ -1,0 +1,20 @@
+{
+  "id": "tcts-da71911c-9ec9-44c6-b89d-37463b568c81",
+  "title": "AgentCore package: host requirements, entry point, manylinux 2_28 and size limits",
+  "description": "tactus agentcore package gains --requirement, --entry-point module:attribute, --manylinux and checks the zip against AgentCore's 250 MB / 750 MB direct-code limits, so a host application (Papyrus) can package its own tools and BedrockAgentCoreApp around Tactus.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T00:28:27.067579Z",
+  "updated_at": "2026-12-11T00:28:27.070009Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

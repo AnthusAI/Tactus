@@ -107,6 +107,9 @@ In Memory, a short-run session is stored under the procedure id, which is `<proc
 
 Notes:
 
+- To package a host application around Tactus, add its requirements with `--requirement` (repeat it) and name its application with `--entry-point module:attribute`, a `BedrockAgentCoreApp` that one of the packaged requirements provides: `tactus agentcore package -r "my-host[tools]==1.2.3" --entry-point my_host.runtime:app -o app.zip`. `main.py` then starts that application in place of the Tactus runtime app, and procedure files are optional, for a host that loads procedures itself.
+- `--manylinux 2_28` also accepts wheels built for glibc 2.28, for a dependency that publishes no older wheel. The default, `2_17`, accepts only `manylinux2014` wheels.
+- `package` prints the zip's size and its unpacked size against AgentCore's limits for a direct-code deployment (250 MB zipped, 750 MB unpacked) and fails when either is exceeded.
 - `--arch` is `arm64` (the default) or `x86_64`. It selects the wheels and sets the runtime's CPU architecture, which cannot change after the runtime is created. The procedure is the same for both. Arm64 costs about 15% less per hour.
 - `--env NAME` copies a variable from your shell into the runtime's environment, such as a model key. The value is never printed or written to the deployment record. It stays on the runtime until the runtime is deleted.
 - When Tactus runs from a source checkout (an editable install), `package` builds a wheel of that checkout and packages it, so the runtime runs the same code you do. Otherwise it packages the installed release from PyPI. To package something else, pass a pip requirement with `--tactus`, such as `--tactus "tactus[agentcore] @ file:///path/to/tactus-<version>-py3-none-any.whl"`.
