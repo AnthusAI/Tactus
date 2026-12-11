@@ -98,6 +98,7 @@ def answer_with_declared_verdict(
     question: DecisionQuestion, answer: Mapping[str, Any]
 ) -> dict[str, Any]:
     answer_with_verdict = dict(answer)
+    answer_with_verdict.setdefault("refused", False)
     if not question.declares_thresholds:
         return answer_with_verdict
     if answer_with_verdict.get("refused"):
