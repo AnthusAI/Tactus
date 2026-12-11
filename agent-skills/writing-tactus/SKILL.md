@@ -11,9 +11,10 @@ Tactus is a small language (Lua syntax) for agent procedures. One `.tac` file ho
 
 1. Read the nearest existing `.tac` file and copy its conventions.
 2. Write the procedure with its `Mocks` and `Specification` in the same file.
-3. Run `tactus validate file.tac`. Fix every error it reports; it catches misspelled blocks, fields and bad values before anything runs.
-4. Run `tactus test file.tac --mock`. This needs no keys and never contacts a provider. Every agent and decision the scenarios reach needs a mock.
-5. Only then run it for real: `tactus run file.tac --param name=value`. Add `--no-sandbox` when Docker is not available. A file that declares mocks uses them in `tactus run` too; pass `--real-all` (or `--real <name>`) to reach real providers.
+3. Run `tactus validate file.tac`. It checks the declarations: misspelled blocks and fields, bad values. It does not check mocks, step wording or policy rules.
+4. If the file has a `Policy`, run `tactus policy validate file.tac`. It catches a rule that names an action or field that does not exist.
+5. Run `tactus test file.tac --mock`. This needs no keys and never contacts a provider. Every agent and decision the scenarios reach needs a mock; a person approves by default.
+6. Only then run it for real: `tactus run file.tac --param name=value`. Add `--no-sandbox` when Docker is not available. A file that declares mocks uses them in `tactus run` too; pass `--real-all` (or `--real <name>`) to reach real providers.
 
 Do not guess syntax. If a construct is not on this page, look it up in the references at the end before using it.
 
@@ -115,7 +116,7 @@ answers.urgency.level               -- a level name; .score is 0-based
 local approved = Human.approve({ message = "Send this reply?", artifact = reply })
 ```
 
-The run suspends here and resumes at the same line when the person answers. Work done before the pause is not repeated.
+The run suspends here and resumes at the same line when the person answers. Work done before the pause is not repeated. In a scenario, set the answer with `Given the human approves approval requests` or `Given the human rejects approval requests`.
 
 ## Policy
 
@@ -134,7 +135,11 @@ unless temporal {
 ]])
 ```
 
-Each tool and each decision is an action named after it: `Tactus::Action::"send_reply"`. Check a policy with `tactus policy validate file.tac`, and list the actions it can name with `tactus policy schema file.tac`.
+Each tool and each decision is an action named after it: `Tactus::Action::"send_reply"`. A person's approval is the action `"human.approve"`, recorded with `output.approved`. Every temporal condition needs a `within` window. For anything beyond these shapes, read `docs/POLICY.md`.
+
+A call that policy refuses raises an error. When the procedure should carry on, wrap it: `local sent = pcall(send_reply, { body = reply })`.
+
+Check a policy with `tactus policy validate file.tac`, and list the actions it can name with `tactus policy schema file.tac`.
 
 ## Mocks and specifications
 
@@ -152,14 +157,20 @@ And the input message is "Where is my order?"
 And the agent "writer" responds with "Hello"
 And the agent "writer" calls tool "done" with args {"reason": "Hello"}
 And the decision "reply_check" answers "safe_to_send" with 0.6
+And the decision "triage" answers "queue" with "billing"
+And the human rejects approval requests
 When the procedure runs
 Then the procedure should complete successfully
 And the output outcome should be "sent"
+And the output reply should exist
 And the done tool should be called
+And the send_reply tool should not be called
 And the decision "reply_check" should be asked exactly 1 time
 And the answer "safe_to_send" of decision "reply_check" should be "unsure"
 And the send_reply action should be denied by policy rule "send_only_after_a_passed_check"
 ```
+
+A scenario's decision answers override the `Mocks` block question by question. `tactus test file.tac --mock --debug` prints every step pattern the runner knows; use it instead of guessing wording.
 
 Specifications test the procedure's logic around mocked answers. They do not test how good a model's answers are.
 

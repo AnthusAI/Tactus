@@ -24,6 +24,7 @@ from tactus.policy.vocabulary import (
 )
 
 POLICY_DECIMAL_PLACES = 4
+VERDICT_FIELD = "verdict"
 STRING_FIELD = {"type": "string"}
 NUMBER_FIELD = {"type": "number"}
 
@@ -58,13 +59,23 @@ def policy_action_declaration_for(decision: DecisionDeclaration) -> PolicyToolDe
             "properties": {
                 question.name: {
                     "type": "object",
-                    "properties": RECORDED_FIELDS_FOR_QUESTION_TYPE[question.question_type],
+                    "properties": _recorded_field_schemas_of(question),
                 }
                 for question in decision.questions
                 if question.question_type in RECORDED_FIELDS_FOR_QUESTION_TYPE
             }
         },
     )
+
+
+def _recorded_field_schemas_of(question: DecisionQuestion) -> dict[str, Any]:
+    return {
+        field_name: field_schema
+        for field_name, field_schema in RECORDED_FIELDS_FOR_QUESTION_TYPE[
+            question.question_type
+        ].items()
+        if field_name != VERDICT_FIELD or question.declares_thresholds
+    }
 
 
 def policy_input_arguments_for(

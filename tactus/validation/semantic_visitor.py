@@ -1223,12 +1223,21 @@ class TactusDSLVisitor(LuaParserVisitor):
             function_call_context = prefix_expression.functioncall()
             function_name_tokens = [token.getText() for token in function_call_context.NAME()]
 
-            if (
-                len(function_name_tokens) == 2
-                and function_name_tokens[0] == "question"
-                and function_name_tokens[1] in EVERY_QUESTION_TYPE
-            ):
-                return self._parse_question_builder(function_name_tokens[1], function_call_context)
+            if len(function_name_tokens) == 2 and function_name_tokens[0] == "question":
+                if function_name_tokens[1] in EVERY_QUESTION_TYPE:
+                    return self._parse_question_builder(
+                        function_name_tokens[1], function_call_context
+                    )
+                self._record_error(
+                    message=(
+                        f"question.{function_name_tokens[1]} is not a question builder; "
+                        "use question.yes_no, question.choice or question.score"
+                    ),
+                    declaration="Decision",
+                    line_number=function_call_context.start.line,
+                    column_number=function_call_context.start.column,
+                )
+                return {QUESTION_ALREADY_REPORTED_AS_INVALID: True}
 
             # field.string{required = true, ...}
             if len(function_name_tokens) >= 2 and function_name_tokens[0] == "field":

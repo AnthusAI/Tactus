@@ -44,7 +44,10 @@ Mocks {
 }
 
 Procedure {
-    input = { message = field.string{required = true} },
+    input = {
+        message = field.string{required = true},
+        send_anyway = field.boolean{default = false},
+    },
     output = {
         outcome = field.string{required = true},
         reply = field.string{required = true},
@@ -64,12 +67,12 @@ Procedure {
         if verdict == "unsure" then
             return { outcome = "needs_a_person", reply = reply }
         end
-        if verdict == "no" then
+        if verdict == "no" and not input.send_anyway then
             return { outcome = "not_sent", reply = reply }
         end
 
-        send_reply({ body = reply })
-        return { outcome = "sent", reply = reply }
+        local sent = pcall(send_reply, { body = reply })
+        return { outcome = sent and "sent" or "refused_by_policy", reply = reply }
     end
 }
 
@@ -92,4 +95,23 @@ Feature: Reply desk
     When the procedure runs
     Then the procedure should complete successfully
     And the output outcome should be "not_sent"
+
+  Scenario: An unsure reply waits for a person
+    Given the procedure has started
+    And the input message is "Where is my order?"
+    And the agent "writer" calls tool "done" with args {"reason": "It should arrive soon."}
+    And the decision "reply_check" answers "safe_to_send" with 0.6
+    When the procedure runs
+    Then the output outcome should be "needs_a_person"
+    And the answer "safe_to_send" of decision "reply_check" should be "unsure"
+
+  Scenario: Policy refuses a send that the check did not pass
+    Given the procedure has started
+    And the input message is "Where is my order?"
+    And the input send_anyway is "true"
+    And the agent "writer" calls tool "done" with args {"reason": "We guarantee a refund today."}
+    And the decision "reply_check" answers "safe_to_send" with 0.05
+    When the procedure runs
+    Then the output outcome should be "refused_by_policy"
+    And the send_reply action should be denied by policy rule "send_only_after_a_passed_check"
 ]])

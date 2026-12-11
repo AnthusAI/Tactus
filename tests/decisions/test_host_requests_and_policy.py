@@ -160,6 +160,7 @@ def test_each_decision_is_a_policy_action_in_the_decision_and_model_groups():
     assert tuple(action_declaration.action_groups) == ("Decision", "Model")
     recorded_questions = action_declaration.output_json_schema["properties"]
     assert sorted(recorded_questions) == ["queue", "urgency", "wants_refund"]
+    assert "verdict" not in recorded_questions["queue"]["properties"]
     assert sorted(recorded_questions["urgency"]["properties"]) == [
         "confidence",
         "level",

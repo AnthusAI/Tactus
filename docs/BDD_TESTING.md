@@ -469,6 +469,19 @@ Then the answer "safe_to_send" of decision "reply_check" should be 0.6
 
 With a string, the last step compares the verdict, choice or level. With a number, it compares the probability or score.
 
+### Input, Output and Human Steps
+
+```gherkin
+Given the input message is "Where is my order?"
+Then the output queue should be "billing"
+Then the output queue should not be "sales"
+Then the output queue should exist
+Given the human approves approval requests
+Given the human rejects approval requests
+```
+
+Without either human step, a mocked person approves. `tactus test file.tac --mock --debug` prints every step pattern the runner knows.
+
 ### Fuzzy Output Steps
 
 For scalar outputs (where `result.output` is a string), you can use deterministic fuzzy matching. This is useful for real-model runs where exact phrasing can vary.

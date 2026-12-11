@@ -84,7 +84,7 @@ The name on the left is the decision's name. Mocks, specifications and policy ru
 
 `provider` and `model` can be left out of the block when the configuration sets defaults (see [Configuration](#configuration)). Pin a dated model version in the block for anything in production, because thresholds are tuned against one model's calibration.
 
-A misspelled field, an unknown provider, a threshold outside 0 to 1 and every other mistake on this page is reported by `tactus validate` before anything runs.
+`tactus validate` checks the block and its questions before anything runs: a misspelled field, an unknown provider or question builder, a threshold outside 0 to 1, levels that are not an ordered list. It does not check mocks, specification steps or policy rules. `tactus test --mock` checks the mocks and steps, and `tactus policy validate` checks the rules against the decision's recorded fields.
 
 ## Questions
 
@@ -223,7 +223,7 @@ local answers = compliance(input.reply, {
 })
 ```
 
-The call answers the block's questions and the added ones together. An added question cannot reuse a declared name. Added questions are not known to policy (see [Policy](#policy)), so a rule cannot refer to them; declare a question in the block when a rule depends on it.
+The call answers the block's questions and the added ones together. An added question cannot reuse a declared name. A mock must answer added questions too, and a scenario can answer one with the same `Given the decision ... answers ...` step. Added questions are not known to policy (see [Policy](#policy)), so a rule cannot refer to them; declare a question in the block when a rule depends on it.
 
 When a call has more questions than the provider takes in one request (OpenAI takes 400), Tactus splits it into several requests and merges the answers. `last_call().request_count` says how many were sent.
 
@@ -294,9 +294,9 @@ Mocks {
 
 A mocked value is the short form of an answer: a probability (or `true`/`false`) for `yes_no`, an option name for `choice`, a level name or a number for `score`. Tactus fills in the rest and applies the declared thresholds, so `verdict` is computed the same way as for a real answer. Use a table when a test needs a specific field, such as `urgency = { score = 1.4, confidence = 0.2 }` or `queue = { refused = true }`.
 
-A mock must answer every question the call asks, and only those. A decision with no mock fails in mock mode with a message showing what to add.
+A mock must answer every question the call asks, and only those. The answers go inside `returns`. A decision with no mock fails in mock mode with a message showing what to add.
 
-Answers can depend on the evidence. `returns` is the fallback when no condition matches:
+Answers can depend on the evidence. `contains:` searches the evidence as one text, so it also finds a word inside a named part or a message of a conversation. `returns` is the fallback when no condition matches:
 
 ```lua
 Mocks {
@@ -324,12 +324,23 @@ Scenario: An unsure check is not a pass
 
 | Step | Meaning |
 | --- | --- |
-| `Given the decision "D" answers "Q" with V` | This scenario's answer for one question, over the mock's |
+| `Given the decision "D" answers "Q" with V` | This scenario's answer for one question, over the mock's. Other questions still come from `Mocks`. V is a number, an option name or a level name |
 | `Then the decision "D" should be asked exactly N times` | How many calls were made |
 | `Then the decision "D" should not be asked` | No call was made |
 | `Then the answer "Q" of decision "D" should be V` | With a string: the verdict, choice or level. With a number: the probability or score |
 
-`tactus run` also uses a decision's mock when the file declares one, like any other mock; the tell is `last_call().model == "mock"`, with zero tokens and a `request_count` of 0. To ask the real provider from a file that declares a mock, run `tactus run procedure.tac --real triage` (one decision) or `--real-all`.
+Steps you will usually want next to these:
+
+| Step | Meaning |
+| --- | --- |
+| `Given the input <name> is "<value>"` | One input of the procedure |
+| `Then the output <name> should be <value>` | One output; also `should not be` and `should exist` |
+| `Given the human approves approval requests` / `Given the human rejects approval requests` | What `Human.approve` answers. Without either, a mocked person approves |
+| `Then the <action> action should be denied by policy rule "<id>"` | A decision, or a tool called from procedure code, was refused by that rule; also `should be permitted by policy rule` |
+
+`tactus test file.tac --mock --debug` prints every step pattern the runner knows.
+
+`tactus run` also uses a decision's mock when the file declares one, like any other mock; the tell is `last_call().model == "mock"`, with zero tokens and a `request_count` of 0. To ask the real provider from a file that declares a mock, run `tactus run procedure.tac --real triage` (one decision) or `--real-all`. Inputs are passed with `--param message="..."`, and `--no-sandbox` runs without Docker.
 
 Mocks test your procedure's logic around the answers. They do not test the questions. To see how a real model answers your questions, run the procedure with a key.
 
@@ -362,7 +373,89 @@ unless temporal {
 ]])
 ```
 
-With this rule, `send_reply` cannot run unless `reply_check` answered `safe_to_send` with the verdict `"yes"` in the last five minutes. It does not matter what the procedure's code does or what an agent decides: the runtime refuses the call. An unsure answer is not a pass. See `examples/75-decision-guards-an-action.tac`.
+With this rule, `send_reply` cannot run unless `reply_check` answered `safe_to_send` with the verdict `"yes"` in the last five minutes. It does not matter what the procedure's code does or what an agent decides: the runtime refuses the call. An unsure answer is not a pass.
+
+A refused call raises an error in procedure code, so wrap a call that policy may refuse in `pcall` when the procedure should carry on. Here is the whole file, with its tests:
+
+```lua
+reply_check = Decision {
+    provider = "typesafe",
+    model = "jev-1.14.0",
+    questions = {
+        safe_to_send = question.yes_no {
+            "The reply is polite, accurate and makes no promise about refunds.",
+            yes_above = 0.85,
+            no_below = 0.30,
+        },
+    }
+}
+
+send_reply = Tool {
+    description = "Send the reply to the customer",
+    input = { body = field.string{required = true} },
+    function(arguments)
+        return "sent"
+    end
+}
+
+Policy([[
+@id("baseline")
+permit (principal, action, resource);
+
+@id("send_only_after_a_passed_check")
+forbid (principal, action == Tactus::Action::"send_reply", resource)
+unless temporal {
+    formerly within 5m Tactus::Action::"reply_check"::response{ output.safe_to_send.verdict: "yes" }
+};
+]])
+
+Mocks {
+    reply_check = {
+        conditional = {
+            { when = { evidence = "contains: guarantee" }, returns = { safe_to_send = 0.05 } },
+        },
+        returns = { safe_to_send = 0.97 },
+    }
+}
+
+Procedure {
+    input = { draft_reply = field.string{required = true} },
+    output = { sent = field.boolean{required = true}, verdict = field.string{required = true} },
+    function(input)
+        local answers = reply_check(input.draft_reply)
+        local sent_without_error = pcall(function() return send_reply({ body = input.draft_reply }) end)
+        return { sent = sent_without_error, verdict = answers.safe_to_send.verdict }
+    end
+}
+
+Specification([[
+Feature: A decision guards sending
+  Scenario: A safe reply is sent
+    Given the procedure has started
+    And the input draft_reply is "Thanks for writing. We are looking into it."
+    When the procedure runs
+    Then the procedure should complete successfully
+    And the output sent should be true
+
+  Scenario: An unsafe reply is not sent
+    Given the procedure has started
+    And the input draft_reply is "We guarantee a refund today."
+    When the procedure runs
+    Then the output sent should be false
+    And the output verdict should be "no"
+    And the send_reply action should be denied by policy rule "send_only_after_a_passed_check"
+
+  Scenario: An unsure check is not a pass
+    Given the procedure has started
+    And the decision "reply_check" answers "safe_to_send" with 0.6
+    And the input draft_reply is "Thanks."
+    When the procedure runs
+    Then the answer "safe_to_send" of decision "reply_check" should be "unsure"
+    And the output sent should be false
+]])
+```
+
+This is `examples/75-decision-guards-an-action.tac`. A rule like this one also refuses the send after a person approves an unsure reply, because the rule asks for a passed check and nothing else. To let a person's approval open a second way, give that way its own tool and its own rule on `Tactus::Action::"human.approve"::response{ output.approved: true }`.
 
 What is recorded for each declared question:
 
@@ -372,7 +465,7 @@ What is recorded for each declared question:
 | `choice` | `choice`, `confidence`, `verdict` |
 | `score` | `score`, `level`, `confidence`, `verdict` |
 
-Rules match recorded values by equality, so write rules against `verdict`, `choice` and `level`, and declare thresholds on any question a rule depends on. Numbers are recorded to four decimal places. Evidence is never recorded. Questions added at call time are not recorded.
+Write rules against `verdict`, `choice` and `level`. A pattern matches a recorded value by equality with a string, so a number such as a probability cannot be matched in a pattern; that is what thresholds and verdicts are for. `verdict` is recorded only for a question that declares a threshold, and a rule on the verdict of a question without one is rejected when the policy is checked. Numbers are recorded to four decimal places. Every temporal condition needs a `within` window, of at most 24 hours. Evidence is never recorded. Questions added at call time are not recorded.
 
 `tactus policy schema procedure.tac` prints each decision's action with its fields. Specifications can check the outcome with the policy steps, such as `Then the send_reply action should be denied by policy rule "send_only_after_a_passed_check"`. The full policy guide is [POLICY.md](POLICY.md).
 
@@ -391,6 +484,8 @@ A sandboxed procedure holds no provider key. A decision asked inside the contain
 | Situation | What happens |
 | --- | --- |
 | A mistake in the block or a question | `tactus validate` and `tactus run` report it before anything runs |
+| A mistake in a mock (a missing question, an undeclared option, 90 for 0.9) | `tactus test --mock` fails with a message naming the question and what it accepts |
+| A rule that names a field the decision does not record | `tactus policy validate` and the start of a run report it, listing the declared fields |
 | No key for the provider | The call fails with a message naming the variable |
 | The provider rejects the request | The call fails at once with the provider's status and message |
 | The provider cannot be reached or times out | Tactus tries three times, then the call fails |

@@ -812,6 +812,8 @@ The policy steps name a layer when it matters:
 
 The steps without a layer, such as `should be denied by policy rule "<rule id>"`, match a rule in either layer.
 
+The `tool call` steps look at tools an agent called. For a tool that procedure code calls directly, or for a decision, use the `action` form: `the <action> action should be denied by policy rule "<rule id>"`.
+
 ## When the policy is wrong
 
 The runtime checks the policy against the procedure's tools before anything runs. A syntax error, an unknown action or a type mismatch stops the run with Dogwood's diagnostic and the line inside the policy it points at, and no agent or tool executes. For example, a misspelled tool name:
