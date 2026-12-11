@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "20b93447-f091-40a5-b9e2-3dc146f8bd20",
+  "issue_id": "tcts-2ae0660d-99a1-4a77-8589-a06d0afd0cf0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:57.020Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Mocks and Specification steps for decisions",
+    "description": "**Scope:** `Mocks { triage = { returns = { wants_refund = 0.93, queue = \"billing\", urgency = \"high\" } } }` with short forms and full answer tables, `conditional` entries, thresholds applied to mocked values. Steps: `the decision \"X\" answers \"Q\" with V`, `the decision \"X\" should be asked exactly N time(s)`, `the answer \"Q\" of decision \"X\" should be \"V\"`. A mock naming an undeclared question or option fails the test.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

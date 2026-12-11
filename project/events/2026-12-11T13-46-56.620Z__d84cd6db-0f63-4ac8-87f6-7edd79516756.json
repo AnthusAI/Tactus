@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "d84cd6db-0f63-4ac8-87f6-7edd79516756",
+  "issue_id": "tcts-2c6f084c-c1d7-40ed-b539-d16071338001",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:56.620Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "One checkpoint per Decision call with replay",
+    "description": "**Scope:** each call is one checkpoint holding normalised answers, resolved model version and usage, never evidence. A resumed run returns saved answers without calling the provider. A split call is still one checkpoint. Covered on local storage and on the Lambda durable step path.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

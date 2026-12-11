@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "fa710d3b-5e98-4235-93ca-5285f7cd1a64",
+  "issue_id": "tcts-4079bd4b-9e75-47a2-b857-64548bba7738",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:47:03.201Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "OpenRouter as a third decision provider",
+    "description": "Follow-on. `provider = \"openrouter\"` using its Decisions endpoint, as the test that a third provider needs no language change.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

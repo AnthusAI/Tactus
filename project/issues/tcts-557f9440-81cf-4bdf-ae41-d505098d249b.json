@@ -1,0 +1,25 @@
+{
+  "id": "tcts-557f9440-81cf-4bdf-ae41-d505098d249b",
+  "title": "Docs: Programming Tactus chapter on decisions",
+  "description": "New chapter after 22-model-primitive. Additions to 02-the-tactus-dsl, 11-checkpointing, 15-bdd-reference, 17-multi-provider-config, 18-cost-and-performance, 26-policy, 29-reactive-agents. Repository: AnthusAI/Programming-Tactus.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:47:00.500906Z",
+  "updated_at": "2026-12-11T13:47:00.501248Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

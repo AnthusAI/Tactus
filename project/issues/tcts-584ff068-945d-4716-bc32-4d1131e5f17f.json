@@ -1,0 +1,25 @@
+{
+  "id": "tcts-584ff068-945d-4716-bc32-4d1131e5f17f",
+  "title": "Policy: each Decision is an action and its answers are history",
+  "description": "**Scope:** action `Tactus::Action::\"<decision name>\"` in groups `\"Decision\"` and `\"Model\"`, decided before the provider is contacted, with and without Docker. `context.input`: provider, model, question_count. The response event records, per declared question, probability/verdict, choice/confidence/verdict, or score/level/confidence/verdict. Evidence and run-time questions are not recorded. Denial raises PolicyDenied.\n\n**First step:** test whether Dogwood history patterns accept nested output fields (`output.safe_to_send.verdict`); flatten to `output.safe_to_send_verdict` if not. Update `tactus policy` action listing and explain output.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:46:57.427029Z",
+  "updated_at": "2026-12-11T13:46:57.427403Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

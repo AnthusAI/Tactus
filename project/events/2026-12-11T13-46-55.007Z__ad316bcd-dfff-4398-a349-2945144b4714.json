@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ad316bcd-dfff-4398-a349-2945144b4714",
+  "issue_id": "tcts-03c29b9b-90cb-4b5f-8565-99757c2b2182",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:55.007Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Decision block and question builders load and validate",
+    "description": "**Scope:** `triage = Decision { provider, model, questions = {...}, provider_options }` and `question.yes_no / choice / score / box` builders in the DSL, script mode included. Instructions accept template values. Options as a list or a name-to-description table (sent alphabetically). Levels as an ordered list, 2 to 10. Thresholds `yes_above`, `no_below`, `unsure_below`.\n\n**Load-time errors:** unknown question type, a question type the provider cannot answer (box on openai), bad thresholds, duplicate or empty options. `tactus validate` reports them.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

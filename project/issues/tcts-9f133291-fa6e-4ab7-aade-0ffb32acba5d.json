@@ -1,0 +1,25 @@
+{
+  "id": "tcts-9f133291-fa6e-4ab7-aade-0ffb32acba5d",
+  "title": "Docs: Learning Tactus chapter on decisions",
+  "description": "New chapter after 07a-models. Additions to 11-levers-of-control, 12-threat-modeling-and-guardrails, 12a-policy-rules, 15-behavior-specifications, 16-built-in-steps, 17b-short-run-agents. Repository: AnthusAI/Learning-Tactus.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:47:00.111015Z",
+  "updated_at": "2026-12-11T13:47:00.111295Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

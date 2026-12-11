@@ -1,0 +1,25 @@
+{
+  "id": "tcts-fe78d924-8686-42ad-a685-c44e024b7c65",
+  "title": "Verify decisions on durable Lambda and AgentCore",
+  "description": "Run one procedure that asks a decision, pauses for a person and resumes, on a Lambda durable function and on AgentCore. Confirm the saved answers are replayed and the provider is not called twice.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:46:58.619737Z",
+  "updated_at": "2026-12-11T13:46:58.620091Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

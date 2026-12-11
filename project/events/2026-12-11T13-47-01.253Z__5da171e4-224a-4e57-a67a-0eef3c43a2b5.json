@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "5da171e4-224a-4e57-a67a-0eef3c43a2b5",
+  "issue_id": "tcts-03d3888a-4a84-433d-ab4a-967e059ca8b8",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:47:01.253Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Docs: Tactus-examples decision examples",
+    "description": "New 02-classification examples on a decision model, a 07-policy example of a decision as a guard, an 08-reactive-agents example that routes events with a decision before waking an agent, and llms.txt. Repository: AnthusAI/Tactus-examples.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

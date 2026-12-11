@@ -1,0 +1,25 @@
+{
+  "id": "tcts-f305a0a7-af0c-4975-8aa3-2dda738d27ee",
+  "title": "Questions passed at call time and automatic splitting",
+  "description": "**Scope:** `triage(evidence, { questions = {...} })` adds run-time questions to declared ones. A call with more questions than the provider accepts (openai 400) is split into several requests and merged. Confirm with a real call that OpenAI answers questions independently before relying on the split.",
+  "type": "story",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:46:56.220718Z",
+  "updated_at": "2026-12-11T13:46:56.221521Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}
