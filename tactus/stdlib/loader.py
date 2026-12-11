@@ -237,9 +237,8 @@ class StdlibModuleLoader:
 
         return lua_table
 
-    @staticmethod
     def _library_policy_action_for(
-        module_name: Optional[str], function_name: str
+        self, module_name: Optional[str], function_name: str
     ) -> Optional[Callable[[list], Any]]:
         if module_name is None:
             return None
@@ -248,7 +247,7 @@ class StdlibModuleLoader:
         )
 
         return lambda python_arguments: procedure_code_action_for_library_call(
-            module_name, function_name, python_arguments
+            module_name, function_name, python_arguments, self.base_path
         )
 
     @staticmethod

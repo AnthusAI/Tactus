@@ -89,6 +89,43 @@ unless { context.input.path like "reports/*" };
 
 
 @pytest.mark.asyncio
+async def test_a_path_that_climbs_out_of_the_allowed_folder_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "reports").mkdir()
+    procedure_source = procedure_returning(
+        BASELINE + """
+@id("reports_folder_only")
+forbid (principal, action == Tactus::Action::"file.write", resource)
+unless { context.input.path like "reports/*" };
+""",
+        """
+        local file = require("tactus.io.file")
+        local library_refused, library_failure = pcall(function()
+            file.write("reports/../stray-from-library.txt", "text")
+        end)
+        local primitive_refused, primitive_failure = pcall(function()
+            File.write("reports/../stray-from-primitive.txt", "text")
+        end)
+        File.write("reports/./kept.txt", "text")
+        return { library = tostring(library_failure), primitive = tostring(primitive_failure) }
+        """,
+        ["library", "primitive"],
+    )
+    runtime, execution_result = await run_procedure(tmp_path, procedure_source)
+    assert execution_result["success"] is True, execution_result
+    assert "reports_folder_only" in execution_result["result"]["library"]
+    assert "reports_folder_only" in execution_result["result"]["primitive"]
+    assert not (tmp_path / "stray-from-library.txt").exists()
+    assert not (tmp_path / "stray-from-primitive.txt").exists()
+    assert (tmp_path / "reports" / "kept.txt").exists()
+    assert [decision.verdict for decision in decisions_for(runtime, "file.write")] == [
+        "deny",
+        "deny",
+        "allow",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_host_module_calls_are_host_actions_named_by_dotted_path(tmp_path):
     score_module = types.SimpleNamespace(info=lambda: "score info", delete=lambda: "deleted")
     procedure_source = procedure_returning(
