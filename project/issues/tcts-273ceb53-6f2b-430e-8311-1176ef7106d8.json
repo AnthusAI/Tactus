@@ -12,6 +12,13 @@
   "dependencies": [],
   "comments": [
     {
+      "id": "ef525eb9-af3d-4d1c-aae1-e6b7e6dfe457",
+      "author": "home",
+      "text": "Ryan agreed 11 December 2026 that Papyrus should adopt tactus.session for State and policy history across wakes once this story lands. That makes this story a prerequisite for the Papyrus adoption, which is filed in Papyrus.",
+      "created_at": "2026-12-11T22:02:26.351448Z",
+      "comment_type": "default"
+    },
+    {
       "id": "27550ad9-f014-4145-bf4e-231b1a5d6a0f",
       "author": "unknown",
       "text": "ShortRunHost part done on a branch: ProcedureSource (procedure id, version label, source text) per call, host may be created without a path; a paused run records the id, label and source hash in ProcedureMetadata.paused_procedure_source (file, DynamoDB and AgentCore Memory storages) and refuses different source with an error naming both versions unless accept_changed_procedure_version=True; a finished run clears it. Tests: tests/session/test_short_run_procedure_source.py (12). Docs: REACTIVE_AGENTS.md. Still to do for this story: the AgentCore runtime app and ProcedureInvocationHandler take a resolver for source instead of TACTUS_PROCEDURE_PATH.",
