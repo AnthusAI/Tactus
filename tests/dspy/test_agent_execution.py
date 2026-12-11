@@ -243,9 +243,12 @@ class TestToolExecution:
                 finally:
                     loop.close()
 
-        module = types.SimpleNamespace(apply=lambda: None)
-        monkeypatch.setitem(sys.modules, "nest_asyncio", module)
-        monkeypatch.setattr(asyncio, "get_event_loop", lambda: FakeLoop())
+        import tactus.dspy.agent as agent_module
+
+        monkeypatch.setattr(
+            agent_module, "nest_asyncio", types.SimpleNamespace(apply=lambda loop: None)
+        )
+        monkeypatch.setattr(asyncio, "get_running_loop", lambda: FakeLoop())
 
         assert agent._execute_tool("async", {"x": 2}) == 3
 
@@ -257,9 +260,8 @@ class TestToolExecution:
         toolset = DummyToolset({"async": tool})
         agent = _make_agent(monkeypatch, toolsets=[toolset])
 
-        _patch_import_for("nest_asyncio", monkeypatch, error=True)
         monkeypatch.setattr(
-            asyncio, "get_event_loop", lambda: (_ for _ in ()).throw(RuntimeError("no loop"))
+            asyncio, "get_running_loop", lambda: (_ for _ in ()).throw(RuntimeError("no loop"))
         )
 
         assert agent._execute_tool("async", {"x": 3}) == 6
@@ -283,7 +285,10 @@ class TestToolExecution:
                 finally:
                     loop.close()
 
-        monkeypatch.setattr(asyncio, "get_event_loop", lambda: FakeLoop())
+        import tactus.dspy.agent as agent_module
+
+        monkeypatch.setattr(agent_module, "nest_asyncio", None)
+        monkeypatch.setattr(asyncio, "get_running_loop", lambda: FakeLoop())
 
         assert agent._execute_tool("async", {"x": 1}) == 6
 
