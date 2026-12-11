@@ -65,8 +65,7 @@ class TypesafeSystemOneAdapter(DecisionProviderAdapter):
                 "model": model,
                 "state": self._state_for(evidence),
                 "questions": {
-                    question.name: self._provider_question_for(question)
-                    for question in questions
+                    question.name: self._provider_question_for(question) for question in questions
                 },
             },
             headers_besides_authorization=headers_besides_authorization,
@@ -147,9 +146,7 @@ class TypesafeSystemOneAdapter(DecisionProviderAdapter):
                     provider_answer["score"],
                     {
                         int(level_position): probability
-                        for level_position, probability in provider_answer[
-                            "probabilities"
-                        ].items()
+                        for level_position, probability in provider_answer["probabilities"].items()
                     },
                     provider_answer.get("confidence"),
                 )

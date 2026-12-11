@@ -46,6 +46,7 @@ def contains_a_question_already_reported_as_invalid(parsed_value: Any) -> bool:
         )
     return False
 
+
 logger = logging.getLogger(__name__)
 
 
@@ -1227,9 +1228,7 @@ class TactusDSLVisitor(LuaParserVisitor):
                 and function_name_tokens[0] == "question"
                 and function_name_tokens[1] in EVERY_QUESTION_TYPE
             ):
-                return self._parse_question_builder(
-                    function_name_tokens[1], function_call_context
-                )
+                return self._parse_question_builder(function_name_tokens[1], function_call_context)
 
             # field.string{required = true, ...}
             if len(function_name_tokens) >= 2 and function_name_tokens[0] == "field":

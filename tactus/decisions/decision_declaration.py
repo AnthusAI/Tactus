@@ -72,7 +72,7 @@ def decision_declaration_from_configuration(
     if not provider or not model:
         raise DecisionDeclarationError(
             f"Decision '{decision_name}' needs a provider and a model. Set them in the "
-            "block, such as provider = \"typesafe\", model = \"jev-1.14.0\", or set "
+            'block, such as provider = "typesafe", model = "jev-1.14.0", or set '
             "default_decision_provider and default_decision_model in the configuration."
         )
     if provider not in DECISION_PROVIDER_ADAPTERS:
@@ -82,9 +82,7 @@ def decision_declaration_from_configuration(
         )
     provider_adapter = DECISION_PROVIDER_ADAPTERS[provider]
 
-    questions = decision_questions_from_definitions(
-        decision_name, configuration.get("questions")
-    )
+    questions = decision_questions_from_definitions(decision_name, configuration.get("questions"))
     require_that_the_provider_can_answer(decision_name, provider_adapter, questions)
 
     provider_options = configuration.get("provider_options") or {}

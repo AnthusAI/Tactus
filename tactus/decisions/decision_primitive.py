@@ -141,9 +141,7 @@ class DecisionPrimitive:
         if self.resolve_template is None:
             return questions
         return tuple(
-            dataclasses.replace(
-                question, instructions=self.resolve_template(question.instructions)
-            )
+            dataclasses.replace(question, instructions=self.resolve_template(question.instructions))
             for question in questions
         )
 
@@ -368,6 +366,4 @@ class DecisionPrimitive:
                 )
             )
         except Exception as logging_failure:
-            logger.debug(
-                "Could not log the usage of decision %s: %s", self.name, logging_failure
-            )
+            logger.debug("Could not log the usage of decision %s: %s", self.name, logging_failure)

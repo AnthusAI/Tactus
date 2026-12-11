@@ -156,9 +156,7 @@ def complete_answer_from_mocked_value(
             confidence=1.0,
         )
 
-    raise DecisionAnswerError(
-        f"{where}: a box answer is a table with top, bottom, left and right"
-    )
+    raise DecisionAnswerError(f"{where}: a box answer is a table with top, bottom, left and right")
 
 
 def _complete_answer_from_mocked_fields(

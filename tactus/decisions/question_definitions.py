@@ -75,9 +75,7 @@ class DecisionQuestion:
     @property
     def declares_thresholds(self) -> bool:
         return (
-            self.yes_above is not None
-            or self.no_below is not None
-            or self.unsure_below is not None
+            self.yes_above is not None or self.no_below is not None or self.unsure_below is not None
         )
 
 
@@ -144,7 +142,7 @@ def decision_questions_from_definitions(
     if not isinstance(question_definitions, Mapping) or not question_definitions:
         raise DecisionDeclarationError(
             f"Decision '{decision_name}': 'questions' must be a table of named questions, "
-            "such as questions = { is_urgent = question.yes_no { \"...\" } }"
+            'such as questions = { is_urgent = question.yes_no { "..." } }'
         )
     return tuple(
         decision_question_from_definition(decision_name, question_name, question_definition)
@@ -160,7 +158,7 @@ def decision_question_from_definition(
     if not isinstance(question_name, str) or not question_name:
         raise DecisionDeclarationError(
             f"Decision '{decision_name}': every question needs a name, "
-            "such as is_urgent = question.yes_no { \"...\" }"
+            'such as is_urgent = question.yes_no { "..." }'
         )
     where = f"Decision '{decision_name}', question '{question_name}'"
     if (

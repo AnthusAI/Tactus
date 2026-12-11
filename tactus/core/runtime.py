@@ -4484,8 +4484,10 @@ class TactusRuntime:
             "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
             "resolve_decision_template": self._resolve_decision_template,
-            "_created_decisions": self.decision_primitives_by_name,
-            "decision_answers_given_by_the_scenario": self.decision_answers_given_by_the_scenario,
+            "_created_decisions": self.__dict__.setdefault("decision_primitives_by_name", {}),
+            "decision_answers_given_by_the_scenario": self.__dict__.setdefault(
+                "decision_answers_given_by_the_scenario", {}
+            ),
         }
 
         # Inject DSL stubs (pass tool_primitive, mock_manager, and runtime_context)

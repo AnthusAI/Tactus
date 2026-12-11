@@ -57,9 +57,7 @@ class DecisionProviderAdapter:
         answers_by_question_name: Mapping[str, Any],
     ) -> None:
         unanswered_question_names = [
-            question.name
-            for question in questions
-            if question.name not in answers_by_question_name
+            question.name for question in questions if question.name not in answers_by_question_name
         ]
         if unanswered_question_names:
             raise DecisionProviderError(

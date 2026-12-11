@@ -376,18 +376,16 @@ def step_decision_answers(context: Any, decision: str, question: str, value: str
 
 def step_decision_asked_exactly(context: Any, decision: str, n: str) -> None:
     ask_count = context.decision_ask_count(decision)
-    assert ask_count == int(n), (
-        f"Decision '{decision}' was asked {ask_count} times, expected exactly {int(n)}"
-    )
+    assert ask_count == int(
+        n
+    ), f"Decision '{decision}' was asked {ask_count} times, expected exactly {int(n)}"
 
 
 def step_decision_not_asked(context: Any, decision: str) -> None:
     step_decision_asked_exactly(context, decision, "0")
 
 
-def step_decision_answer_should_be(
-    context: Any, decision: str, question: str, value: str
-) -> None:
+def step_decision_answer_should_be(context: Any, decision: str, question: str, value: str) -> None:
     """
     Compare what a decision answered with an expected verdict, choice or level, or with
     an expected probability or score when the expected value is a number.
