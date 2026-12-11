@@ -2734,12 +2734,15 @@ def ide(
         # Start without opening browser
         tactus ide --no-browser
     """
+    import secrets
     import socket
     import subprocess
     import threading
     import time
     import webbrowser
     from tactus.ide import create_app
+
+    launch_token = os.environ.get("TACTUS_IDE_TOKEN") or secrets.token_urlsafe(32)
 
     setup_logging(verbose)
 
@@ -2811,7 +2814,11 @@ def ide(
 
     # Start backend server (which also serves frontend) in thread
     def run_backend():
-        app = create_app(initial_workspace=initial_workspace, frontend_dist_dir=dist_dir)
+        app = create_app(
+            initial_workspace=initial_workspace,
+            frontend_dist_dir=dist_dir,
+            auth_token=launch_token,
+        )
         app.run(host="127.0.0.1", port=backend_port, debug=False, threaded=True, use_reloader=False)
 
     backend_thread = threading.Thread(target=run_backend, daemon=True)
@@ -2822,7 +2829,7 @@ def ide(
     time.sleep(1)
 
     # Open browser
-    ide_url = f"http://localhost:{backend_port}"
+    ide_url = f"http://localhost:{backend_port}/?token={launch_token}"
     if not no_browser:
         console.print(f"\n[cyan]Opening browser to {ide_url}[/cyan]")
         webbrowser.open(ide_url)

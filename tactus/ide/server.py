@@ -4,6 +4,8 @@ Tactus IDE Backend Server.
 Provides HTTP-based LSP server for the Tactus IDE.
 """
 
+import hmac
+import secrets
 import json
 import logging
 import os
@@ -14,7 +16,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from flask import Flask, request, jsonify, Response, stream_with_context, send_from_directory
+from flask import Flask, request, jsonify, Response, stream_with_context, send_from_directory, redirect
 from flask_cors import CORS
 from typing import Any, Optional
 from werkzeug.utils import safe_join
@@ -28,6 +30,9 @@ BAD_REQUEST_MESSAGE = "Invalid request"
 
 # Workspace state
 WORKSPACE_ROOT = None
+LAUNCH_WORKSPACE_ROOT = None
+LAUNCH_TOKEN_ENVIRONMENT_VARIABLE = "TACTUS_IDE_TOKEN"
+LAUNCH_TOKEN_COOKIE_NAME = "tactus_ide_token"
 _SAFE_STORAGE_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 
 # Global cache clearing function - set by create_app()
@@ -217,6 +222,29 @@ def _resolve_workspace_root(root: str) -> Path:
     return Path(root).expanduser().resolve()
 
 
+def _workspace_is_within_launch_workspace(candidate: Path) -> bool:
+    if os.environ.get("TACTUS_IDE_ALLOW_WORKSPACE_ANYWHERE"):
+        return True
+    if not LAUNCH_WORKSPACE_ROOT:
+        return False
+    launch_root = Path(LAUNCH_WORKSPACE_ROOT).resolve()
+    return candidate == launch_root or launch_root in candidate.parents
+
+
+def _request_presents_token(expected_token: str) -> bool:
+    presented_values = []
+    authorization_header = request.headers.get("Authorization", "")
+    if authorization_header.lower().startswith("bearer "):
+        presented_values.append(authorization_header[7:].strip())
+    presented_values.append(request.headers.get("X-Tactus-IDE-Token", ""))
+    presented_values.append(request.args.get("token", ""))
+    presented_values.append(request.cookies.get(LAUNCH_TOKEN_COOKIE_NAME, ""))
+    expected_bytes = expected_token.encode()
+    return any(
+        value and hmac.compare_digest(value.encode(), expected_bytes) for value in presented_values
+    )
+
+
 def _validate_storage_identifier(identifier: str, field_name: str) -> str:
     """Validate URL-derived identifiers used in storage file paths."""
     if not identifier or not _SAFE_STORAGE_ID.fullmatch(identifier):
@@ -251,14 +279,23 @@ def _is_local_origin(origin: str) -> bool:
     return host_name in LOCAL_HOST_NAMES or host_name in _extra_allowed_host_names()
 
 
-def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optional[str] = None):
+def create_app(
+    initial_workspace: Optional[str] = None,
+    frontend_dist_dir: Optional[str] = None,
+    auth_token: Optional[str] = None,
+):
     """Create and configure the Flask app.
 
     Args:
         initial_workspace: Initial workspace directory. If not provided, uses current directory.
         frontend_dist_dir: Path to frontend dist directory. If provided, serves frontend from Flask.
+        auth_token: Per-launch bearer token required on every /api/ route. Defaults to the
+            TACTUS_IDE_TOKEN environment variable, or a freshly generated random token.
+
+    The backend is single-user: the workspace and chat assistant are process-global and the
+    launch token binds the server to the user who started it.
     """
-    global WORKSPACE_ROOT
+    global WORKSPACE_ROOT, LAUNCH_WORKSPACE_ROOT
 
     # Configure Flask to serve frontend static files if provided
     if frontend_dist_dir:
@@ -267,6 +304,10 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
         app = Flask(__name__)
     CORS(app, origins=[r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"])
 
+    app.config["TACTUS_IDE_TOKEN"] = (
+        auth_token or os.environ.get(LAUNCH_TOKEN_ENVIRONMENT_VARIABLE) or secrets.token_urlsafe(32)
+    )
+
     @app.before_request
     def refuse_requests_that_did_not_come_from_this_machine_s_pages():
         if not _is_local_host_header(request.host):
@@ -274,11 +315,37 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
         presented_origin = request.headers.get("Origin")
         if presented_origin is not None and not _is_local_origin(presented_origin):
             return jsonify({"error": "Forbidden origin"}), 403
+        if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+            return jsonify({"error": "Forbidden cross-site request"}), 403
+        if request.method == "OPTIONS" or request.path == "/health":
+            return None
+        launch_token = app.config["TACTUS_IDE_TOKEN"]
+        if request.path.startswith("/api/"):
+            if not _request_presents_token(launch_token):
+                return jsonify({"error": "Unauthorized"}), 401
+            return _refuse_unsafe_storage_identifiers()
+        return None
+
+    def _refuse_unsafe_storage_identifiers():
+        if not (
+            request.path.startswith("/api/traces/") or request.path.startswith("/api/procedures/")
+        ):
+            return None
+        candidate_values = [request.args.get("procedure")]
+        for view_argument_name in ("run_id", "procedure_id"):
+            candidate_values.append((request.view_args or {}).get(view_argument_name))
+        for candidate in candidate_values:
+            if candidate is not None:
+                try:
+                    _validate_storage_identifier(candidate, "identifier")
+                except ValueError:
+                    return jsonify({"error": "Invalid identifier"}), 400
         return None
 
     # Set initial workspace if provided
     if initial_workspace:
         WORKSPACE_ROOT = str(Path(initial_workspace).resolve())
+    LAUNCH_WORKSPACE_ROOT = WORKSPACE_ROOT or str(Path.cwd().resolve())
 
     # Initialize LSP server
     lsp_server = LSPServer()
@@ -340,6 +407,9 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
 
                 if not root_path.is_dir():
                     return jsonify({"error": f"Path is not a directory: {root}"}), 400
+
+                if not _workspace_is_within_launch_workspace(root_path):
+                    return jsonify({"error": "Workspace is outside the launch workspace"}), 403
 
                 # Set workspace root for request-scoped path resolution.
                 WORKSPACE_ROOT = str(root_path)
@@ -2657,22 +2727,41 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
 
     if frontend_dist_dir:
 
+        def serve_index_to_authenticated_launcher():
+            launch_token = app.config["TACTUS_IDE_TOKEN"]
+            presented_query_token = request.args.get("token", "")
+            if presented_query_token and hmac.compare_digest(
+                presented_query_token.encode(), launch_token.encode()
+            ):
+                response = redirect(request.path)
+                response.set_cookie(
+                    LAUNCH_TOKEN_COOKIE_NAME,
+                    launch_token,
+                    httponly=True,
+                    samesite="Strict",
+                    path="/",
+                )
+                return response
+            presented_cookie = request.cookies.get(LAUNCH_TOKEN_COOKIE_NAME, "")
+            if presented_cookie and hmac.compare_digest(
+                presented_cookie.encode(), launch_token.encode()
+            ):
+                return app.send_static_file("index.html")
+            return Response("Launch token required", status=401, mimetype="text/plain")
+
         @app.route("/")
         def serve_frontend():
-            """Serve the frontend index.html."""
-            return app.send_static_file("index.html")
+            """Serve the frontend index.html to a client holding the launch token."""
+            return serve_index_to_authenticated_launcher()
 
         @app.route("/<path:path>")
         def serve_static_or_frontend(path):
             """Serve static files or index.html for client-side routing."""
-            # If the file exists, serve it
             file_path = safe_join(frontend_dist_dir, path)
             if file_path and Path(file_path).is_file():
                 return send_from_directory(frontend_dist_dir, path)
-            # Otherwise, serve index.html for client-side routing (unless it's an API call)
             if not path.startswith("api/"):
-                return app.send_static_file("index.html")
-            # For API calls that don't match any route, return 404
+                return serve_index_to_authenticated_launcher()
             return jsonify({"error": "Not found"}), 404
 
     return app
