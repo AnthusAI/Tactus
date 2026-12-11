@@ -201,13 +201,14 @@ class FilePrimitive:
         from tactus.reactive.rule_condition_guard import refuse_while_evaluating_rule_condition
 
         refuse_while_evaluating_rule_condition(f"File access ({action_name})")
+        from tactus.policy.file_action_paths import path_as_policy_sees_it
         from tactus.policy.procedure_code_policy import run_under_the_current_procedure_policy
         from tactus.policy.vocabulary import FILE_ACTION_GROUP
 
         return run_under_the_current_procedure_policy(
             action_name=action_name,
             action_group=FILE_ACTION_GROUP,
-            input_arguments={"path": str(path)},
+            input_arguments={"path": path_as_policy_sees_it(str(path), self.base_path)},
             perform_action=perform_action,
         )
 

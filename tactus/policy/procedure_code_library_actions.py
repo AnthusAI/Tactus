@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence
 
+from tactus.policy.file_action_paths import path_as_policy_sees_it
 from tactus.policy.vocabulary import (
     FILE_ACTION_GROUP,
     FILE_READ_ACTION,
@@ -20,7 +21,8 @@ from tactus.policy.vocabulary import (
     WEB_ACTION_GROUP,
 )
 
-FILE_READING_FUNCTION_NAMES = frozenset({"read", "exists", "list_dir", "glob"})
+FILE_READING_FUNCTION_NAMES = frozenset({"read", "exists", "list_dir", "glob", "sheets", "list"})
+FUNCTION_NAMES_THAT_TOUCH_NO_FILE = frozenset({"encode", "decode"})
 FILE_WRITING_FUNCTION_NAMES = frozenset({"write"})
 WEB_ACTIONS_BY_FUNCTION_NAME = {
     "search": "web.search",
@@ -38,7 +40,7 @@ class ProcedureCodeAction:
 
 
 def file_action_for_io_call(
-    function_name: str, python_arguments: Sequence[Any]
+    function_name: str, python_arguments: Sequence[Any], base_directory: str
 ) -> Optional[ProcedureCodeAction]:
     if function_name in FILE_READING_FUNCTION_NAMES:
         action_name = FILE_READ_ACTION
@@ -46,7 +48,8 @@ def file_action_for_io_call(
         action_name = FILE_WRITE_ACTION
     else:
         return None
-    path = str(python_arguments[0]) if python_arguments else ""
+    requested_path = str(python_arguments[0]) if python_arguments else ""
+    path = path_as_policy_sees_it(requested_path, base_directory)
     return ProcedureCodeAction(action_name, FILE_ACTION_GROUP, {"path": path})
 
 
@@ -70,10 +73,13 @@ def web_action_for_web_call(
 
 
 def procedure_code_action_for_library_call(
-    module_name: str, function_name: str, python_arguments: Sequence[Any]
+    module_name: str,
+    function_name: str,
+    python_arguments: Sequence[Any],
+    base_directory: str,
 ) -> Optional[ProcedureCodeAction]:
     if module_name.startswith("tactus.io."):
-        return file_action_for_io_call(function_name, python_arguments)
+        return file_action_for_io_call(function_name, python_arguments, base_directory)
     if module_name == "tactus.web" or module_name.startswith("tactus.web."):
         return web_action_for_web_call(function_name, python_arguments)
     return None

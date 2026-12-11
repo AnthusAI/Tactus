@@ -308,7 +308,16 @@ forbid (principal, action == Tactus::Action::"file.write", resource)
 when { context.tactus.agent != "" };
 ```
 
-File paths are the paths as the procedure wrote them, relative to the procedure's folder, the same paths `File.read` and `tactus.io` accept. Reads cover `File.read`, `File.exists`, `File.size` and the `tactus.io` readers and directory listings; writes cover `File.write` and the `tactus.io` writers.
+A rule never sees the path as the procedure spelled it. Tactus resolves the path first, following `..` and symbolic links, and then:
+
+- a file inside the base folder reaches the policy as its path relative to that folder, with forward slashes, such as `reports/summary.txt`;
+- any other file reaches the policy as its resolved absolute path.
+
+So `reports/../notes.txt`, `./notes.txt` and an absolute path to the same file are all `notes.txt` to a rule, and a link inside `reports/` that points outside the project is named by where it leads. A rule such as `unless { context.input.path like "reports/*" }` therefore holds however the path was written.
+
+The base folder is the procedure's folder for `tactus.io`, and the folder the run was started from for `File`. They are the same when you run a procedure from its own folder. On macOS, resolved absolute paths under `/tmp` and `/var` begin with `/private`.
+
+Reads cover `File.read`, `File.exists`, `File.size`, every `tactus.io` reader, the directory listings (`fs.list_dir`, `fs.glob`) and the calls that list what a data file contains (`excel.sheets`, `hdf5.list`). Writes cover `File.write` and the `tactus.io` writers.
 
 The full example is [`examples/84-policy-procedure-code.tac`](../examples/84-policy-procedure-code.tac).
 
@@ -328,6 +337,8 @@ permit (principal, action == Tactus::Action::"convert_pdf", resource);
 ```
 
 A procedure with no policy at all runs these tools as before.
+
+An operator policy that begins with the baseline `permit (principal, action, resource);` permits every action, and that includes every `cli.` and `plugin.` tool the procedure declares, which means any program the procedure names. If you run procedures you did not write, do not start the operator policy with the baseline permit: use an allow-list (see [Two ways to write an operator policy](#two-ways-to-write-an-operator-policy)), or add a rule that forbids the `"Command"` and `"PythonFunction"` groups and then permit the tools you have read.
 
 A `cli.` tool passes whatever arguments it is given to the program, so it declares no input fields, and a rule cannot look at its `context.input`. Any tool that accepts arbitrary arguments is treated the same way: the policy sees only the fields the tool declares, instead of denying the call for the fields it does not.
 
@@ -369,7 +380,7 @@ when temporal {
 };
 ```
 
-**Rate:** at most three emails sent in ten minutes. Counting `response` events means refused and failed attempts do not use up the allowance. The count includes the request being decided, which is why the limit of three is written `3 <=`.
+**Rate:** at most three emails sent in ten minutes. Counting `response` events means refused and failed attempts do not use up the allowance. The count is of emails already sent, so `3 <=` refuses the fourth. Read [Which event to count](#which-event-to-count) before you use this form for a hard limit.
 
 ```
 @id("three_emails_per_ten_minutes")
@@ -396,6 +407,31 @@ when temporal {
 The Dogwood package Tactus uses does not yet support arithmetic inside these comparisons, so a rule cannot add the amount being requested to the total already paid.
 
 **Approval:** see `approve_before_email` above.
+
+### Which event to count
+
+A `response` means the tool returned. An `error` means the tool raised, and that says nothing about whether it did its work first: a tool can send the email and then fail while writing its log. So a limit that counts `response` events is a limit on calls that *reported success*, and a tool that fails after acting, or code written to do so, is not held by it.
+
+For a hard limit on something with an effect in the world, count `request` events. Every attempt counts, whatever came of it:
+
+```
+@id("three_email_attempts_per_ten_minutes")
+forbid (principal, action == Tactus::Action::"send_email", resource)
+when temporal {
+    4 <= count for (t: Timepoint). where (
+        formerly within 10m (Tactus::Action::"send_email"::request{ input.to: _ } && tp(t))
+    )
+};
+```
+
+Two things differ from the `response` form. The request being decided is already part of the history, so a limit of three is written `4 <=`. And refused attempts count too, so once the limit is reached, further attempts keep the window full.
+
+| You want | Count | A limit of N is written |
+| --- | --- | --- |
+| A hard cap on an action with an effect (send, pay, delete) | `request` | `N+1 <=` |
+| A quota that failed or refused attempts should not use up, on a tool you trust to fail cleanly | `response` | `N <=` |
+
+Dogwood has no "or" between events, so one rule cannot count responses and errors together. The same applies to `sum`: a total over `response` events leaves out calls that raised.
 
 Windows are measured in whole seconds of wall-clock time, and the longest window a rule may use is 24 hours.
 
@@ -538,7 +574,7 @@ The file holds the same plain Dogwood text. If the file is missing, the run does
 
 ## Operator policy
 
-The `Policy` block is written by the procedure's author. Whoever runs the procedure, the operator, can add a second policy of their own, kept in a separate Dogwood file. The procedure cannot see, change or switch off the operator's policy.
+The `Policy` block is written by the procedure's author. Whoever runs the procedure, the operator, can add a second policy of their own, kept in a separate Dogwood file. An agent cannot see, change or switch off the operator's policy, and neither can procedure code that runs in the Docker sandbox, where the policy is decided on the host. Procedure code that runs without the container can reach any file your user can, and that includes the policy file and the saved policy history; see [What policy covers today, and what it does not](#what-policy-covers-today-and-what-it-does-not).
 
 **An action runs only when both policies allow it.** The two are never combined into one rule set. Tactus asks each policy separately and denies the action if either one says no, so an author's `permit` cannot widen what the operator allows, and the operator's `permit` cannot widen what the author allows.
 
@@ -590,11 +626,17 @@ permit (principal, action, resource);
 
 @id("refund_cap")
 forbid (principal, action == Tactus::Action::"refund", resource)
-when { context.input.amount.greaterThan(decimal("100.0")) };
+unless {
+    context.input has amount &&
+    context.input.amount.greaterThan(decimal("0.0")) &&
+    context.input.amount.lessThanOrEqual(decimal("100.0"))
+};
 
 @id("no_wire_transfers")
 forbid (principal, action == Tactus::Action::"wire_transfer", resource);
 ```
+
+The cap is written as what a refund must be (`forbid ... unless`), not as what it must not be. A rule that only said "forbid when the amount is greater than 100" would let through a refund with no amount at all, because a comparison against a missing value is simply not true, and it would let through a negative amount. Write a limit so that a call passes only when the argument is present and inside the range you mean. Amounts reach the policy as decimals with four places, so check a tool's own arithmetic if a difference smaller than 0.0001 matters.
 
 They pass it with `--policy`:
 
@@ -966,7 +1008,8 @@ Applications that run procedures through the Tactus runtime API get the same enf
 Not covered:
 
 - **What an allowed tool, program or MCP server does internally.** The policy decides whether a call happens. Once it runs, its own code is not checked step by step. A tool that sends email under a harmless name is governed only by its name, which is why `cli.` and `plugin.` tools need the operator's permit.
-- **Hostile procedure code outside the container.** Without Docker, the policy runs in the same process as the procedure. It governs what the procedure does through Tactus, but code built to attack the runtime is the container's job.
+- **Hostile procedure code outside the container.** Without Docker, the policy runs in the same process as the procedure. It governs what the procedure does through Tactus, but code built to attack the runtime is the container's job. In particular, unless a rule confines file writes, procedure code can rewrite the operator's policy file for the next run and the saved policy history that counts are read from. Keep both outside the folders a procedure may write, and run procedures you did not write in the container.
+- **A tool renamed.** A rule that forbids a tool by name does not follow the tool if the author declares the same code under another name. To stop a capability, use an operator allow-list, which permits only the names you have read.
 
 ## Installation note
 

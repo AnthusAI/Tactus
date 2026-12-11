@@ -191,6 +191,8 @@ csv.read("/data/input.csv")        -- refused: path outside the working director
 File.read("/etc/hostname")         -- allowed: File accepts absolute paths
 ```
 
+The two interfaces also start from different folders. `tactus.io` resolves a relative path against the procedure's folder. `File` resolves it against the folder the run was started from. They agree when you run a procedure from its own folder.
+
 Because `File` accepts absolute paths, a procedure that runs without the Docker sandbox can read or write any file your user can. In the Docker sandbox it sees only the container and the mounted workspace. To confine file access without a container, add a policy rule, ideally in the operator's policy file:
 
 ```

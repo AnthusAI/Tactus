@@ -3,16 +3,24 @@
   "title": "Fix the findings from red-team exercises 1 to 3",
   "description": "The 2026-12-10 run found that the policy engine and the Lua sandbox held, and that rules written the way our examples and docs show can be sidestepped: through arguments a rule does not constrain, through how actions are counted, through how file paths are compared, and through a few file reads that are not decided. Details are held privately by the maintainers because the repository is public. Fix each, add a regression spec for each, correct the examples and policy docs, then publish the details in the threat model.",
   "type": "bug",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1f78bce6-3a14-403b-a50f-0656c73c745b",
+      "author": "unknown",
+      "text": "First fixes in a PR from claude/project-thread-5wg0z6: resolved paths for file rules, excel.sheets and hdf5.list decided as reads, example refund cap rewritten as an allowed range, POLICY.md section on which event to count. Still open: policy file and history writable by procedure code without the container (R1), File and tactus.io base folders differ, require reaching internal stdlib modules, a Python callable left in Lua globals.",
+      "created_at": "2026-12-11T00:27:06.692057Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T22:59:16.084167Z",
-  "updated_at": "2026-12-10T22:59:16.085302Z",
+  "updated_at": "2026-12-11T00:27:06.701394Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
