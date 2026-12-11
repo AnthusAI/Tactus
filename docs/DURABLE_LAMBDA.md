@@ -192,11 +192,12 @@ A callback id is used for exactly one idle wait and is never reused. The first s
 | `TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO` | `"true"` if that queue is FIFO. Message id becomes the deduplication id and the channel the message group. |
 | `TACTUS_APPROVAL_HANDLER` | Optional, as for the one-shot entry point. |
 | `TACTUS_OPERATOR_POLICY_PATH` | Optional. An operator policy (`.dw`) packaged with the function, relative to `LAMBDA_TASK_ROOT`. |
+| `TACTUS_REACTIVE_POLICY_HISTORY_ACROSS_EXECUTIONS` | Optional, `"true"` by default: a new execution on the inbox counts what earlier executions did (see "Policy history across executions" below). `"false"` starts each execution's history empty. |
 | `OPENAI_API_KEY` (or your provider's variable) | Needed when a handler calls an agent. The example event-driven stack does not set it; resolve it from Secrets Manager as the durable stack does with `openai_secret_id`. |
 
 The function handler is `tactus.adapters.aws_durable.reactive_lambda_handler.handler`. The invocation event is ignored. The execution role needs `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` and `Query` on the table, `sqs:SendMessage` on the outbound queue, and the durable execution permissions. The forwarder role needs the same table permissions and `lambda:SendDurableExecutionCallbackSuccess`.
 
-**DynamoDB table.** Partition key `inbox_id` (string), sort key `record_key` (string), on-demand billing, and a time-to-live on the attribute `expires_at` (dedupe markers expire after 30 days). Records, by `record_key` prefix: `event#`, `dedupe#`, `archive#`, `wake#current`, `cursor#`, `control#stop`, `outbound#`, `outbound_id#`, `outbound_last#`, `outbound_archive#` and `counter#`. Floating-point values are stored as text. The full list is in the module docstring of `reactive_dynamodb_store.py`. Channel names must not contain `#`.
+**DynamoDB table.** Partition key `inbox_id` (string), sort key `record_key` (string), on-demand billing, and a time-to-live on the attribute `expires_at` (dedupe markers expire after 30 days). Records, by `record_key` prefix: `event#`, `dedupe#`, `archive#`, `wake#current`, `cursor#`, `control#stop`, `policy_history#carried`, `outbound#`, `outbound_id#`, `outbound_last#`, `outbound_archive#` and `counter#`. Floating-point values are stored as text. The full list is in the module docstring of `reactive_dynamodb_store.py`. Channel names must not contain `#`.
 
 **Outbound message.** The SQS message body is the `Outbox.send` table as JSON (`channel`, `id`, `to`, `body`, plus any extra fields). Message attributes `channel` and `message_id` are set.
 
@@ -212,6 +213,8 @@ tactus durable outbox --table <table> --inbox-id <inbox id> --region us-east-2 -
 ```
 
 `status` says whether the execution is idle, how many events and outbound messages wait, and whether a stop is pending. `outbox` lists settled messages, and with `--denied` only the ones a policy denied, each with its `denying_rule_id`. The stop flag stays in the store, so call `store.clear_stop_request()` (or delete the `control#stop` item) before starting a new execution on the same inbox. The execution finishes the handler in flight, then returns a summary with `handled_event_count`, `unmatched_event_count`, `failed_handler_count`, `fired_timer_count`, `fired_silence_count`, `denied_timer_fire_count` and `stopped`.
+
+**Policy history across executions.** A stop, `clear-stop` and a new start begin a new durable execution on the same inbox. The inbox keeps the policy history in its `policy_history#carried` item, and the new execution restores it before its policy is installed, so a rule over the history counts what earlier executions did: stopping and restarting does not reset "at most three outbound messages a day". The new execution may run under a new policy (that is what a redeploy is for); its rules decide over the carried events. Only events inside the policy's longest `within` window are kept, up to about 180 KB; when more would be needed, the oldest are dropped and a `[POLICY] Policy warning` is logged. To start each execution with an empty history instead, set `TACTUS_REACTIVE_POLICY_HISTORY_ACROSS_EXECUTIONS=false` (or pass `carry_policy_history_across_executions=False` to `create_reactive_durable_handler`).
 
 ### What is saved where
 

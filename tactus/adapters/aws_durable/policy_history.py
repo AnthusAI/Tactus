@@ -139,9 +139,17 @@ class DurablePolicyHistoryStorage(MemoryStorage):
 class DurablePolicyHistory:
     """Policy history of one durable invocation, tied to its runtime and storage."""
 
-    def __init__(self, scope: DurableContextScope, runtime: TactusRuntime):
+    def __init__(
+        self,
+        scope: DurableContextScope,
+        runtime: TactusRuntime,
+        on_policy_events_recorded: Optional[
+            Callable[[TactusRuntime, "DurablePolicyHistoryStorage"], None]
+        ] = None,
+    ):
         self.runtime = runtime
         self.storage = DurablePolicyHistoryStorage(scope, runtime)
+        self._on_policy_events_recorded = on_policy_events_recorded
 
     @contextlib.contextmanager
     def delta_recorder(self) -> Iterator[List[RecordedPolicyRecord]]:
@@ -190,6 +198,9 @@ class DurablePolicyHistory:
                 if policy_record.get("record_type")
                 in (POLICY_EVENT_RECORD_TYPE, POLICY_FINGERPRINTS_RECORD_TYPE)
             ]
+            if event_records and self._on_policy_events_recorded is not None:
+                # Runs inside the step body, so only when the step really runs, never on replay.
+                self._on_policy_events_recorded(self.runtime, self.storage)
             if not event_records and policy_denial is None:
                 return checkpoint_result
             saved_result: Dict[str, Any] = {
@@ -266,11 +277,19 @@ def policy_history_runtime_configurator(
     next_runtime_configurator: Optional[
         Callable[[TactusRuntime, DurableContextScope], None]
     ] = None,
+    on_policy_events_recorded: Optional[
+        Callable[[TactusRuntime, DurablePolicyHistoryStorage], None]
+    ] = None,
 ) -> Callable[[TactusRuntime, DurableContextScope], None]:
-    """Build a runtime configurator that keeps Dogwood policy history in the durable execution."""
+    """Build a runtime configurator that keeps Dogwood policy history in the durable execution.
+
+    `on_policy_events_recorded` is called after each checkpoint that recorded policy events,
+    inside the checkpoint's step, so that a host can also keep the history outside the
+    execution (a reactive inbox carries it over to its next execution).
+    """
 
     def configure_runtime(runtime: TactusRuntime, scope: DurableContextScope) -> None:
-        policy_history = DurablePolicyHistory(scope, runtime)
+        policy_history = DurablePolicyHistory(scope, runtime, on_policy_events_recorded)
         runtime.storage_backend = policy_history.storage
 
         def create_execution_context(**base_context_arguments: Any) -> DurableExecutionContext:

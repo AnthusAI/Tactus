@@ -9,6 +9,8 @@ Point the function handler at tactus.session.lambda_handler.handler and set:
   TACTUS_CLOCK_INPUT_NAME   optional, default now_epoch: the procedure input that receives
                             the current time in seconds when the event does not carry one.
                             Set it to an empty string to turn that off.
+  TACTUS_RETRY_DELAY_SECONDS optional, default 30: how soon SQS redelivers a message that
+                            failed, instead of after the queue's whole visibility timeout.
 
 This is an ordinary Lambda function, not a durable function. It is fed by an SQS FIFO queue
 whose MessageGroupId is the session id, which makes each session handle one event at a time.
@@ -17,6 +19,13 @@ On a failure the response lists the failed message and every later message in th
 SQS redelivers them in order and, after the queue's retry limit, moves them to its dead-letter
 queue. A redelivered event runs again, so the
 procedure must ignore an event id it has handled, as examples/87 does.
+
+A failed message is made visible again after TACTUS_RETRY_DELAY_SECONDS rather than after the
+queue's visibility timeout, which must cover a whole run and so is long. While a FIFO message
+waits, its whole session waits behind it. This matters most during a redeploy: for a few
+seconds an instance can run with the new configuration and the old code (or the reverse), fail
+before any procedure runs, and then hold the session for the full timeout. A handler that
+cannot be built at all fails the same way, so it gets the same short delay.
 """
 
 import json
@@ -33,6 +42,8 @@ from tactus.session.short_run_host import ShortRunHost
 PROCEDURE_PATH_ENVIRONMENT_VARIABLE = "TACTUS_PROCEDURE_PATH"
 SESSION_TABLE_ENVIRONMENT_VARIABLE = "TACTUS_SESSION_TABLE"
 CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
+RETRY_DELAY_ENVIRONMENT_VARIABLE = "TACTUS_RETRY_DELAY_SECONDS"
+DEFAULT_RETRY_DELAY_SECONDS = 30
 DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
 LAMBDA_TASK_ROOT_ENVIRONMENT_VARIABLE = "LAMBDA_TASK_ROOT"
 MODEL_KEY_SECRET_ENVIRONMENT_VARIABLE = "TACTUS_MODEL_KEY_SECRET_ID"
@@ -60,6 +71,61 @@ def resolve_procedure_path(environment: Mapping[str, str]) -> Path:
     return candidate_path
 
 
+def queue_url_of_event_source(event_source_arn: str) -> Optional[str]:
+    """https://sqs.<region>.amazonaws.com/<account>/<name> for arn:aws:sqs:<region>:<account>:<name>."""
+    arn_parts = (event_source_arn or "").split(":")
+    if len(arn_parts) != 6 or arn_parts[2] != "sqs":
+        return None
+    _, partition, _, region, account, queue_name = arn_parts
+    domain = "amazonaws.com.cn" if partition == "aws-cn" else "amazonaws.com"
+    return f"https://sqs.{region}.{domain}/{account}/{queue_name}"
+
+
+def retry_delay_seconds_from(environment: Mapping[str, str]) -> int:
+    configured_delay = environment.get(RETRY_DELAY_ENVIRONMENT_VARIABLE)
+    if configured_delay in (None, ""):
+        return DEFAULT_RETRY_DELAY_SECONDS
+    try:
+        return max(0, min(int(configured_delay), 12 * 3600))
+    except ValueError:
+        logger.warning(
+            "%s=%r is not a whole number of seconds; using %d",
+            RETRY_DELAY_ENVIRONMENT_VARIABLE,
+            configured_delay,
+            DEFAULT_RETRY_DELAY_SECONDS,
+        )
+        return DEFAULT_RETRY_DELAY_SECONDS
+
+
+def make_records_visible_again_soon(
+    sqs_records: list, retry_delay_seconds: int, sqs_client: Any = None
+) -> None:
+    """Shorten the wait before SQS redelivers these records. Best effort: on any error the
+    records keep the queue's visibility timeout, as before."""
+    for record in sqs_records:
+        queue_url = queue_url_of_event_source(record.get("eventSourceARN", ""))
+        receipt_handle = record.get("receiptHandle")
+        if queue_url is None or not receipt_handle:
+            continue
+        try:
+            if sqs_client is None:
+                import boto3
+
+                sqs_client = boto3.client("sqs")
+            sqs_client.change_message_visibility(
+                QueueUrl=queue_url,
+                ReceiptHandle=receipt_handle,
+                VisibilityTimeout=retry_delay_seconds,
+            )
+        except Exception:
+            logger.warning(
+                "Could not shorten the redelivery delay of message %s; it waits for the "
+                "queue's visibility timeout",
+                record.get("messageId"),
+                exc_info=True,
+            )
+
+
 def open_session_table(table_name: str) -> Any:
     import boto3
 
@@ -71,6 +137,8 @@ def build_handler(
     session_table: Any,
     clock_input_name: Optional[str] = DEFAULT_CLOCK_INPUT_NAME,
     clock: Callable[[], float] = time.time,
+    retry_delay_seconds: Optional[int] = DEFAULT_RETRY_DELAY_SECONDS,
+    sqs_client: Any = None,
     **host_options: Any,
 ) -> Callable[[Any, Any], Dict[str, Any]]:
     short_run_host = ShortRunHost(
@@ -102,6 +170,10 @@ def build_handler(
                 handled_cleanly = False
             if not handled_cleanly:
                 unhandled_records = sqs_records[record_index:]
+                if retry_delay_seconds is not None:
+                    make_records_visible_again_soon(
+                        unhandled_records, retry_delay_seconds, sqs_client
+                    )
                 return {
                     "batchItemFailures": [
                         {"itemIdentifier": unhandled["messageId"]}
@@ -131,6 +203,7 @@ def build_handler_from_environment(
     host_options["runtime_options"] = with_hosted_operator_policy(
         host_options.get("runtime_options"), environment
     )
+    host_options.setdefault("retry_delay_seconds", retry_delay_seconds_from(environment))
     return build_handler(
         resolve_procedure_path(environment),
         open_session_table(table_name),
@@ -144,10 +217,26 @@ def build_handler_from_environment(
 _cached_handler: Optional[Callable[[Any, Any], Dict[str, Any]]] = None
 
 
-def __getattr__(attribute_name: str) -> Any:
+def handler_building_on_first_message(event: Any, context: Any) -> Dict[str, Any]:
+    """Build the handler on the first message; if that fails, retry its messages soon."""
     global _cached_handler
-    if attribute_name == "handler":
-        if _cached_handler is None:
+    if _cached_handler is None:
+        try:
             _cached_handler = build_handler_from_environment()
-        return _cached_handler
+        except Exception:
+            sqs_records = event.get("Records") if isinstance(event, dict) else None
+            if sqs_records:
+                logger.exception(
+                    "The short-run handler could not be built; its messages will be retried"
+                )
+                make_records_visible_again_soon(
+                    sqs_records, retry_delay_seconds_from(os.environ)
+                )
+            raise
+    return _cached_handler(event, context)
+
+
+def __getattr__(attribute_name: str) -> Any:
+    if attribute_name == "handler":
+        return handler_building_on_first_message
     raise AttributeError(f"module {__name__!r} has no attribute {attribute_name!r}")

@@ -22,6 +22,11 @@ from tactus.adapters.aws_durable.operations import (
 from tactus.adapters.aws_durable.policy_history import policy_history_runtime_configurator
 from tactus.adapters.aws_durable.reactive_event_loop import DurableReactiveEventLoop
 from tactus.adapters.aws_durable.reactive_inbox import DurableInbox, StoreBackedOutbox
+from tactus.adapters.aws_durable.reactive_policy_carry_over import (
+    policy_history_saver_for,
+    restore_carried_policy_history,
+    store_carries_policy_history,
+)
 from tactus.adapters.aws_durable.reactive_outbound_sinks import (
     DurableOutboundSink,
     DurableOutboxDispatcher,
@@ -165,11 +170,16 @@ def run_reactive_procedure_durably(
     runtime_options: Optional[Dict[str, Any]] = None,
     delivery_attempts: int = 3,
     delivery_retry_delay_seconds: float = 30.0,
+    carry_policy_history_across_executions: bool = True,
 ) -> Any:
     """Run reactive Lua procedure source under a DurableContext until the store says stop.
 
     The result is the loop's summary: counts of handled, unmatched and failed events and of
     fired and denied timers. A durable suspension ends the invocation, as for any procedure.
+
+    With `carry_policy_history_across_executions` (the default), the store keeps the policy
+    history, so a new execution on the same inbox counts what earlier ones did: a stop and a
+    restart does not reset a rule such as "three messages a day".
     """
     registry = operation_registry or build_default_operation_registry()
     register_reactive_operations(registry)
@@ -185,10 +195,22 @@ def run_reactive_procedure_durably(
         reactive_session_state=session_state,
         **(runtime_options or {}),
     )
+    carries_policy_history = carry_policy_history_across_executions
+    if carries_policy_history and not store_carries_policy_history(store):
+        logger.warning(
+            "[POLICY] Policy warning: this inbox store cannot keep policy history, so each "
+            "new execution starts its rules over the history from nothing."
+        )
+        carries_policy_history = False
     configurator = policy_history_runtime_configurator(
-        capture_execution_context_configurator(durable_session, runtime_configurator)
+        capture_execution_context_configurator(durable_session, runtime_configurator),
+        on_policy_events_recorded=(
+            policy_history_saver_for(store, procedure_id) if carries_policy_history else None
+        ),
     )
     configurator(runtime, scope)
+    if carries_policy_history:
+        restore_carried_policy_history(scope, store, runtime, procedure_id)
 
     execution_result = run_coroutine_to_completion(
         lambda: runtime.execute(source=source, context={}, format="lua")

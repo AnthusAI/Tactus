@@ -15,6 +15,10 @@ set these environment variables:
                                      for the one-shot entry point
   TACTUS_OPERATOR_POLICY_PATH        optional Dogwood operator policy file packaged with the
                                      function
+  TACTUS_REACTIVE_POLICY_HISTORY_ACROSS_EXECUTIONS
+                                     "false" to start each execution's policy history empty
+                                     (default "true": a new execution on the inbox counts what
+                                     earlier ones did, so a restart does not reset daily limits)
 
 The invocation event is ignored. One execution runs for the life of the inbox: it suspends when
 idle, and ends when the store records a stop request.
@@ -38,6 +42,9 @@ TABLE_NAME_ENVIRONMENT_VARIABLE = "TACTUS_REACTIVE_TABLE_NAME"
 INBOX_ID_ENVIRONMENT_VARIABLE = "TACTUS_REACTIVE_INBOX_ID"
 OUTBOUND_QUEUE_URL_ENVIRONMENT_VARIABLE = "TACTUS_REACTIVE_OUTBOUND_QUEUE_URL"
 OUTBOUND_QUEUE_FIFO_ENVIRONMENT_VARIABLE = "TACTUS_REACTIVE_OUTBOUND_QUEUE_FIFO"
+POLICY_HISTORY_ACROSS_EXECUTIONS_ENVIRONMENT_VARIABLE = (
+    "TACTUS_REACTIVE_POLICY_HISTORY_ACROSS_EXECUTIONS"
+)
 
 
 def required_environment_value(environment: Mapping[str, str], variable_name: str) -> str:
@@ -85,6 +92,14 @@ def build_reactive_handler_from_environment(
     run_options.setdefault(
         "operation_registry",
         build_default_operation_registry(approval_dispatcher=ApprovalDispatcher(notice_handlers)),
+    )
+    carry_setting = environment.get(POLICY_HISTORY_ACROSS_EXECUTIONS_ENVIRONMENT_VARIABLE, "true")
+    if carry_setting.strip().lower() not in ("true", "false"):
+        raise LambdaHandlerConfigurationError(
+            f"Set {POLICY_HISTORY_ACROSS_EXECUTIONS_ENVIRONMENT_VARIABLE} to true or false."
+        )
+    run_options.setdefault(
+        "carry_policy_history_across_executions", carry_setting.strip().lower() == "true"
     )
     from tactus.policy.operator_policy_sources import with_hosted_operator_policy
 
