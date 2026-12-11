@@ -20,6 +20,7 @@ import asyncio
 import logging
 import os
 from pathlib import Path
+from collections.abc import MutableMapping
 from typing import Any, Mapping, Optional
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
@@ -126,6 +127,11 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
     from tactus.policy.host_logging import send_policy_decisions_to_the_host_log
 
     send_policy_decisions_to_the_host_log()
+    if isinstance(environment, MutableMapping):
+        from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
+
+        # TACTUS_MODEL_KEY_SECRET_ID keeps the key out of the runtime's configuration.
+        load_model_key_from_secret_when_configured(environment)
     configured_path = environment.get(PROCEDURE_PATH_ENVIRONMENT_VARIABLE)
     if not configured_path:
         raise RuntimeAppConfigurationError(

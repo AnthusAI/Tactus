@@ -548,3 +548,73 @@ def test_destroy_deletes_only_the_resume_schedules_that_target_the_destroyed_run
     record.runtime_arn = "arn:runtime/mine"
     deployer.destroy(record)
     assert scheduler.deleted == ["tactus-resume-a"]
+
+
+def test_policy_history_names_the_rule_that_decided():
+    from tactus.cli.commands.agentcore import describe_policy_event
+
+    line = describe_policy_event(
+        {
+            "kind": "request",
+            "timestamp": 0,
+            "action_group": "tool",
+            "action_name": "refund",
+            "agent_name": "desk",
+            "input": {"amount": 250},
+            "verdicts_by_layer": {"operator": "deny", "author": "allow"},
+            "deciding_rules_by_layer": {"operator": ["refund_cap"]},
+        }
+    )
+    assert "operator: deny by refund_cap" in line and "author: allow" in line
+
+
+def test_update_stops_the_sessions_it_is_given(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from tactus.cli.commands import agentcore
+
+    stopped = []
+    monkeypatch.setattr(agentcore, "adapter_or_exit", lambda: None)
+    monkeypatch.setattr(agentcore, "stop_runtime_session", lambda record, session: stopped.append(session))
+
+    class FakeRecord:
+        name = "tactus_agentcore_x"
+        region = "us-east-2"
+
+        def save(self, path):
+            pass
+
+    class FakeDeployer:
+        def __init__(self, region, report):
+            pass
+
+        def update_code(self, record, package, procedure):
+            pass
+
+    import tactus.adapters.agentcore.deployment as deployment
+
+    monkeypatch.setattr(deployment.DeploymentRecord, "load", staticmethod(lambda path: FakeRecord()))
+    monkeypatch.setattr(deployment, "AgentCoreDeployer", FakeDeployer)
+    package = tmp_path / "p.zip"
+    package.write_bytes(b"")
+    result = CliRunner().invoke(
+        agentcore.app, ["update", str(package), "--stop-session", "s-1", "--stop-session", "s-2"]
+    )
+    assert result.exit_code == 0, result.output
+    assert stopped == ["s-1", "s-2"]
+
+
+def test_the_runtime_reads_the_model_key_from_a_secret(monkeypatch, tmp_path):
+    import tactus.adapters.model_key_secret as model_key_secret
+    from tactus.adapters.agentcore import runtime_app
+
+    monkeypatch.setattr(model_key_secret, "read_secret_string", lambda secret_id: "sk-from-" + secret_id)
+    monkeypatch.setattr(
+        model_key_secret.load_model_key_from_secret_when_configured, "__defaults__", (model_key_secret.read_secret_string,)
+    )
+    monkeypatch.setattr(runtime_app, "build_runtime_app", lambda *a, **k: "app")
+    procedure = tmp_path / "p.tac"
+    procedure.write_text("Procedure { function(input) return {} end }")
+    environment = {"TACTUS_MODEL_KEY_SECRET_ID": "desk-key", "TACTUS_PROCEDURE_PATH": str(procedure)}
+    assert runtime_app.build_runtime_app_from_environment(environment) == "app"
+    assert environment["OPENAI_API_KEY"] == "sk-from-desk-key"

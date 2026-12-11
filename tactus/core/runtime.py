@@ -324,6 +324,13 @@ class TactusRuntime:
         status = getattr(self.execution_context.metadata, "status", "") or ""
         return not status.startswith("WAITING")
 
+    def _session_ran_before(self) -> bool:
+        """True for a short-run session that has finished at least one earlier run."""
+        if not self._policy_changes_are_between_runs():
+            return False
+        run_metadata = self.execution_context.metadata
+        return bool(run_metadata.state or run_metadata.agent_histories)
+
     def _accepts_changed_policy(self) -> bool:
         """A changed policy is refused only for a run that resumes from a pause.
 
@@ -1282,6 +1289,7 @@ class TactusRuntime:
                 run_identifier_for_history=self.run_id,
                 accept_changed_policy=self._accepts_changed_policy(),
                 policy_changes_are_between_runs=self._policy_changes_are_between_runs(),
+                session_ran_before=self._session_ran_before(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
             )
