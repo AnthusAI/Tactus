@@ -455,6 +455,20 @@ And the agent "researcher" responds with "Mocked response"
 And the tool "search" returns {"results": ["a", "b"]}
 ```
 
+### Decision Steps
+
+A `Decision` is mocked in `Mocks {}` by question name, and a scenario can set or check answers. See [DECISIONS.md](DECISIONS.md#testing-with-mocks).
+
+```gherkin
+Given the decision "reply_check" answers "safe_to_send" with 0.6
+Then the decision "reply_check" should be asked exactly 1 time
+Then the decision "reply_check" should not be asked
+Then the answer "safe_to_send" of decision "reply_check" should be "unsure"
+Then the answer "safe_to_send" of decision "reply_check" should be 0.6
+```
+
+With a string, the last step compares the verdict, choice or level. With a number, it compares the probability or score.
+
 ### Fuzzy Output Steps
 
 For scalar outputs (where `result.output` is a string), you can use deterministic fuzzy matching. This is useful for real-model runs where exact phrasing can vary.

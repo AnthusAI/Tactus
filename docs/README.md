@@ -11,6 +11,8 @@ If you are new, start with the quick references and runnable examples first.
 - Model primitive:
   - `docs/model-primitive.md` (quick reference)
   - `docs/model-training-walkthrough.md` (hands-on: train/eval/run)
+- Decisions:
+  - `docs/DECISIONS.md` (decision models: calibrated yes/no, choice and score answers from Jev or OpenAI Decisions, with thresholds, mocks and policy)
 - Agent primitive:
   - `docs/agent-primitive.md` (quick reference)
 - Testing:

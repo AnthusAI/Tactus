@@ -5,6 +5,7 @@ canonical concepts and patterns for writing correct, modern Tactus code.
 
 If you are producing docs or examples, also consult:
 - docs/model-primitive.md
+- docs/DECISIONS.md
 - README.md
 - SPECIFICATION.md
 
@@ -60,6 +61,69 @@ Do not assume heavy ML deps in the core install.
 - Core runtime: pip install tactus
 - sklearn training: pip install "tactus[ml]"
 - HF training: pip install "tactus[hf]"
+
+================================================================================
+DECISION PRIMITIVE
+================================================================================
+
+One-sentence definition:
+A Decision asks a decision model (Typesafe's Jev or OpenAI Decisions) closed
+questions about evidence and returns one calibrated answer per question.
+
+Decision vs Agent vs Model:
+- Use a Decision for yes/no checks, categories and ratings where the number
+  matters (thresholds, gating an action).
+- Use an Agent for text, tool use and multi-turn reasoning.
+- Use a Model for your own trained or hosted predictors.
+
+Canonical declaration and call (always use this):
+
+  triage = Decision {
+    provider = "typesafe",          -- or "openai" with model = "gpt-6-luna"
+    model = "jev-1.14.0",
+    questions = {
+      wants_refund = question.yes_no { "The customer is asking for a refund.",
+                                       yes_above = 0.7, no_below = 0.3 },
+      queue = question.choice { "Which queue?",
+                                options = { billing = "Charges", technical = true } },
+      urgency = question.score { "How urgent?", levels = { "low", "medium", "high" } },
+    }
+  }
+
+  local answers = triage(input.message)
+  answers.wants_refund.probability   -- 0..1
+  answers.wants_refund.verdict       -- "yes" | "no" | "unsure" (needs a threshold)
+  answers.queue.choice               -- an option name
+  answers.urgency.level              -- a level name; .score is 0-based
+
+Rules:
+- The first value of a question builder is the instruction string.
+- score levels are an ORDERED LIST, lowest first. options may be a table.
+- verdict exists only when the question declares yes_above/no_below
+  (yes_no) or unsure_below (choice, score). Always handle "unsure".
+- Evidence is a string, a table of named parts, or a list of
+  { role = ..., content = ... } messages.
+- Add run-time questions with triage(evidence, { questions = { ... } }).
+- triage.last_call() gives provider, model, usage, request_count.
+
+Do NOT:
+- Do not invent triage.ask(), Decision.run() or question.boolean. A Decision
+  is called like a function; builders are yes_no, choice, score.
+- Do not use question.box or images; they are not available yet.
+- Do not compare a probability with == ; use verdicts or >= thresholds.
+
+Mocks (required for `tactus test --mock`; give every question an answer):
+
+  Mocks { triage = { returns = { wants_refund = 0.9, queue = "billing",
+                                 urgency = "high" } } }
+
+Policy: each Decision is the action Tactus::Action::"<name>" in groups
+"Decision" and "Model"; its answers are recorded, so a rule can require
+  formerly within 5m Tactus::Action::"reply_check"::response{
+    output.safe_to_send.verdict: "yes" }
+
+Full guide: docs/DECISIONS.md. Examples: examples/74-decision-triage.tac to
+examples/77-decision-across-a-pause.tac.
 
 ================================================================================
 AGENT PRIMITIVE

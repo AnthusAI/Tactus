@@ -11,6 +11,7 @@ Everything lives in the Dogwood namespace `Tactus`.
 | `Tactus::Action::"Tool"` | one action per tool an agent can call, named after the tool | 1 |
 | `Tactus::Action::"McpTool"` | tools served by MCP servers | 3 |
 | `Tactus::Action::"Model"` | model calls | 3 |
+| `Tactus::Action::"Decision"` | one action per `Decision` block, named after it; each is also in `"Model"`. Its `response` records the answers under `output.<question>` (see [DECISIONS.md](DECISIONS.md#policy)) | decisions |
 | `Tactus::Action::"Procedure"` | sub-procedure calls | 3 |
 | `Tactus::Action::"Human"` | human interactions | 3 |
 | `Tactus::Action::"File"`, `"Web"`, `"Host"` | file, web and host access | later |

@@ -536,6 +536,7 @@ tactus test hello.tac --runs 10
 - **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** — Implementation status and architecture
 - **[docs/model-primitive.md](docs/model-primitive.md)** — Model primitive quick reference (humans + AI assistants)
 - **[docs/model-training-walkthrough.md](docs/model-training-walkthrough.md)** — Train/evaluate/run walkthrough (registry-backed models)
+- **[docs/DECISIONS.md](docs/DECISIONS.md)** — Decision models: calibrated answers to closed questions, with thresholds, mocks and policy
 - **[docs/agent-primitive.md](docs/agent-primitive.md)** — Agent primitive quick reference (humans + AI assistants)
 - **[docs/TOOLS.md](docs/TOOLS.md)** — Tools and MCP integration guide
 - **[docs/FILE_IO.md](docs/FILE_IO.md)** — File I/O operations guide (CSV, TSV, Parquet, HDF5, Excel)
@@ -1535,6 +1536,7 @@ These frameworks are valuable if you're committed to a specific vendor's ecosyst
 - **Durable Execution**: Automatic position-based checkpointing for all operations (agent turns, model predictions, sub-procedure calls, HITL interactions) with replay-based recovery—resume from exactly where you left off after crashes, timeouts, or pauses
 - **DSPy Integration**: First-class support for DSPy Modules and Signatures, enabling declarative machine learning components and prompt optimization alongside agentic workflows
 - **Model Primitive**: First-class support for ML inference (PyTorch, HTTP, HuggingFace Transformers) with automatic checkpointing—distinct from conversational agents for classification, prediction, and transformation tasks
+- **Decision Models**: A `Decision` block asks a decision model (Typesafe's Jev or OpenAI Decisions) closed questions and returns calibrated answers with declared thresholds; each call is checkpointed, mockable, and a policy action whose answers rules can require
 - **Script Mode**: Write procedures without explicit `main` definitions—top-level `input`/`output` declarations and code automatically wrapped as the main procedure
 - **State Management**: Typed, schema-validated persistent state with automatic initialization from defaults and runtime validation
 - **Explicit Checkpoints**: Manual `checkpoint()` primitive for saving state at strategic points without suspending execution
