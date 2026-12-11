@@ -1,3 +1,4 @@
+import asyncio
 import sys
 
 import pytest
@@ -17,6 +18,15 @@ function main()
     return {approved = approved}
 end
 """
+
+
+@pytest.fixture(autouse=True)
+def undo_global_event_loop_patching_after_the_test(monkeypatch):
+    for module in (asyncio, asyncio.events):
+        for attribute_name in ("run", "get_event_loop", "_get_event_loop"):
+            if hasattr(module, attribute_name):
+                monkeypatch.setattr(module, attribute_name, getattr(module, attribute_name))
+    yield
 
 
 @pytest.fixture
