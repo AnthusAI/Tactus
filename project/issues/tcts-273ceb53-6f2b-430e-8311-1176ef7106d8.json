@@ -10,16 +10,24 @@
   "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ef525eb9-af3d-4d1c-aae1-e6b7e6dfe457",
+      "author": "home",
+      "text": "Ryan agreed 11 December 2026 that Papyrus should adopt tactus.session for State and policy history across wakes once this story lands. That makes this story a prerequisite for the Papyrus adoption, which is filed in Papyrus.",
+      "created_at": "2026-12-11T22:02:26.351448Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-11T21:33:49.671766Z",
-  "updated_at": "2026-12-11T21:34:04.268254Z",
+  "updated_at": "2026-12-11T22:02:26.363757Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-fable-5-2",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }
