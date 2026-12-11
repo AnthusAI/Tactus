@@ -54,9 +54,7 @@ class FileStorage:
         """
         self.storage_dir = Path(storage_dir).expanduser()
         if tenant_scope or require_tenant_scope or tenant_scope_is_required():
-            resolved_scope = resolve_tenant_scope(
-                tenant_scope, "FileStorage", require_tenant_scope
-            )
+            resolved_scope = resolve_tenant_scope(tenant_scope, "FileStorage", require_tenant_scope)
             if resolved_scope is not None:
                 self.storage_dir = self.storage_dir / "tenants" / resolved_scope
         self._policy_event_file_lock = threading.Lock()
@@ -325,9 +323,7 @@ class FileStorage:
                 if new_head_digest is not None:
                     head = self._read_policy_event_head(procedure_id)
                     previous_count = head.get("count", 0) if isinstance(head, dict) else 0
-                    self._write_policy_event_head(
-                        procedure_id, new_head_digest, previous_count + 1
-                    )
+                    self._write_policy_event_head(procedure_id, new_head_digest, previous_count + 1)
         except (IOError, OSError) as error:
             raise RuntimeError(
                 f"Failed to write policy event file {policy_event_file_path}: {error}"
@@ -556,9 +552,7 @@ class FileStorage:
             procedure_name: Procedure name
             breakpoints: List of breakpoints
         """
-        bp_path = self._safe_path(
-            self.breakpoints_dir, procedure_name, ".json", "procedure name"
-        )
+        bp_path = self._safe_path(self.breakpoints_dir, procedure_name, ".json", "procedure name")
 
         data = [bp.model_dump() for bp in breakpoints]
 
@@ -578,9 +572,7 @@ class FileStorage:
         Returns:
             List of breakpoints
         """
-        bp_path = self._safe_path(
-            self.breakpoints_dir, procedure_name, ".json", "procedure name"
-        )
+        bp_path = self._safe_path(self.breakpoints_dir, procedure_name, ".json", "procedure name")
 
         if not bp_path.exists():
             return []

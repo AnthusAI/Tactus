@@ -10,7 +10,6 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-
 CONTAINER_ENVIRONMENT_ALLOWED_NAMES = frozenset(
     {
         "LANG",

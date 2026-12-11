@@ -6,9 +6,7 @@ from tactus.cli import app
 
 
 def test_load_tactus_config_merges_and_sets_env(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        "tactus.core.procedure_config_trust._command_line_trust_override", True
-    )
+    monkeypatch.setattr("tactus.core.procedure_config_trust._command_line_trust_override", True)
     system_path = tmp_path / "system.yml"
     user_path = tmp_path / "user.yml"
     project_dir = tmp_path / ".tactus"
@@ -65,9 +63,7 @@ def test_load_tactus_config_handles_exceptions(monkeypatch):
 
 
 def test_load_tactus_config_skips_empty_configs(monkeypatch, tmp_path):
-    monkeypatch.setattr(
-        "tactus.core.procedure_config_trust._command_line_trust_override", True
-    )
+    monkeypatch.setattr("tactus.core.procedure_config_trust._command_line_trust_override", True)
     system_path = tmp_path / "system.yml"
     user_path = tmp_path / "user.yml"
     project_dir = tmp_path / ".tactus"

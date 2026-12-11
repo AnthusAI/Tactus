@@ -309,7 +309,9 @@ def test_ensure_sandbox_up_to_date_disabled_env(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_requires_network(monkeypatch, tmp_path: Path) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="none", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="none", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -322,7 +324,9 @@ async def test_run_tcp_requires_network(monkeypatch, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tls_requires_cert_files(monkeypatch, tmp_path: Path) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tls", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tls", network="bridge", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -335,7 +339,9 @@ async def test_run_tls_requires_cert_files(monkeypatch, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_missing_bound_port(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         def __init__(self, *args, **kwargs):
@@ -364,7 +370,9 @@ async def test_run_tcp_missing_bound_port(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_serve_error_is_ignored(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         def __init__(self, *args, **kwargs):
@@ -401,7 +409,9 @@ async def test_run_tcp_broker_serve_error_is_ignored(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_passes_openai_key(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     captured = {}
 
@@ -442,7 +452,9 @@ async def test_run_tcp_passes_openai_key(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_stdio_sets_broker_env(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -611,7 +623,9 @@ def test_ensure_sandbox_up_to_date_rebuild_failure(monkeypatch, tmp_path: Path) 
 
 @pytest.mark.asyncio
 async def test_run_rejects_tcp_without_network(tmp_path: Path, monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(network="none", network_mode="bridge", broker_transport="tcp"))
+    runner = ContainerRunner(
+        SandboxConfig(network="none", network_mode="bridge", broker_transport="tcp")
+    )
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda *args, **kwargs: None)
 
     result = await runner.run(source="main", working_dir=tmp_path)
@@ -678,7 +692,9 @@ async def test_run_returns_failure_on_exception(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_missing_bound_port(monkeypatch):
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         bound_port = None
@@ -705,7 +721,9 @@ async def test_run_tcp_broker_missing_bound_port(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_executes_and_closes(monkeypatch):
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
     calls = {"close": 0, "serve": 0}
 
     class FakeServer:
@@ -847,7 +865,9 @@ async def test_run_logs_cleanup_failure(monkeypatch, tmp_path: Path, caplog):
 
 @pytest.mark.asyncio
 async def test_run_forwards_lua_sandbox_limits_to_the_container(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge")
+    )
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
     monkeypatch.setattr(runner, "_build_docker_command", lambda *_args, **_kwargs: ["docker"])
     captured_requests = []

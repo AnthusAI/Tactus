@@ -54,7 +54,9 @@ async def test_a_program_tool_without_any_policy_runs_and_warns_once(tmp_path, c
     assert execution_result["success"] is True, execution_result
     assert "Denied by policy" not in execution_result["result"]["outcome"]
     warnings = [
-        record.getMessage() for record in caplog.records if "allowed without an operator permit" in record.getMessage()
+        record.getMessage()
+        for record in caplog.records
+        if "allowed without an operator permit" in record.getMessage()
     ]
     assert len(warnings) == 1
     assert "say" in warnings[0] and "--require-command-permit" in warnings[0]

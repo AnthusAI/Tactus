@@ -1303,7 +1303,6 @@ def run(
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
-    from tactus.adapters.channels.cli import CLIControlChannel
     from tactus.adapters.control_loop import ControlLoopHandler, ControlLoopHITLAdapter
 
     from tactus.adapters.channels import should_wait_for_human_in_place

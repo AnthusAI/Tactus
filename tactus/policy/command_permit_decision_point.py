@@ -12,7 +12,7 @@ operator policy permits them.
 from __future__ import annotations
 
 import logging
-from typing import Any, Mapping, Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from tactus.policy.decision_point import PolicyDecision, PolicyEvent, RecordedPolicyEvent
 from tactus.policy.vocabulary import (
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 REQUIRE_COMMAND_PERMIT_ADVICE = (
     "To permit them, write an operator policy that permits each tool by name "
-    "(for example: permit (principal, action == Tactus::Action::\"<tool name>\", resource);) "
+    '(for example: permit (principal, action == Tactus::Action::"<tool name>", resource);) '
     "and pass it with `tactus run --policy <file>`, or set it in the user configuration. "
     "A later release will deny these tools unless an operator policy permits them. "
     "To get that behavior now, pass `--require-command-permit` or set "
@@ -53,7 +53,8 @@ class CommandPermitDecisionPoint:
         self._action_groups_by_tool_name = {
             tool_name: tuple(action_groups)
             for tool_name, action_groups in action_groups_by_tool_name.items()
-            if COMMAND_ACTION_GROUP in action_groups or PYTHON_FUNCTION_ACTION_GROUP in action_groups
+            if COMMAND_ACTION_GROUP in action_groups
+            or PYTHON_FUNCTION_ACTION_GROUP in action_groups
         }
         self._require_command_permit = require_command_permit
         self._principal_identifier = principal_identifier

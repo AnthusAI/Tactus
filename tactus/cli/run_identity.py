@@ -326,7 +326,9 @@ class CommandLineRun:
     def note_waiting_request(self, control_request: Any) -> None:
         self.waiting_request = {
             "request_id": control_request.request_id,
-            "request_type": getattr(control_request.request_type, "value", control_request.request_type),
+            "request_type": getattr(
+                control_request.request_type, "value", control_request.request_type
+            ),
             "message": control_request.message,
         }
 

@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 import pytest
 
 from tactus.adapters.file_storage import FileStorage
-from tactus.adapters.memory import MemoryStorage
 from tactus.core import state_integrity
 from tactus.core.exceptions import ProcedureWaitingForHuman
 from tactus.core.runtime import TactusRuntime
@@ -93,7 +92,9 @@ async def test_accepting_unverified_state_loads_tampered_state_with_a_warning(tm
     state_file(tmp_path).write_text(json.dumps(saved))
 
     caplog.set_level(logging.WARNING)
-    result = await run(FileStorage(str(tmp_path)), ScriptedHuman([True]), accept_unverified_state=True)
+    result = await run(
+        FileStorage(str(tmp_path)), ScriptedHuman([True]), accept_unverified_state=True
+    )
 
     assert result["success"] is True, result
     assert result["result"]["first"] is True

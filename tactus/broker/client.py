@@ -386,9 +386,7 @@ class BrokerClient:
         if not isinstance(server, str) or not server:
             raise ValueError("server must be a non-empty string")
 
-        async for event_payload in self._request_with_ticket(
-            "mcp.list_tools", {"server": server}
-        ):
+        async for event_payload in self._request_with_ticket("mcp.list_tools", {"server": server}):
             event_type = event_payload.get("event")
             if event_type == "done":
                 data = event_payload.get("data") or {}

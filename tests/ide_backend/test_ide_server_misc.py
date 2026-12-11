@@ -836,7 +836,9 @@ def test_frontend_static_serving(tmp_path):
     asset_response = client.get("/app.js")
     assert "console.log" in asset_response.get_data(as_text=True)
 
-    with app.test_request_context("/route", headers={"Cookie": "tactus_ide_token=test-launch-token"}):
+    with app.test_request_context(
+        "/route", headers={"Cookie": "tactus_ide_token=test-launch-token"}
+    ):
         response = app.view_functions["serve_static_or_frontend"]("route")
         response.direct_passthrough = False
         assert response.get_data(as_text=True) == "index"

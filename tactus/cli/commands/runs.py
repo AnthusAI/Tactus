@@ -187,9 +187,7 @@ def resume_saved_run(
 
     if answer is not None:
         try:
-            answered_request = record_answer_for_waiting_request(
-                storage_backend, saved_run, answer
-            )
+            answered_request = record_answer_for_waiting_request(storage_backend, saved_run, answer)
         except ValueError as answer_error:
             console.print(f"[red]Error:[/red] {answer_error}")
             raise typer.Exit(1)

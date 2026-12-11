@@ -267,7 +267,9 @@ def verified_chain_records(
             f"Use {ACCEPT_UNVERIFIED_STATE_FLAG} to load it anyway."
         )
         if accept_unverified_state:
-            logger.warning("Saved policy history %s does not match its signature; loading it.", file_label)
+            logger.warning(
+                "Saved policy history %s does not match its signature; loading it.", file_label
+            )
             return plain_records
         raise UnverifiedStateError(refusal)
     if legacy_count:

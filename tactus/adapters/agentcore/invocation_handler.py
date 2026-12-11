@@ -80,9 +80,7 @@ def build_storage_backend(
     )
 
 
-def tenant_scope_from_session_identifier(
-    runtime_session_id: str, delimiter: str
-) -> Optional[str]:
+def tenant_scope_from_session_identifier(runtime_session_id: str, delimiter: str) -> Optional[str]:
     """The part of a runtime session id before the operator's delimiter, if it has one."""
     scope, found_delimiter, remainder = runtime_session_id.partition(delimiter)
     if not found_delimiter or not scope or not remainder:

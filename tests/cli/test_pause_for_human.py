@@ -27,7 +27,14 @@ def procedure_file(tmp_path):
 
 
 def run_arguments(procedure_path, storage_directory, *extra):
-    return ["run", str(procedure_path), "--no-sandbox", "--storage-path", str(storage_directory), *extra]
+    return [
+        "run",
+        str(procedure_path),
+        "--no-sandbox",
+        "--storage-path",
+        str(storage_directory),
+        *extra,
+    ]
 
 
 def only_saved_run(storage_directory):
@@ -87,7 +94,14 @@ def test_answering_a_run_that_waits_on_nothing_is_refused(tmp_path, procedure_fi
     paused_run = only_saved_run(storage_directory)
     bad_answer = runner.invoke(
         app,
-        ["resume", paused_run.run_id, "--storage-path", str(storage_directory), "--answer", "maybe"],
+        [
+            "resume",
+            paused_run.run_id,
+            "--storage-path",
+            str(storage_directory),
+            "--answer",
+            "maybe",
+        ],
     )
     assert bad_answer.exit_code == 1
 
@@ -133,8 +147,6 @@ def test_wait_for_human_flag_keeps_the_terminal_channel_without_a_terminal(
         raise RuntimeError("stop before waiting")
 
     monkeypatch.setattr(control_loop.ControlLoopHandler, "__init__", recording_init)
-    CliRunner().invoke(
-        app, run_arguments(procedure_file, tmp_path / "storage", "--wait-for-human")
-    )
+    CliRunner().invoke(app, run_arguments(procedure_file, tmp_path / "storage", "--wait-for-human"))
     assert "cli" in seen_channel_ids
     assert "waits=True" in seen_channel_ids

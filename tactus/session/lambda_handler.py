@@ -246,7 +246,9 @@ def build_handler_from_environment(
         host_options.get("runtime_options"), environment
     )
     host_options.setdefault("retry_delay_seconds", retry_delay_seconds_from(environment))
-    host_options.setdefault("tenant_scope", environment.get(TENANT_SCOPE_ENVIRONMENT_VARIABLE) or None)
+    host_options.setdefault(
+        "tenant_scope", environment.get(TENANT_SCOPE_ENVIRONMENT_VARIABLE) or None
+    )
     host_options.setdefault(
         "tenant_scope_event_field",
         environment.get(TENANT_SCOPE_EVENT_FIELD_ENVIRONMENT_VARIABLE) or None,

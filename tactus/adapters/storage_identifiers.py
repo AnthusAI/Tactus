@@ -35,7 +35,7 @@ def validate_storage_identifier(identifier: str, description: str = "storage ide
 def identifier_from_file_stem(file_stem: str) -> str:
     """Turn a file name stem into a valid identifier component by replacing unusual characters."""
     replaced = UNSAFE_CHARACTER_PATTERN.sub("_", file_stem)
-    return replaced[:MAXIMUM_STORAGE_IDENTIFIER_LENGTH - 20]
+    return replaced[: MAXIMUM_STORAGE_IDENTIFIER_LENGTH - 20]
 
 
 def resolve_path_inside_directory(directory: Path, file_name: str) -> Path:

@@ -32,7 +32,6 @@ from tactus.broker.protocol import (
 
 from tactus.broker.payload_checks import emitted_event_problem, sandboxed_control_request
 from tactus.broker.tickets import (
-    TICKETED_BROKER_METHODS,
     BrokerTicket,
     HostPolicyTicketGate,
 )

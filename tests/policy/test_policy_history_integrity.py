@@ -137,4 +137,6 @@ def test_a_run_that_resumes_refuses_a_history_with_deleted_lines(tmp_path):
     lines = history_file(tmp_path).read_text().splitlines()
     history_file(tmp_path).write_text(lines[1] + "\n")
     with pytest.raises(state_integrity.UnverifiedStateError):
-        PolicyHistoryJournal(FileStorage(str(tmp_path)), "run", "r").recorded_fingerprints_by_layer()
+        PolicyHistoryJournal(
+            FileStorage(str(tmp_path)), "run", "r"
+        ).recorded_fingerprints_by_layer()

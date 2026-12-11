@@ -156,7 +156,9 @@ def test_the_lambda_handler_scopes_sessions_by_the_operator_named_event_field():
         build_handler,
     )
 
-    procedure_path = Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+    procedure_path = (
+        Path(__file__).resolve().parents[2] / "examples" / "87-short-run-support-agent.tac"
+    )
     table = FakeSessionTable()
     handler = build_handler(
         procedure_path, table, tenant_scope_event_field="tenant", mock_all_agents=True

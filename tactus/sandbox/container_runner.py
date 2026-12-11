@@ -131,6 +131,7 @@ def resolve_broker_bind_host(configured_bind_host: Optional[str], network: str) 
         return LOOPBACK_BIND_HOST
     return gateway
 
+
 _CONTAINER_LOG_RE = re.compile(
     r"^(?P<asctime>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) "
     r"\[(?P<level>[A-Z]+)\] "

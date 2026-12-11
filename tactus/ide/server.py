@@ -17,7 +17,15 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from flask import Flask, request, jsonify, Response, stream_with_context, send_from_directory, redirect
+from flask import (
+    Flask,
+    request,
+    jsonify,
+    Response,
+    stream_with_context,
+    send_from_directory,
+    redirect,
+)
 from flask_cors import CORS
 from typing import Any, Optional
 from werkzeug.utils import safe_join

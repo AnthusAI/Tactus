@@ -1,7 +1,4 @@
 import asyncio
-import os
-import stat
-from pathlib import Path
 
 import pytest
 
@@ -60,7 +57,9 @@ async def raw_request(client, method, params):
 
 async def test_a_call_without_a_ticket_is_refused(broker_with_policy):
     _, _, endpoint = broker_with_policy
-    answer = await raw_request(BrokerClient(endpoint), "tool.call", {"name": "host.ping", "args": {}})
+    answer = await raw_request(
+        BrokerClient(endpoint), "tool.call", {"name": "host.ping", "args": {}}
+    )
     assert answer["event"] == "error"
     assert answer["error"]["type"] == "PolicyTicketRequired"
 
@@ -85,9 +84,7 @@ async def test_a_ticket_for_other_arguments_or_another_method_is_refused(broker_
     )
     assert other_arguments["error"]["type"] == "PolicyTicketRequired"
     ticket = await ticket_for(client, "tool.call", {"name": "host.ping", "args": {}})
-    other_method = await raw_request(
-        client, "mcp.list_tools", {"server": "x", "ticket": ticket}
-    )
+    other_method = await raw_request(client, "mcp.list_tools", {"server": "x", "ticket": ticket})
     assert other_method["error"]["type"] == "PolicyTicketRequired"
 
 
@@ -162,7 +159,11 @@ async def test_an_oversized_frame_without_the_auth_frame_first_is_not_read_in_fu
         reader, writer = await asyncio.open_connection("127.0.0.1", server.bound_port)
         await write_message(
             writer,
-            {"id": "1", "method": "tool.call", "params": {"name": "host.ping", "pad": "x" * 100000}},
+            {
+                "id": "1",
+                "method": "tool.call",
+                "params": {"name": "host.ping", "pad": "x" * 100000},
+            },
         )
         data = await asyncio.wait_for(reader.read(), timeout=5)
         assert b"exceeds limit" in data
@@ -187,7 +188,12 @@ async def test_the_server_closes_a_silent_unauthenticated_connection(monkeypatch
 async def test_the_broker_decides_and_records_a_ticketed_host_call_itself(monkeypatch):
     service = HostPolicyService(operator_policy_source="permit (principal, action, resource);")
     installed = service.handle_policy_message(
-        {"operation": "install", "tool_declarations": [], "procedure_name": "p", "run_identifier": "r"}
+        {
+            "operation": "install",
+            "tool_declarations": [],
+            "procedure_name": "p",
+            "run_identifier": "r",
+        }
     )
     assert installed["session"]
     server = TcpBrokerServer(
@@ -234,10 +240,12 @@ async def test_emitted_events_and_control_requests_are_validated(broker_with_pol
     _, _, endpoint = broker_with_policy
     client = BrokerClient(endpoint)
     assert (await raw_request(client, "events.emit", {"event": "nope"}))["event"] == "error"
-    assert (
-        await raw_request(client, "events.emit", {"event": {"event_type": 5}})
-    )["event"] == "error"
-    assert (await raw_request(client, "control.request", {"request": {"message": 5}}))["event"] == "error"
+    assert (await raw_request(client, "events.emit", {"event": {"event_type": 5}}))[
+        "event"
+    ] == "error"
+    assert (await raw_request(client, "control.request", {"request": {"message": 5}}))[
+        "event"
+    ] == "error"
 
 
 def test_control_request_prompts_are_tagged_as_from_the_sandboxed_procedure():

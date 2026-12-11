@@ -1,5 +1,4 @@
 import logging
-import os
 import stat
 import sys
 from pathlib import Path
@@ -19,7 +18,10 @@ SECRET = "super-secret-broker-token"
 def build(tmp_path):
     return ContainerRunner(SandboxConfig())._build_docker_command(
         working_dir=tmp_path,
-        extra_env={"TACTUS_BROKER_SOCKET": "tcp://host.docker.internal:1", "TACTUS_BROKER_TOKEN": SECRET},
+        extra_env={
+            "TACTUS_BROKER_SOCKET": "tcp://host.docker.internal:1",
+            "TACTUS_BROKER_TOKEN": SECRET,
+        },
         execution_id="abc",
     )
 
@@ -47,13 +49,17 @@ def test_the_default_bind_host_is_never_every_interface(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     assert resolve_broker_bind_host(None, "bridge") == "127.0.0.1"
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(container_runner_module, "discover_docker_bridge_gateway", lambda name: "172.17.0.1")
+    monkeypatch.setattr(
+        container_runner_module, "discover_docker_bridge_gateway", lambda name: "172.17.0.1"
+    )
     assert resolve_broker_bind_host(None, "bridge") == "172.17.0.1"
 
 
 def test_a_failed_gateway_discovery_falls_back_to_loopback_with_a_warning(monkeypatch, caplog):
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(container_runner_module, "discover_docker_bridge_gateway", lambda name: None)
+    monkeypatch.setattr(
+        container_runner_module, "discover_docker_bridge_gateway", lambda name: None
+    )
     with caplog.at_level(logging.WARNING):
         assert resolve_broker_bind_host(None, "bridge") == "127.0.0.1"
     assert "Could not discover" in caplog.text

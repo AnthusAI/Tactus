@@ -20,7 +20,19 @@ def test_accepts_plain_identifiers(identifier):
 
 @pytest.mark.parametrize(
     "identifier",
-    ["", "../x", "/etc/passwd", "a/b", "a\\b", ".hidden", "-flag", "a" * 201, "a b", "a\x00b", ".."],
+    [
+        "",
+        "../x",
+        "/etc/passwd",
+        "a/b",
+        "a\\b",
+        ".hidden",
+        "-flag",
+        "a" * 201,
+        "a b",
+        "a\x00b",
+        "..",
+    ],
 )
 def test_rejects_identifiers_that_are_not_plain_names(identifier):
     with pytest.raises(ValueError):

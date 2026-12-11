@@ -33,9 +33,7 @@ logger = logging.getLogger(__name__)
 class ControlCLI:
     """CLI app for responding to control requests via IPC."""
 
-    def __init__(
-        self, socket_path: Optional[str] = None, auto_respond: Optional[str] = None
-    ):
+    def __init__(self, socket_path: Optional[str] = None, auto_respond: Optional[str] = None):
         """
         Initialize control CLI.
 
