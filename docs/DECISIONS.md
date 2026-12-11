@@ -329,6 +329,8 @@ Scenario: An unsure check is not a pass
 | `Then the decision "D" should not be asked` | No call was made |
 | `Then the answer "Q" of decision "D" should be V` | With a string: the verdict, choice or level. With a number: the probability or score |
 
+`tactus run` also uses a decision's mock when the file declares one, like any other mock; the tell is `last_call().model == "mock"` and zero tokens. To ask the real provider from a file that declares a mock, run `tactus run procedure.tac --real triage` (one decision) or `--real-all`.
+
 Mocks test your procedure's logic around the answers. They do not test the questions. To see how a real model answers your questions, run the procedure with a key.
 
 ## Policy
