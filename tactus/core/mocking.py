@@ -27,6 +27,17 @@ def get_current_mock_manager() -> Optional["MockManager"]:
     return _CURRENT_MOCK_MANAGER
 
 
+def mock_manager_serving_tool_calls(
+    tool_primitive: Optional[Any] = None,
+) -> Optional["MockManager"]:
+    """Return the mock manager that answers tool calls for a run, if mocking is active."""
+    runtime = getattr(tool_primitive, "_runtime", None)
+    runtime_manager = getattr(runtime, "mock_manager", None)
+    if runtime_manager is not None:
+        return runtime_manager
+    return get_current_mock_manager()
+
+
 @dataclass
 class MockCall:
     """Record of a mock tool call."""

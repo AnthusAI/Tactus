@@ -3078,6 +3078,21 @@ class DSPyAgentHandle:
             # If wrapping throws an error, let it propagate
             raise
 
+    def _result_for_mocked_agent_tool_call(self, tool_name: str, tool_args: Any) -> Any:
+        from tactus.core.mocking import mock_manager_serving_tool_calls
+
+        mock_manager = self.mock_manager or mock_manager_serving_tool_calls(
+            getattr(self, "_tool_primitive", None)
+        )
+        if mock_manager is not None:
+            declared_result = mock_manager.get_mock_response(
+                tool_name, tool_args if isinstance(tool_args, dict) else {}
+            )
+            if declared_result is not None:
+                mock_manager.record_call(tool_name, tool_args, declared_result)
+                return declared_result
+        return {"tool": tool_name, "args": tool_args}
+
     def _wrap_mock_response(self, mock_data: Dict[str, Any], opts: Dict[str, Any]) -> TactusResult:
         """
         Wrap mock data as a TactusResult.
@@ -3168,8 +3183,9 @@ class DSPyAgentHandle:
                             )
                             tool_result = {"status": "completed", "reason": reason, "tool": "done"}
                         else:
-                            # For other tools, use a generic result
-                            tool_result = {"tool": tool_name, "args": tool_args}
+                            tool_result = self._result_for_mocked_agent_tool_call(
+                                tool_name, tool_args
+                            )
 
                         logger.debug(f"Mock recording {tool_name} tool call")
                         tool_primitive.record_call(

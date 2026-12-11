@@ -30,7 +30,7 @@ Procedure {
         -- Get result
         if done.called() then
             return {
-                greeting = done.last_result() or "Task completed" or "Hello!"
+                greeting = (done.last_result() or {}).reason or "Task completed" or "Hello!"
             }
         end
 

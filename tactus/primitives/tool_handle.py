@@ -56,6 +56,7 @@ class ToolHandle:
         tool_primitive: Optional["ToolPrimitive"] = None,
         is_async: bool = False,
         record_calls: bool = True,
+        input_schema: Optional[dict] = None,
     ):
         """
         Initialize a tool handle.
@@ -71,6 +72,7 @@ class ToolHandle:
         self.tool_primitive = tool_primitive
         self.is_async = is_async
         self.record_calls = record_calls
+        self.input_schema = input_schema or {}
 
         logger.debug("ToolHandle created for '%s' (async=%s)", name, is_async)
 
@@ -140,8 +142,46 @@ class ToolHandle:
             call_and_save_plain_data, DIRECT_TOOL_CALL_CHECKPOINT_TYPE
         )
 
-    def _call_without_policy(self, normalized_arguments: Any) -> Any:
+    def _check_arguments_against_input_schema(self, normalized_arguments: Any) -> None:
+        if not self.input_schema:
+            return
+        from tactus.core.input_contract import InputContractError, validate_inputs_against_schema
+
+        supplied_arguments = normalized_arguments if isinstance(normalized_arguments, dict) else {}
         try:
+            validate_inputs_against_schema(
+                self.input_schema,
+                supplied_arguments,
+                reject_unknown=False,
+                cli_hints=False,
+            )
+        except InputContractError as contract_error:
+            raise ValueError(
+                f"Tool '{self.name}' called with invalid input: "
+                + "; ".join(contract_error.problems)
+            ) from None
+
+    def _answer_from_active_mock(self, normalized_arguments: Any) -> tuple[bool, Any]:
+        from tactus.core.mocking import mock_manager_serving_tool_calls
+
+        mock_manager = mock_manager_serving_tool_calls(self.tool_primitive)
+        if mock_manager is None:
+            return False, None
+        supplied_arguments = normalized_arguments if isinstance(normalized_arguments, dict) else {}
+        mock_result = mock_manager.get_mock_response(self.name, supplied_arguments)
+        if mock_result is None:
+            return False, None
+        mock_manager.record_call(self.name, supplied_arguments, mock_result)
+        return True, mock_result
+
+    def _call_without_policy(self, normalized_arguments: Any) -> Any:
+        self._check_arguments_against_input_schema(normalized_arguments)
+        try:
+            was_mocked, mock_result = self._answer_from_active_mock(normalized_arguments)
+            if was_mocked:
+                if self.tool_primitive and self.record_calls:
+                    self.tool_primitive.record_call(self.name, normalized_arguments, mock_result)
+                return mock_result
 
             # Execute the implementation
             # Try **kwargs first (MCP tool wrappers), fall back to single-arg
