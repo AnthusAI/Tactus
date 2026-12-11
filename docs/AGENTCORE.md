@@ -18,7 +18,8 @@ This page is written for procedure authors and operators. The adapter is optiona
 | `tactus agentcore package`, `deploy`, `invoke`, `destroy` for Arm64 and x86_64 | Built and run on real AWS for both architectures. |
 | A Policy block that forbids `File.write`, in a deployed runtime, with a real model call | Run on real AWS (OpenAI `gpt-6-luna`). |
 | Least-privilege IAM roles | Built, and every permission tested by removing it. Policies are in [`docs/agentcore-iam/`](agentcore-iam/README.md). |
-| Not built | Long-running `/ping` sessions, decision logs from AgentCore Policy, what a runtime session receives as an IAM agent identity, a repeatable acceptance suite, and the provider-neutral host contract in core. |
+| Built, not yet verified on AWS | Background runs that keep a session busy past 15 minutes (`"background": true`), and procedures a host resolves as data. Unit tests only. |
+| Not built | A recorded outcome for a run the service cut off at its session lifetime, decision logs from AgentCore Policy, what a runtime session receives as an IAM agent identity, a repeatable acceptance suite, and the provider-neutral host contract in core. |
 
 ## The same procedure runs everywhere
 
@@ -187,6 +188,24 @@ The run belongs to the runtime session id alone, so one session can run successi
 
 Not verified on real AWS yet: this path has unit tests only.
 
+## Runs longer than 15 minutes
+
+One invocation is one request, and the service allows a request 15 minutes. A run that may work longer is started in the background:
+
+```json
+{"background": true, "input": {"topic": "..."}}
+```
+
+The invocation answers `{"status": "ACCEPTED"}` at once. The run goes on in a worker thread, and the app answers `HealthyBusy` on `GET /ping` for as long as it works, which is what tells the service to keep the session alive (up to the service's session lifetime, 8 hours at the time of writing). When the run ends, its status is stored with its checkpoints.
+
+To learn how it ended, either invoke the same session with `{"status_query": true}`, which answers `{"status": ..., "saved_steps": n}` and runs nothing (`RUNNING` while the run is working), or pass `background_outcome_listener` to `build_runtime_app`: it is called with the session id and the full outcome document, result included, so a host can put the outcome on its own queue. A status query does not return the result.
+
+A second background invocation of a session that is still working answers `{"status": "RUNNING"}` and starts nothing.
+
+If the session ends while a run is working (the service's lifetime, or a restart), the run records no outcome and a status query keeps answering `RUNNING` with the steps saved so far. Invoke the session again to resume it: saved agent turns and tool calls are replayed, not repeated. Recording an outcome that names the limit is not built yet.
+
+Not verified on real AWS yet: a run that stays busy for more than 15 minutes.
+
 ## Continuing a waiting run
 
 Invoke the same session id with a `resume` list. The run replays its saved steps and continues from the first step that has no result. Agent turns, model calls, `Human.*` calls, `Step.checkpoint` and direct tool calls (`issue_refund({...})`) are saved steps: on replay they return their saved result and are not performed again. Other Lua code runs again, so keep side effects inside a tool or `Step.checkpoint`.
@@ -284,7 +303,7 @@ All runs were on 9 and 10 December 2026 in one account in us-east-2, through the
 
 Problems found by these runs and fixed: a resume that carried no input lost it (the first invocation's input is now stored and reused); a child's accepted response was blocked by its own work (children now run in a worker thread); a procedure that started itself recursively created hundreds of sessions (children are now limited to a depth of 3 and 20 children per wait); and `destroy` failed when two deployments shared a bucket and could not be repeated.
 
-Not verified: a session that stays busy for more than 15 minutes (`/ping` handling), what AgentCore Policy's decision log contains, what a runtime session receives under the IAM agent identity preview, and a real bill.
+Not verified: a session that stays busy for more than 15 minutes (the background run above is built and unit tested, and waits for a 40-minute run on AWS), what AgentCore Policy's decision log contains, what a runtime session receives under the IAM agent identity preview, and a real bill.
 
 ## Choosing between Lambda and AgentCore
 

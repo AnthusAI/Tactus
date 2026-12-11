@@ -262,6 +262,26 @@ class ProcedureInvocationHandler:
         self._schedule_resume_if_needed(runtime_session_id, outcome)
         return outcome
 
+    def recorded_status(self, runtime_session_id: str) -> Dict[str, Any]:
+        """What storage says about the session's run, without running anything.
+
+        A run that the service ended before it could record an outcome still reads RUNNING
+        here, with the number of steps it saved: invoking the session again resumes it from
+        those steps.
+        """
+        if self._procedure_name is None and self._procedure_source_resolver is None:
+            return {"status": STATUS_FAILED, "error": "this handler has no procedure"}
+        procedure_identifier = procedure_identifier_for_session(
+            self._procedure_name or SESSION_RUN_NAME, runtime_session_id
+        )
+        run_metadata = self._storage_for(runtime_session_id).load_procedure_metadata(
+            procedure_identifier
+        )
+        return {
+            "status": run_metadata.status,
+            "saved_steps": len(run_metadata.execution_log),
+        }
+
     def _resolved_procedure_source(
         self, payload: Dict[str, Any], runtime_session_id: str
     ) -> Optional[ProcedureSource]:
