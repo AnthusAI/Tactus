@@ -140,7 +140,22 @@ def test_is_docker_available_handles_timeout(monkeypatch):
     available, reason = docker_manager.is_docker_available()
 
     assert available is False
-    assert "timeout" in reason
+    assert "no answer within" in reason
+
+
+def test_is_docker_available_gives_up_within_a_few_seconds(monkeypatch):
+    monkeypatch.setattr(docker_manager.shutil, "which", lambda _name: "/usr/bin/docker")
+    seen = {}
+
+    def fake_run(*_args, **kwargs):
+        seen["timeout"] = kwargs["timeout"]
+        raise subprocess.TimeoutExpired(cmd="docker", timeout=kwargs["timeout"])
+
+    monkeypatch.setattr(docker_manager.subprocess, "run", fake_run)
+
+    docker_manager.is_docker_available()
+
+    assert seen["timeout"] <= 5
 
 
 def test_is_docker_available_handles_file_not_found(monkeypatch):

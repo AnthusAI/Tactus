@@ -26,7 +26,7 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence
 
 from tactus.protocols.models import ExecutionRun
 
@@ -215,6 +215,7 @@ class CommandLineRun:
     source_hash: str
     decision: RunDecision
     saves_runs: bool
+    run_options: dict[str, Any] = field(default_factory=dict)
     started_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     concluded: bool = False
 
@@ -256,6 +257,7 @@ class CommandLineRun:
                 inputs=json_safe(self.inputs),
                 input_hash=self.input_hash,
                 source_hash=self.source_hash,
+                run_options=json_safe(self.run_options),
                 result=json_safe(result),
                 error=error,
             )
@@ -346,6 +348,7 @@ def begin_command_line_run(
     source_text: str,
     fresh: bool,
     keeps_saved_steps_on_host: bool = True,
+    run_options: Optional[Mapping[str, Any]] = None,
 ) -> CommandLineRun:
     """Decide what this run does and save its record; `decision.refusal` is set to stop it."""
     input_hash = hash_of_task_and_inputs(task_name, inputs)
@@ -367,6 +370,7 @@ def begin_command_line_run(
         source_hash=source_hash,
         decision=decision,
         saves_runs=saves_runs,
+        run_options=dict(run_options or {}),
     )
     if decision.kind == DECISION_REFUSE:
         return command_line_run
@@ -396,3 +400,15 @@ def resolve_run_id(storage_backend: Any, run_id_or_prefix: str) -> ExecutionRun:
             + ", ".join(run.run_id for run in prefix_matches)
         )
     raise FileNotFoundError(f"No run {run_id_or_prefix!r} found.")
+
+
+def command_line_arguments_for_run_options(
+    run_options: Mapping[str, Any], explicit_arguments: Sequence[str]
+) -> list[str]:
+    """Flags that repeat the saved mode of a run, unless the caller already chose that mode."""
+    chose_sandbox_mode = any(
+        argument in {"--sandbox", "--no-sandbox"} for argument in explicit_arguments
+    )
+    if run_options.get("sandbox") is False and not chose_sandbox_mode:
+        return ["--no-sandbox"]
+    return []

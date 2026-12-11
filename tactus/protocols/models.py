@@ -560,6 +560,10 @@ class ExecutionRun(BaseModel):
     source_hash: Optional[str] = Field(
         default=None, description="Hash of the .tac source, compared before a run resumes"
     )
+    run_options: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Mode flags the run was started with (such as sandbox), reused on resume",
+    )
     result: Any = Field(default=None, description="Result the run returned, once it completed")
     error: Optional[str] = Field(default=None, description="Why the run failed")
 

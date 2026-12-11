@@ -64,6 +64,27 @@ Agents are non-deterministic by nature; you typically structure correctness arou
 - bounded loops and stopping conditions
 - specifications (BDD) that assert observable behavior
 
+## What `result.output` holds
+
+A turn's `result.output` is the agent's reply as plain text unless that agent declares its own `output = { ... }`. A procedure's `output` schema describes what the procedure returns; it does not change the agents inside it.
+
+```lua
+local speaker = Agent {
+    model = "openai/gpt-4o-mini",
+    system_prompt = "Reply in one sentence.",
+}
+
+Procedure {
+    output = { reply = field.string{required = true} },
+    function(input)
+        local result = speaker({message = "Say hello."})
+        return {reply = tostring(result.output)}
+    end
+}
+```
+
+Here `result.output` is the text. Give the agent `output = { verdict = field.string{required = true}, reason = field.string{required = true} }` and the same call returns a table with those fields.
+
 ## Request timeout, prewarming, and lifecycle telemetry
 
 Set `request_timeout` on an Agent when provider requests need a bounded timeout.

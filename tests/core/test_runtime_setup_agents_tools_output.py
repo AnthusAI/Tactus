@@ -441,11 +441,11 @@ async def test_setup_agents_output_schema_fallback(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_setup_agents_procedure_output_schema_fallback(monkeypatch):
+async def test_setup_agents_does_not_inherit_procedure_output_schema(monkeypatch):
     runtime = runtime_module.TactusRuntime(procedure_id="proc", hitl_handler=object())
     runtime.lua_sandbox = DummyLuaSandbox()
     runtime.toolset_registry = {}
-    runtime.config = {"output": {"field": {"type": "string"}}}
+    runtime.config = {"output": {"reply": {"type": "string"}}}
     runtime.registry = SimpleNamespace(
         agents={
             "agent": {
@@ -462,12 +462,14 @@ async def test_setup_agents_procedure_output_schema_fallback(monkeypatch):
 
     monkeypatch.setattr(runtime, "_initialize_dependencies", _noop_dependencies)
 
-    calls = {"schema": 0}
+    schema_calls = []
+    agent_configs = []
 
-    def fake_schema(_schema, _name):
-        calls["schema"] += 1
+    def fake_schema(schema, name):
+        schema_calls.append(name)
 
     def fake_agent(name, config, **_kwargs):
+        agent_configs.append(config)
         return SimpleNamespace()
 
     monkeypatch.setattr(runtime, "_create_output_model_from_schema", fake_schema)
@@ -475,7 +477,42 @@ async def test_setup_agents_procedure_output_schema_fallback(monkeypatch):
 
     await runtime._setup_agents(context={})
 
-    assert calls["schema"] == 1
+    assert schema_calls == []
+    assert not agent_configs[0].get("output_schema")
+
+
+@pytest.mark.asyncio
+async def test_setup_agents_keeps_agent_own_output_schema(monkeypatch):
+    runtime = runtime_module.TactusRuntime(procedure_id="proc", hitl_handler=object())
+    runtime.lua_sandbox = DummyLuaSandbox()
+    runtime.toolset_registry = {}
+    runtime.config = {"output": {"reply": {"type": "string"}}}
+    own_schema = {"verdict": {"type": "string"}}
+    runtime.registry = SimpleNamespace(
+        agents={
+            "agent": {
+                "system_prompt": "sys",
+                "provider": "openai",
+                "model": "gpt-4o",
+                "output": own_schema,
+            }
+        }
+    )
+    runtime.agents = {}
+
+    async def _noop_dependencies():
+        return None
+
+    monkeypatch.setattr(runtime, "_initialize_dependencies", _noop_dependencies)
+    agent_configs = []
+    monkeypatch.setattr(
+        "tactus.dspy.agent.create_dspy_agent",
+        lambda name, config, **_kwargs: agent_configs.append(config) or SimpleNamespace(),
+    )
+
+    await runtime._setup_agents(context={})
+
+    assert agent_configs[0]["output_schema"] == own_schema
 
 
 @pytest.mark.asyncio

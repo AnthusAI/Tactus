@@ -1,0 +1,20 @@
+{
+  "id": "tcts-ee024405-02b9-4e26-bf9d-cd21b3e2e294",
+  "title": "Agent result.output is a table when the procedure declares an output schema",
+  "description": "Agents inherited the procedure-level output schema, so result.output came back as a table instead of text. Fixed in runtime agent setup.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:19:57.926451Z",
+  "updated_at": "2026-12-11T13:20:06.704574Z",
+  "closed_at": "2026-12-11T13:20:06.704022Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
