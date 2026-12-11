@@ -25,6 +25,8 @@ Tactus uses a **cascading configuration system** where settings from multiple so
 
 **Exception: `operator_policy`.** The operator's Dogwood policy file is read only from user and system configuration (and from `tactus run --policy`). It is ignored, with a warning, in sidecar, directory and project configuration, because those files can ship with a procedure. See [POLICY.md](POLICY.md#operator-policy).
 
+**Exception: `procedure_access`.** The folders and environment variables that procedure code may reach (`procedure_access.file_directories` and `procedure_access.environment_variables`) are read only from user and system configuration, for the same reason. In sidecar, directory and project configuration they are ignored. See [UPGRADING.md](UPGRADING.md) and the [trust model](TRUST_MODEL.md#what-the-operator-can-widen).
+
 ## Configuration Files
 
 ### User Configuration (`~/.tactus/config.yml`)

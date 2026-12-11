@@ -413,7 +413,9 @@ class TactusStdlibContext:
         if self._path_validator is None:
             from tactus.utils.safe_file_library import PathValidator
 
-            self._path_validator = PathValidator(self.base_path)
+            self._path_validator = PathValidator(
+                self.base_path, getattr(self._lua_sandbox, "procedure_code_access", None)
+            )
         return self._path_validator
 
     def validate_path(self, filepath: str) -> str:

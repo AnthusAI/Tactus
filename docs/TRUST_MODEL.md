@@ -39,21 +39,30 @@ Procedure code is the Lua in the `.tac` file: the `Procedure` function, inline t
 | --- | --- | --- |
 | Lua `io`, the real `os`, `load`, `dofile`, the Python bridge | Removed | Removed |
 | Read and write files **under the procedure's folder** with `File` and `tactus.io` | Yes | Yes, in the mounted workspace |
-| Read and write files **anywhere the operator's user can**, using an absolute path with `File.read`, `File.write`, `File.exists`, `File.size` | **Yes** | Only inside the container and its mounts |
+| Read and write files outside the procedure's folder with `File` | Only in folders the operator allows (`--allow-files`, see below) | Only inside the container and its mounts |
+| Read or write the runtime's own files: `.tactus` and `.tac` folders, the operator's policy file, saved state and policy history | Refused | Refused |
 | Absolute paths through `tactus.io.*` (CSV, JSON, Parquet and the rest) | Refused | Refused |
 | `../` paths that leave the procedure's folder | Refused | Refused |
-| Read environment variables with `os.getenv` | **Yes, any variable, including API keys** | Only the container's environment, which holds no provider keys |
+| Read environment variables with `os.getenv` | Only variables the operator allows (`--allow-env`, see below); others read as `nil` | Only allowed variables of the container's environment, which holds no provider keys |
 | Network requests through standard library modules such as `tactus.web` | Yes, from the host | Yes, from the container unless `sandbox.network: none` |
 | Run a host program (`Tool { use = "cli.<command>" }`) or a Python function (`Tool { use = "plugin.<module>.<function>" }`) | Yes, with the operator's rights | Inside the container |
 | Call model providers | Yes, with keys from the host environment | Through the host-side broker; the container never holds the keys |
 | Use unlimited memory and time | Yes, unless `lua_sandbox` limits are set | Bounded by the container's memory, CPU and timeout |
 
-Two rows deserve a plain statement, because earlier versions of this documentation said otherwise:
+### What the operator can widen
 
-- **`File` accepts absolute paths.** Without a container, a procedure can read or write any file the operator's user can. A policy can forbid it (see below), and the container limits it to the mounted workspace.
-- **`os.getenv` is available.** Without a container, a procedure can read any environment variable, including a model provider's key.
+Files and environment variables are closed by default and opened by the operator, never by the procedure:
 
-Both are on the list of things we intend to tighten by default. See risks R1 and R2 in the [threat model](THREAT_MODEL.md#risk-register).
+| To allow | One run | Every run on this machine | A deployed host | Your own application |
+| --- | --- | --- | --- | --- |
+| A folder for `File` | `--allow-files <folder>` | `procedure_access.file_directories` in `~/.tactus/config.yml` | `TACTUS_ALLOW_FILE_DIRECTORIES` | `allowed_file_directories=[...]` |
+| An environment variable | `--allow-env <NAME>` | `procedure_access.environment_variables` in `~/.tactus/config.yml` | `TACTUS_ALLOW_ENVIRONMENT_VARIABLES` | `allowed_environment_variables=[...]` |
+
+These settings are read only from places the procedure's author does not control. A sidecar file or a project `.tactus/config.yml` that names them is ignored. Allowed folders apply to `File`; `tactus.io` always stays inside the procedure's folder.
+
+Versions up to 0.55 allowed both by default. If you are upgrading, read [UPGRADING.md](UPGRADING.md).
+
+These defaults stop mistakes and stop a procedure from helping itself to your files and keys. They are enforced in the same process as the procedure, so they are not containment of code built to attack the runtime: a `cli.` or `plugin.` tool, for example, runs with your full rights. For procedures you do not trust, use the container.
 
 ## What each layer promises
 
@@ -86,17 +95,21 @@ The agent is never trusted, so the question is how much damage a wrong or manipu
 - **Assume the content it reads is trying to redirect it.** A web page or an email can contain instructions. Policy and tool selection still hold when the agent is fooled; the system prompt does not.
 - **Remember what leaves the machine.** Everything in the agent's context goes to the model provider.
 
-## Using policy to close the gaps without Docker
+## Using policy to narrow access further
 
-Until the defaults are tightened, a policy can confine file access for procedure code and agents alike:
+The defaults keep procedure code in its own folder. A policy can narrow that again, for procedure code and agents alike, for example to make a folder read-only:
 
 ```
-@id("files_stay_in_the_project")
-forbid (principal, action in [Tactus::Action::"file.read", Tactus::Action::"file.write"], resource)
-when { context.input.path like "/*" };
+@id("inputs_are_read_only")
+forbid (principal, action == Tactus::Action::"file.write", resource)
+when { context.input.path like "inputs/*" };
+
+@id("only_the_region_variable")
+forbid (principal, action == Tactus::Action::"env.read", resource)
+unless { context.input.name == "SERVICE_REGION" };
 ```
 
-Put rules like this in the operator's policy file (`tactus run --policy`), where the procedure cannot change them. Policy does not govern `os.getenv`; to keep secrets from procedure code, use the container, or start Tactus with an environment that does not contain them.
+Put rules like this in the operator's policy file (`tactus run --policy`), which procedure code cannot read or write.
 
 This is a guardrail against mistakes, not containment. See [What procedure-code policy promises](POLICY.md#what-procedure-code-policy-promises).
 
