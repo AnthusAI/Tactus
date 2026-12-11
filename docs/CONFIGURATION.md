@@ -243,16 +243,17 @@ Control network access for procedures:
 
 ```yaml
 sandbox:
-  network: "none"  # Network mode (default: none)
+  network_mode: "broker_only"  # broker_only (default), bridge, or host_declared (operator-only)
+  network: "bridge"            # Used only when network_mode is bridge or host_declared
 
-  # Options:
-  # - "bridge": Default Docker bridge (allows outbound connections)
+  # Options for network:
+  # - "bridge": A private per-run Docker network (allows outbound connections)
   # - "none": No network access in the runtime container (most secure)
   # - "host": Use host network (not recommended for security)
   # - "custom-network": Use a custom Docker network
 ```
 
-With the brokered sandbox runtime, `network: none` can still support LLM calls because the runtime talks to a host-side broker over the configured broker transport (default: `stdio`).
+The default `network_mode: broker_only` gives the container no network. With the brokered sandbox runtime this can still support LLM calls because the runtime talks to a host-side broker over the configured broker transport (default: `stdio`).
 
 If you enable runtime networking (`network != none`), treat that as higher risk and enforce egress controls so the runtime can only reach the broker. See [Sandboxing Guide: Threat Model](./SANDBOXING.md#threat-model).
 

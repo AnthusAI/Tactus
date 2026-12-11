@@ -18,7 +18,7 @@ When the Docker sandbox is used:
 
 - The **runtime container is secretless** (Tactus refuses to pass common API-key env vars into the container).
 - Privileged operations (currently: **LLM API calls**, plus a tiny allowlisted set of **host tools**) are executed by a **host-side broker** and streamed back to the runtime.
-- The defaults are `sandbox.network: bridge` and `sandbox.broker_transport: tcp`, so the container has networking and reaches the broker over TCP. Set `sandbox.network: none` to remove container networking; `broker_transport: stdio` works with it but is deprecated.
+- The default is `sandbox.network_mode: broker_only`: the container has no network at all (`--network none`) and reaches the broker over its standard input and output, whatever `broker_transport` says (except `tls`, which needs a network and is refused). The container cannot reach the internet, your local network, services on the host, or other containers. Model calls and brokered tools still work, because they go through the broker. `sandbox.network_mode: bridge` gives the container networking again, on its own private network (see below).
 
 What is intentionally not done yet:
 - Full tool runner system (`sandbox`/`isolated`/`host` runners for arbitrary tools)
@@ -223,7 +223,7 @@ tactus sandbox rebuild
 - **Fresh container per execution:** Each `tactus run` spawns a new Docker container
 - **Default project access:** Your current directory is automatically mounted to `/workspace:rw`, allowing procedures to read and write project files
 - **Resource limits:** Memory (default 2GB) and CPU (default 2 cores) limits
-- **Network isolation:** Default `bridge` mode for broker communication; procedures don't get direct network access without explicit tools
+- **Network isolation:** Default `broker_only` mode: no container network; the broker is reached over stdio
 - **Container isolation:** Procedures can only access the mounted project directory, not your entire filesystem
 - **Additional volume mounts:** You can mount other directories (e.g., external data) via your user configuration (sidecar `volumes` are ignored unless you trust the folder)
 
@@ -280,21 +280,30 @@ For detailed configuration syntax and examples, see the [Configuration Guide](./
 **Network isolation:**
 ```yaml
 sandbox:
-  network: "none"           # Disable all network access in the runtime container (default: bridge)
-  broker_transport: "stdio" # Deprecated, but works without container networking (default: tcp)
+  network_mode: broker_only   # default: no container network, broker over stdio
+  # network_mode: bridge      # private per-run network with internet access
+  # network_mode: host_declared  # reserved for destination allow-lists; today the same as bridge, with a warning
 ```
-With the brokered runtime, `network: none` can still support LLM calls (the runtime talks to the host broker over stdio).
+`network_mode` is operator-only, like the rest of the `sandbox` section: it cannot be set from files that ship with a procedure.
+
+- `broker_only` (default): `docker run --network none`. The runtime talks to the host broker over stdio, so LLM calls, brokered tools and MCP servers work. Nothing else is reachable, and no `host.docker.internal` alias is added.
+- `bridge`: each run creates its own Docker network named `tactus-sandbox-<execution id>` (`docker network create --opt com.docker.network.bridge.enable_icc=false`), so concurrent runs and tenants cannot talk to each other, and removes it when the run ends, including after a failure or interruption. At the start of a run, leftover `tactus-sandbox-*` networks older than a minute that no container uses are removed. The container still has internet and local-network access, and on Linux it can reach the host through `host.docker.internal`, which is mapped to the gateway of its own network (the address the broker listens on). Use this mode for procedures that need the web, and use `broker_transport: tcp` or `tls` with it.
+- `host_declared`: meant for egress only to destinations the operator declares. No destination allow-list setting exists yet, so it behaves like `bridge` and logs a warning.
+
+`sandbox.network` still applies in `bridge` and `host_declared`: `bridge` (default) means the private per-run network, `none` removes networking, and any other value names an existing Docker network that is used as it is. With `broker_only` it is ignored.
+
+Limitation: in `bridge` mode Docker does not stop the container from reaching other services on the host. A service on the host that listens on all interfaces can be reached through the host gateway. Use `broker_only`, or host firewall rules, when that matters.
 
 **Remote-style broker connectivity (cloud/K8s spike):**
 ```yaml
 sandbox:
-  network: "bridge"        # Runtime container has networking
+  network_mode: "bridge"   # Runtime container has networking
   broker_transport: "tcp"  # Or "tls"
   broker_host: "broker"    # As seen from inside the container
 ```
 In this mode you must rely on infrastructure controls (K8s NetworkPolicy / security groups) so the runtime can only reach the broker.
 
-**Where the TCP/TLS broker listens.** `sandbox.broker_bind_host` is unset by default. Unset means `127.0.0.1` on macOS and Windows (Docker Desktop reaches the host's loopback through `host.docker.internal`), and on Linux the gateway address of the docker bridge network, found with `docker network inspect bridge`. If that lookup fails, Tactus logs a warning and binds `127.0.0.1`, which containers on Linux cannot reach; set `broker_bind_host` to the gateway address yourself. Setting `0.0.0.0` listens on every interface and logs a warning.
+**Where the TCP/TLS broker listens.** `sandbox.broker_bind_host` is unset by default. Unset means `127.0.0.1` on macOS and Windows (Docker Desktop reaches the host's loopback through `host.docker.internal`), and on Linux the gateway address of the docker bridge network, found with `docker network inspect` on the run's private network (or `bridge` for an existing named network). If that lookup fails, Tactus logs a warning and binds `127.0.0.1`, which containers on Linux cannot reach; set `broker_bind_host` to the gateway address yourself. Setting `0.0.0.0` listens on every interface and logs a warning.
 
 **How the broker protects itself.**
 - The per-run broker token reaches the container through a private `--env-file` (mode 0600, in a private temporary directory removed shortly after the container starts), so it is not in the `docker run` arguments, `ps`, or the debug log. Logged commands hide values of secret-looking variables.
@@ -611,9 +620,9 @@ logger.info(f"Tool call: {tool_name}", extra={
 \`\`\`
 
 ⚠ **Network Access**
-- The runtime container has networking by default (`sandbox.network: bridge`); set `sandbox.network: none` to remove it
+- The runtime container has no networking by default (`sandbox.network_mode: broker_only`); `sandbox.network_mode: bridge` gives it a private per-run network with internet access
 - Broker process has network access for LLM calls and other brokered capabilities
-- If enabling runtime networking (`sandbox.network != none`), enforce egress controls (NetworkPolicy / SGs) so the runtime can only reach the broker
+- If enabling runtime networking (`sandbox.network_mode` other than `broker_only`), enforce egress controls (NetworkPolicy / SGs) so the runtime can only reach the broker
 
 ## Threat Summary
 

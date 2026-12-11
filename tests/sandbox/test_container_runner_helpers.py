@@ -309,7 +309,9 @@ def test_run_sync_wraps_asyncio(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_returns_failure_for_invalid_transport(monkeypatch):
-    config = SandboxConfig(mount_current_dir=False, broker_transport="invalid")
+    config = SandboxConfig(
+        mount_current_dir=False, broker_transport="invalid", network_mode="bridge"
+    )
     runner = ContainerRunner(config)
 
     monkeypatch.setenv("TACTUS_AUTO_REBUILD_SANDBOX", "false")

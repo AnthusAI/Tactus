@@ -2,6 +2,16 @@
 
 Changes that can break a procedure that worked before, newest first. Each entry says what changed, how to tell if it affects you, and what to do.
 
+## The Docker sandbox container has no network by default
+
+**Before:** the container ran on Docker's default bridge network. It could reach the internet, your local network, services on the host through `host.docker.internal`, and other containers.
+
+**Now:** `sandbox.network_mode` defaults to `broker_only`. The container runs with `--network none` and talks to the host broker over standard input and output, so model calls and brokered tools work as before. `broker_transport` is treated as `stdio` in this mode, and `tls` is refused. No `host.docker.internal` alias is added.
+
+**Are you affected?** Yes, if code inside the container needs the network itself, such as a procedure that fetches web pages or calls an HTTP API from the container, or a setup that relies on `broker_transport: tcp` or `tls`.
+
+**What to do.** Set the operator-only setting `sandbox.network_mode: bridge` in `~/.tactus/config.yml` (or pass `--sandbox-network bridge`). Each run then gets its own private Docker network, `tactus-sandbox-<execution id>`, with traffic between containers disabled, removed when the run ends. `host_declared` is accepted for future destination allow-lists and behaves like `bridge` for now. Procedure-supplied files cannot set it. See [SANDBOXING.md](SANDBOXING.md).
+
 ## Saved run files are signed
 
 Checkpoint files and policy history files are signed with a key that lives outside the project, in `~/.tactus/integrity.key` (created with mode 0600 on first use; set `TACTUS_INTEGRITY_KEY_FILE` to use another file). A file that does not match its signature, for example a recorded answer edited by hand or a line deleted from a policy history, is refused with an error that names the file and `--accept-unverified-state`. That flag loads the file anyway and logs a warning.

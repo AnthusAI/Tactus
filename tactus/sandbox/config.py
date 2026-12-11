@@ -6,7 +6,7 @@ Defines the SandboxConfig Pydantic model for controlling container execution.
 
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -73,6 +73,9 @@ DANGEROUS_HOME_ENTRIES = (
     ".npmrc",
 )
 DEFAULT_WORKSPACE_VOLUME = ".:/workspace:rw"
+NETWORK_MODE_BROKER_ONLY = "broker_only"
+NETWORK_MODE_BRIDGE = "bridge"
+NETWORK_MODE_HOST_DECLARED = "host_declared"
 
 
 def container_environment_name_is_allowed(name: str, extra_allowed_names: list[str]) -> bool:
@@ -164,10 +167,25 @@ class SandboxConfig(BaseModel):
         description="Additional volume mounts in 'host:container:mode' format",
     )
 
-    # Network mode
+    # Operator-only: what the container may reach on the network.
+    # - broker_only (default): no container network at all; the broker is reached over stdio
+    # - bridge: a private per-run bridge network with inter-container traffic disabled
+    # - host_declared: like bridge, until destination allow-lists exist
+    network_mode: Literal["broker_only", "bridge", "host_declared"] = Field(
+        default=NETWORK_MODE_BROKER_ONLY,
+        description=(
+            "What the container may reach: broker_only (no network; broker over stdio), "
+            "bridge (private per-run network with internet access) or host_declared"
+        ),
+    )
+
+    # Docker network used when network_mode is bridge or host_declared
     network: str = Field(
         default="bridge",
-        description="Docker network mode (bridge for broker access, none blocks all network)",
+        description=(
+            "Docker network for network_mode bridge/host_declared. 'bridge' creates a private "
+            "per-run network; 'none' removes networking; any other value names an existing network"
+        ),
     )
 
     # Broker transport (how the secretless runtime reaches the host broker)
@@ -232,6 +250,14 @@ class SandboxConfig(BaseModel):
         default_factory=list,
         description="Extra environment variable names allowed to enter the container",
     )
+
+    def container_has_no_network(self) -> bool:
+        """True when the container runs with no network interface at all."""
+        return self.network_mode == NETWORK_MODE_BROKER_ONLY or self.network == "none"
+
+    def wants_per_run_network(self) -> bool:
+        """True when each run gets its own private bridge network."""
+        return self.network_mode != NETWORK_MODE_BROKER_ONLY and self.network == "bridge"
 
     def get_mcp_servers_path(self) -> Path:
         """Get the expanded MCP servers path."""

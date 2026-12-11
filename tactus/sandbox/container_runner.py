@@ -44,6 +44,11 @@ logger = logging.getLogger(__name__)
 SECRET_RUN_ENV_KEYS = frozenset({"TACTUS_BROKER_TOKEN"})
 ENV_FILE_REMOVAL_DELAY_SECONDS = 3.0
 LOOPBACK_BIND_HOST = "127.0.0.1"
+SANDBOX_NETWORK_LABEL = "tactus-sandbox-created"
+STALE_NETWORK_NAME_PATTERN = re.compile(r"^tactus-sandbox-[0-9a-f]{8}$")
+STALE_NETWORK_MINIMUM_AGE_SECONDS = 60
+NETWORK_REMOVAL_ATTEMPTS = 3
+NETWORK_REMOVAL_RETRY_SECONDS = 1.0
 
 
 def write_private_env_file(environment: Dict[str, str]) -> Path:
@@ -386,6 +391,90 @@ class ContainerRunner:
 
         return None
 
+    def _effective_broker_transport(self) -> str:
+        """Broker transport actually used: network-less runs always use stdio."""
+        configured_transport = (self.config.broker_transport or "stdio").lower()
+        if self.config.network_mode != "broker_only":
+            return configured_transport
+        if configured_transport == "tls":
+            raise SandboxError(
+                "sandbox.broker_transport='tls' needs container networking. Set "
+                "sandbox.network_mode to 'bridge' to use it."
+            )
+        return "stdio"
+
+    async def _docker_cli(self, arguments: List[str]) -> tuple[int, str]:
+        """Run one docker CLI command and return its exit code and standard output."""
+        process = await asyncio.create_subprocess_exec(
+            "docker",
+            *arguments,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        standard_output, _ = await process.communicate()
+        return process.returncode or 0, standard_output.decode("utf-8", errors="replace")
+
+    async def _create_run_network(self, network_name: str) -> None:
+        creation_epoch_seconds = int(time.time())
+        exit_code, _ = await self._docker_cli(
+            [
+                "network",
+                "create",
+                "--driver",
+                "bridge",
+                "--opt",
+                "com.docker.network.bridge.enable_icc=false",
+                "--label",
+                f"{SANDBOX_NETWORK_LABEL}={creation_epoch_seconds}",
+                network_name,
+            ]
+        )
+        if exit_code != 0:
+            raise SandboxError(f"Could not create the sandbox network {network_name}")
+
+    async def _remove_run_network(self, network_name: str) -> None:
+        for attempt in range(NETWORK_REMOVAL_ATTEMPTS):
+            try:
+                exit_code, _ = await self._docker_cli(["network", "rm", network_name])
+            except Exception:
+                logger.debug("[SANDBOX] Could not remove network %s", network_name, exc_info=True)
+                return
+            if exit_code == 0:
+                return
+            if attempt + 1 < NETWORK_REMOVAL_ATTEMPTS:
+                await asyncio.sleep(NETWORK_REMOVAL_RETRY_SECONDS)
+        logger.warning("[SANDBOX] Could not remove the sandbox network %s", network_name)
+
+    async def _remove_stale_run_networks(self) -> None:
+        """Remove leftover per-run networks from earlier runs that ended without cleanup."""
+        try:
+            exit_code, listing = await self._docker_cli(
+                [
+                    "network",
+                    "ls",
+                    "--filter",
+                    f"label={SANDBOX_NETWORK_LABEL}",
+                    "--format",
+                    '{{.Name}} {{index .Labels "' + SANDBOX_NETWORK_LABEL + '"}}',
+                ]
+            )
+            if exit_code != 0:
+                return
+            current_epoch_seconds = time.time()
+            for listing_line in listing.splitlines():
+                name_and_created = listing_line.split()
+                if len(name_and_created) != 2:
+                    continue
+                network_name, created_text = name_and_created
+                if not STALE_NETWORK_NAME_PATTERN.match(network_name) or not created_text.isdigit():
+                    continue
+                if current_epoch_seconds - int(created_text) < STALE_NETWORK_MINIMUM_AGE_SECONDS:
+                    continue
+                await self._docker_cli(["network", "rm", network_name])
+        except Exception:
+            logger.debug("[SANDBOX] Stale network cleanup failed", exc_info=True)
+
     def _build_docker_command(
         self,
         working_dir: Path,
@@ -394,6 +483,8 @@ class ContainerRunner:
         execution_id: Optional[str] = None,
         callback_url: Optional[str] = None,
         volume_base_dir: Optional[Path] = None,
+        network_name: Optional[str] = None,
+        host_gateway_address: Optional[str] = None,
     ) -> List[str]:
         """
         Build the docker run command.
@@ -422,15 +513,23 @@ class ContainerRunner:
             container_name,
         ]
 
-        docker_command.extend(["--network", self.config.network])
+        if network_name is None:
+            network_name = "none" if self.config.container_has_no_network() else self.config.network
+        docker_command.extend(["--network", network_name])
 
-        # Ensure host.docker.internal resolves on Linux (needed for broker TCP/TLS).
+        # Containers with a network need host.docker.internal to reach the broker over TCP/TLS.
+        # It is skipped when there is no network, so the broker is the only host service in reach.
         if (
-            self.config.network != "none"
+            network_name != "none"
             and self.config.broker_host == "host.docker.internal"
             and sys.platform.startswith("linux")
         ):
-            docker_command.extend(["--add-host", "host.docker.internal:host-gateway"])
+            docker_command.extend(
+                [
+                    "--add-host",
+                    f"host.docker.internal:{host_gateway_address or 'host-gateway'}",
+                ]
+            )
 
         # Resource limits
         if self.config.limits.memory:
@@ -614,6 +713,8 @@ class ContainerRunner:
         start_timestamp = time.time()
         broker_server = None
         docker_cmd: List[str] = []
+        run_network_pending_removal: Optional[str] = None
+        broker_bind_host: Optional[str] = None
 
         # Create temporary workspace if not provided
         temp_workspace_path = None
@@ -645,8 +746,21 @@ class ContainerRunner:
                     volume_base_dir = None
 
             # Configure broker transport for this run.
-            broker_transport = (self.config.broker_transport or "stdio").lower()
+            broker_transport = self._effective_broker_transport()
             broker_env: dict[str, str]
+
+            if self.config.network_mode == "host_declared":
+                logger.warning(
+                    "[SANDBOX] sandbox.network_mode=host_declared has no destination allow-list "
+                    "yet, so the container can reach the internet like network_mode=bridge"
+                )
+            if self.config.wants_per_run_network():
+                await self._remove_stale_run_networks()
+                run_network_name = f"tactus-sandbox-{execution_identifier}"
+                await self._create_run_network(run_network_name)
+                run_network_pending_removal = run_network_name
+            else:
+                run_network_name = None
 
             # Load host MCP servers from user config if not provided
             broker_mcp_servers = self.broker_mcp_servers
@@ -672,10 +786,11 @@ class ContainerRunner:
 
                 broker_env = {"TACTUS_BROKER_SOCKET": STDIO_TRANSPORT_VALUE}
             elif broker_transport in ("tcp", "tls"):
-                if self.config.network == "none":
+                if self.config.container_has_no_network():
                     raise SandboxError(
                         "sandbox.broker_transport requires container networking. "
-                        "Set sandbox.network to 'bridge' (or another non-'none' mode)."
+                        "Set sandbox.network_mode to 'bridge' and sandbox.network to 'bridge' "
+                        "(or another non-'none' network)."
                     )
 
                 OpenAIChatBackend, TcpBrokerServer, _, _ = _import_broker_server_components()
@@ -700,7 +815,9 @@ class ContainerRunner:
 
                 broker_access_token = secrets.token_urlsafe(32)
                 broker_bind_host = await asyncio.to_thread(
-                    resolve_broker_bind_host, self.config.broker_bind_host, self.config.network
+                    resolve_broker_bind_host,
+                    self.config.broker_bind_host,
+                    run_network_name or self.config.network,
                 )
                 broker_server = TcpBrokerServer(
                     access_token=broker_access_token,
@@ -735,6 +852,13 @@ class ContainerRunner:
                 execution_id=execution_identifier,
                 callback_url=callback_url,
                 volume_base_dir=volume_base_dir,
+                network_name=run_network_name
+                or ("none" if self.config.container_has_no_network() else None),
+                host_gateway_address=(
+                    broker_bind_host
+                    if run_network_name and not self.config.broker_bind_host
+                    else None
+                ),
             )
 
             logger.debug("Docker command: %s", redacted_command_text(docker_cmd))
@@ -822,6 +946,8 @@ class ContainerRunner:
             )
         finally:
             remove_private_env_files(docker_cmd)
+            if run_network_pending_removal is not None:
+                await self._remove_run_network(run_network_pending_removal)
             if broker_server is not None:
                 try:
                     await broker_server.aclose()
@@ -857,7 +983,7 @@ class ContainerRunner:
         Returns:
             ExecutionResult from container.
         """
-        broker_transport = (self.config.broker_transport or "stdio").lower()
+        broker_transport = self._effective_broker_transport()
 
         stdio_request_prefix: Optional[str] = None
         if broker_transport == "stdio":

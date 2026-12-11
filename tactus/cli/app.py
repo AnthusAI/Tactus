@@ -1126,6 +1126,8 @@ def run(
             sandbox_config_dict["enabled"] = True
     if sandbox_network is not None:
         sandbox_config_dict["network"] = sandbox_network
+        if sandbox_network != "none" and "network_mode" not in sandbox_config_dict:
+            sandbox_config_dict["network_mode"] = "bridge"
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
 
