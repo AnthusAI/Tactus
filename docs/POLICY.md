@@ -115,6 +115,7 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"`, `"human.upload"`, `"human.custom"` | `"Human"` | `message` |
 | procedure code calls a tool directly | the tool's own action, such as `Tactus::Action::"send_email"` | the tool's groups | the tool's arguments |
 | procedure code uses a `Model` | `Tactus::Action::"model.predict"` | `"Model"` | `name`, `type` |
+| procedure code asks a `Decision` | `Tactus::Action::"<decision name>"` | `"Decision"` and `"Model"` | `provider`, `model`, `question_count` |
 | procedure code reads a file | `Tactus::Action::"file.read"` | `"File"` | `path` |
 | procedure code writes a file | `Tactus::Action::"file.write"` | `"File"` | `path` |
 | procedure code searches or researches the web | `Tactus::Action::"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
@@ -250,6 +251,20 @@ unless { context.input.model like "gpt-6-luna*" };
 ```
 
 When a model call completes, its `response` carries the token counts as `output.input_tokens` and `output.output_tokens`, so rules can look back at usage.
+
+### Decisions
+
+Each `Decision` block is an action named after it. Unlike other actions, its answers are recorded, so a rule can require that a decision passed before something else runs.
+
+```
+@id("send_only_after_a_passed_check")
+forbid (principal, action == Tactus::Action::"send_reply", resource)
+unless temporal {
+    formerly within 5m Tactus::Action::"reply_check"::response{ output.safe_to_send.verdict: "yes" }
+};
+```
+
+For each declared question the response records `verdict`, plus `probability` for a yes or no question, `choice` and `confidence` for a choice, and `score`, `level` and `confidence` for a score. The evidence is never recorded. A rule on `Tactus::Action::"Decision"` covers every decision, and a rule on `Tactus::Action::"Model"` covers decisions as well as agent model calls. See [DECISIONS.md](DECISIONS.md#policy) and `examples/75-decision-guards-an-action.tac`.
 
 ### Sub-procedures
 
@@ -799,6 +814,8 @@ The policy steps name a layer when it matters:
 
 The steps without a layer, such as `should be denied by policy rule "<rule id>"`, match a rule in either layer.
 
+The `tool call` steps look at tools an agent called. For a tool that procedure code calls directly, or for a decision, use the `action` form: `the <action> action should be denied by policy rule "<rule id>"`.
+
 ## When the policy is wrong
 
 The runtime checks the policy against the procedure's tools before anything runs. A syntax error, an unknown action or a type mismatch stops the run with Dogwood's diagnostic and the line inside the policy it points at, and no agent or tool executes. For example, a misspelled tool name:
@@ -879,7 +896,7 @@ tactus policy validate examples/82-policy-approvals-and-limits.tac
 author policy (examples/82-policy-approvals-and-limits.tac): OK, 5 rules
 ```
 
-This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate`, which checks syntax only, it knows the procedure's full tool list.
+This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate` (see `docs/VALIDATE.md`), which reads only the file, it knows the procedure's full tool list.
 
 ### See the actions a policy can name
 

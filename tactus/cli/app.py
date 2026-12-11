@@ -25,6 +25,7 @@ import sys
 import typer
 from rich.console import Console
 from rich.logging import RichHandler
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
@@ -522,6 +523,69 @@ def _check_missing_required_inputs(input_schema: dict, provided_params: dict) ->
     return missing
 
 
+def _resolve_run_inputs_or_exit(
+    console: Console,
+    *,
+    procedure_file_name: str,
+    input_schema: dict,
+    parameter_texts: list,
+    interactive: bool,
+) -> dict:
+    """Parse, prompt for, and validate run inputs; print a short message and exit 1 on failure."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        describe_missing_required_inputs,
+        format_input_contract_error,
+        missing_required_inputs,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        context = parse_cli_parameters(parameter_texts, input_schema)
+        if input_schema:
+            missing_names = missing_required_inputs(input_schema, context)
+            can_prompt = interactive or sys.stdin.isatty()
+            if missing_names and can_prompt and not interactive:
+                console.print(
+                    f"[yellow]Missing required inputs: {', '.join(missing_names)}[/yellow]\n"
+                )
+            if interactive or (missing_names and can_prompt):
+                context = _prompt_for_inputs(console, input_schema, context)
+            elif missing_names:
+                raise InputContractError(
+                    describe_missing_required_inputs(input_schema, missing_names)
+                )
+            context = validate_inputs_against_schema(input_schema, context)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+    return context
+
+
+def _parse_test_params_or_exit(
+    console: Console, procedure_file_name: str, input_schema: dict, parameter_texts
+) -> dict:
+    """Parse `tactus test --param` values exactly as `tactus run --param` does."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        format_input_contract_error,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        parsed = parse_cli_parameters([p for p in (parameter_texts or []) if p], input_schema)
+        return validate_inputs_against_schema(input_schema, parsed, require_required=False)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+
+
 def _print_available_tasks(
     console: Console,
     *,
@@ -1003,21 +1067,23 @@ def run(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    # For Lua DSL files, extract input schema first
     input_schema = {}
     if file_format == "lua":
-        try:
-            validator = TactusValidator()
-            validation_result = validator.validate(source_content, ValidationMode.QUICK)
-            if validation_result.registry:
-                input_schema = validation_result.registry.input_schema or {}
-        except Exception as e:
-            # If validation fails, we'll continue without input schema
-            if verbose:
-                console.print(f"[dim]Warning: Could not extract input schema: {e}[/dim]")
+        from tactus.core.input_contract import extract_input_schema
 
-    # Parse parameters from CLI with type information from schema
-    context = {}
+        input_schema = extract_input_schema(
+            source_content,
+            report_problem=(
+                (
+                    lambda error: console.print(
+                        f"[dim]Warning: Could not extract input schema: {error}[/dim]"
+                    )
+                )
+                if verbose
+                else None
+            ),
+        )
+
     if not isinstance(param, list):
         param = None
     if not isinstance(task, str):
@@ -1032,57 +1098,13 @@ def run(
         param = [task]
         task = None
 
-    if param:
-        for p in param:
-            if "=" not in p:
-                console.print(
-                    f"[red]Error:[/red] Invalid parameter format: {p} (expected key=value)"
-                )
-                raise typer.Exit(1)
-            key, value = p.split("=", 1)
-
-            # Use type information from schema if available
-            if input_schema and key in input_schema:
-                field_def = input_schema[key]
-                if isinstance(field_def, dict):
-                    field_type = field_def.get("type", "string")
-                    context[key] = _parse_value(value, field_type)
-                    if verbose:
-                        console.print(
-                            f"[dim]Parsed {key} as {field_type}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                else:
-                    # Fallback to JSON parsing
-                    try:
-                        context[key] = json.loads(value)
-                    except json.JSONDecodeError:
-                        context[key] = value
-            else:
-                # No schema info, try to parse JSON values
-                try:
-                    context[key] = json.loads(value)
-                    if verbose:
-                        console.print(
-                            f"[dim]JSON parsed {key}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                except json.JSONDecodeError:
-                    context[key] = value
-                    if verbose:
-                        console.print(f"[dim]String parsed {key}: {context[key]}[/dim]")
-
-    # Handle interactive mode or missing required inputs
-    if input_schema:
-        missing_required = _check_missing_required_inputs(input_schema, context)
-
-        if interactive:
-            # Interactive mode: prompt for all inputs
-            context = _prompt_for_inputs(console, input_schema, context)
-        elif missing_required:
-            # Missing required inputs - prompt for them
-            console.print(
-                f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
-            )
-            context = _prompt_for_inputs(console, input_schema, context)
+    context = _resolve_run_inputs_or_exit(
+        console,
+        procedure_file_name=workflow_file.name,
+        input_schema=input_schema,
+        parameter_texts=param,
+        interactive=interactive,
+    )
 
     if session and storage in (None, "memory"):
         storage = "file"
@@ -1294,6 +1316,7 @@ def run(
             source_text=source_content,
             fresh=_coerce_bool(fresh),
             keeps_saved_steps_on_host=not use_sandbox,
+            run_options={"sandbox": bool(use_sandbox)},
         )
         if command_line_run.decision.refusal:
             console.print(f"[red]Error:[/red] {command_line_run.decision.refusal}")
@@ -1427,8 +1450,8 @@ def run(
         # Handle specific tool real implementations
         if real:
             for tool_name in real:
-                mock_manager.disable_mock(tool_name)
-                console.print(f"[blue]Using real implementation for tool: {tool_name}[/blue]")
+                mock_manager.keep_real(tool_name)
+                console.print(f"[blue]Using real implementation for: {tool_name}[/blue]")
 
     # Execute procedure
     if use_sandbox:
@@ -1822,145 +1845,26 @@ def validate(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    console.print(f"Validating: [bold]{workflow_file.name}[/bold] ({file_format} format)")
+    console.print(f"Validating: [bold]{workflow_file.name}[/bold]")
 
     try:
         if file_format == "lua":
-            # Use new validator for Lua DSL
-            validator = TactusValidator()
-            mode = ValidationMode.QUICK if quick else ValidationMode.FULL
-            result = validator.validate(source_content, mode)
+            from tactus.cli.validate_report import render_validation_report
 
-            if result.valid:
-                console.print("\n[green]✓ DSL is valid[/green]\n")
+            validation_mode = ValidationMode.QUICK if quick else ValidationMode.FULL
+            validation_result = TactusValidator().validate(source_content, validation_mode)
+            exit_code = render_validation_report(
+                console, workflow_file, source_content, validation_result, quick
+            )
+            if exit_code:
+                raise typer.Exit(exit_code)
+            return
 
-                # Display warnings
-                if result.warnings:
-                    for warning in result.warnings:
-                        console.print(f"[yellow]⚠ Warning:[/yellow] {warning.message}")
-                    console.print()
+        ProcedureYAMLParser.parse(source_content)
+        console.print(f"[green]✓ {workflow_file.name} is valid YAML procedure[/green]")
 
-                if result.registry:
-                    # Convert registry to config dict for display
-                    config = {
-                        "description": result.registry.description,
-                        "agents": {},
-                        "output": {},
-                        "params": {},
-                    }
-                    # Convert Pydantic models to dicts
-                    for name, agent in result.registry.agents.items():
-                        config["agents"][name] = {
-                            "system_prompt": agent.system_prompt,
-                            "provider": agent.provider,
-                            "model": agent.model,
-                        }
-                    for name, output in result.registry.output_schema.items():
-                        if output is not None:
-                            config["output"][name] = {
-                                "type": (
-                                    output.get("type", "string")
-                                    if isinstance(output, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    output.get("required", False)
-                                    if isinstance(output, dict)
-                                    else False
-                                ),
-                            }
-                    for name, param in result.registry.input_schema.items():
-                        if param is not None:
-                            config["params"][name] = {
-                                "type": (
-                                    param.get("type", "string")
-                                    if isinstance(param, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    param.get("required", False)
-                                    if isinstance(param, dict)
-                                    else False
-                                ),
-                                "default": (
-                                    param.get("default") if isinstance(param, dict) else None
-                                ),
-                            }
-                else:
-                    config = {}
-            else:
-                console.print("\n[red]✗ DSL validation failed[/red]\n")
-                for error in result.errors:
-                    console.print(f"[red]  • {error.message}[/red]")
-                raise typer.Exit(1)
-        else:
-            # Parse YAML (legacy)
-            config = ProcedureYAMLParser.parse(source_content)
-
-        # Display validation results
-        valid_label = "YAML" if file_format == "yaml" else "Procedure"
-        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
-
-        # Show config details
-        info_table = Table(title="Workflow Info")
-        info_table.add_column("Property", style="cyan")
-        info_table.add_column("Value", style="magenta")
-
-        info_table.add_row("Name", config.get("name", "N/A"))
-        info_table.add_row("Version", config.get("version", "N/A"))
-        info_table.add_row("Class", config.get("class", "LuaDSL"))
-
-        if config.get("description"):
-            info_table.add_row("Description", config["description"])
-
-        console.print(info_table)
-
-        # Show agents
-        if config.get("agents"):
-            agents_table = Table(title="Agents")
-            agents_table.add_column("Name", style="cyan")
-            agents_table.add_column("System Prompt", style="magenta")
-
-            for name, agent_config in config["agents"].items():
-                prompt = agent_config.get("system_prompt", "N/A")
-                # Truncate long prompts
-                if len(prompt) > 50:
-                    prompt = prompt[:47] + "..."
-                agents_table.add_row(name, prompt)
-
-            console.print(agents_table)
-
-        # Show outputs
-        if config.get("output"):
-            outputs_table = Table(title="Outputs")
-            outputs_table.add_column("Name", style="cyan")
-            outputs_table.add_column("Type", style="magenta")
-            outputs_table.add_column("Required", style="yellow")
-
-            for name, output_config in config["output"].items():
-                outputs_table.add_row(
-                    name,
-                    output_config.get("type", "any"),
-                    "✓" if output_config.get("required", False) else "",
-                )
-
-            console.print(outputs_table)
-
-        # Show parameters
-        if config.get("params"):
-            params_table = Table(title="Parameters")
-            params_table.add_column("Name", style="cyan")
-            params_table.add_column("Type", style="magenta")
-            params_table.add_column("Default", style="yellow")
-
-            for name, param_config in config["params"].items():
-                params_table.add_row(
-                    name, param_config.get("type", "any"), str(param_config.get("default", ""))
-                )
-
-            console.print(params_table)
-
-        console.print("\n[green]Validation complete![/green]")
+    except typer.Exit:
+        raise
 
     except ProcedureConfigError as e:
         console.print("\n[red]✗ Validation failed:[/red]\n")
@@ -2373,12 +2277,12 @@ def test(
                 console.print("[cyan]Using default mocks[/cyan]")
 
         # Parse parameters
-        test_params = {}
-        if param:
-            for p in param:
-                if "=" in p:
-                    key, value = p.split("=", 1)
-                    test_params[key] = value
+        test_params = _parse_test_params_or_exit(
+            console,
+            procedure_file.name,
+            getattr(result.registry, "input_schema", None) or {},
+            param,
+        )
 
         if runs > 1:
             # Run consistency evaluation
@@ -2424,6 +2328,8 @@ def test(
             if test_result.failed_scenarios > 0:
                 raise typer.Exit(1)
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]✗ Error:[/red] {e}")
         if verbose:
@@ -2874,6 +2780,21 @@ def _display_pydantic_eval_results(report):
         # Average duration
         avg_duration = sum(case.task_duration for case in report.cases) / len(report.cases)
         console.print(f"  Duration: {avg_duration:.2f}s")
+
+
+@app.command()
+def doctor():
+    """
+    Check that this machine is ready to run Tactus.
+
+    Reports the install, optional extras, Docker state, provider keys found
+    (names only, never values) and the storage in use. Changes nothing.
+    """
+    from tactus.cli.doctor import render_checks, run_all_checks
+
+    exit_code = render_checks(console, run_all_checks())
+    if exit_code:
+        raise typer.Exit(exit_code)
 
 
 @app.command()

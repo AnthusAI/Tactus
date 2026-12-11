@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "013751bc-5d7b-466a-a8e9-4f5f1406198e",
+  "issue_id": "tcts-f305a0a7-af0c-4975-8aa3-2dda738d27ee",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:56.220Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Questions passed at call time and automatic splitting",
+    "description": "**Scope:** `triage(evidence, { questions = {...} })` adds run-time questions to declared ones. A call with more questions than the provider accepts (openai 400) is split into several requests and merged. Confirm with a real call that OpenAI answers questions independently before relying on the split.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

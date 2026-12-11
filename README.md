@@ -536,9 +536,11 @@ tactus test hello.tac --runs 10
 - **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** — Implementation status and architecture
 - **[docs/model-primitive.md](docs/model-primitive.md)** — Model primitive quick reference (humans + AI assistants)
 - **[docs/model-training-walkthrough.md](docs/model-training-walkthrough.md)** — Train/evaluate/run walkthrough (registry-backed models)
+- **[docs/DECISIONS.md](docs/DECISIONS.md)** — Decision models: calibrated answers to closed questions, with thresholds, mocks and policy
 - **[docs/agent-primitive.md](docs/agent-primitive.md)** — Agent primitive quick reference (humans + AI assistants)
 - **[docs/TOOLS.md](docs/TOOLS.md)** — Tools and MCP integration guide
 - **[docs/FILE_IO.md](docs/FILE_IO.md)** — File I/O operations guide (CSV, TSV, Parquet, HDF5, Excel)
+- **[agent-skills/](agent-skills/)** — Agent skills that teach coding agents to write Tactus
 - **[examples/](examples/)** — Example procedures
 
 ---
@@ -1535,6 +1537,7 @@ These frameworks are valuable if you're committed to a specific vendor's ecosyst
 - **Durable Execution**: Automatic position-based checkpointing for all operations (agent turns, model predictions, sub-procedure calls, HITL interactions) with replay-based recovery—resume from exactly where you left off after crashes, timeouts, or pauses
 - **DSPy Integration**: First-class support for DSPy Modules and Signatures, enabling declarative machine learning components and prompt optimization alongside agentic workflows
 - **Model Primitive**: First-class support for ML inference (PyTorch, HTTP, HuggingFace Transformers) with automatic checkpointing—distinct from conversational agents for classification, prediction, and transformation tasks
+- **Decision Models**: A `Decision` block asks a decision model (Typesafe's Jev or OpenAI Decisions) closed questions and returns calibrated answers with declared thresholds; each call is checkpointed, mockable, and a policy action whose answers rules can require
 - **Script Mode**: Write procedures without explicit `main` definitions—top-level `input`/`output` declarations and code automatically wrapped as the main procedure
 - **State Management**: Typed, schema-validated persistent state with automatic initialization from defaults and runtime validation
 - **Explicit Checkpoints**: Manual `checkpoint()` primitive for saving state at strategic points without suspending execution
@@ -1595,8 +1598,8 @@ tactus run workflow.tac --param config='{"key":"value","nested":{"data":true}}'
 # Interactive mode - prompts for all inputs with confirmation
 tactus run workflow.tac --interactive
 
-# Missing required inputs will prompt automatically
-tactus run workflow.tac  # If procedure has required inputs, you'll be prompted
+# Missing required inputs prompt at a terminal; without one, the run stops and names the field
+tactus run workflow.tac  # Error: Missing required input 'name' (string). Pass it with --param name=text
 
 # Use file storage (instead of memory)
 tactus run workflow.tac --storage file --storage-path ./data
@@ -1617,7 +1620,9 @@ tactus run workflow.tac --log-format terminal  # no timestamps, higher-signal te
 tactus run workflow.tac --log-format raw       # one-line-per-record, timestamped (CloudWatch-friendly)
 ```
 
-The CLI automatically parses parameter types:
+Parameters are checked against the procedure's declared `input` before the first line runs: a bad enum, integer, boolean or array value, or an unknown name, fails with the field name and a non-zero exit code. A return value that does not match the declared `output` fails the run too. See [docs/CONTRACTS.md](docs/CONTRACTS.md).
+
+The CLI parses parameters using the declared types:
 - **Strings**: Direct values or quoted strings
 - **Numbers**: Integers or floats are auto-detected
 - **Booleans**: `true`, `false`, `yes`, `no`, `1`, `0`

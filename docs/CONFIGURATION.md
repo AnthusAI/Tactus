@@ -537,6 +537,8 @@ Tactus reads these environment variables as fallback configuration:
 
 - `OPENAI_API_KEY` - OpenAI API key
 - `GOOGLE_API_KEY` - Google Gemini API key
+- `TYPESAFE_API_KEY` - Typesafe API key, for `Decision` blocks with `provider = "typesafe"` (config: `typesafe.api_key`)
+- `DEFAULT_DECISION_PROVIDER`, `DEFAULT_DECISION_MODEL` - provider and model for `Decision` blocks that name none (config: `default_decision_provider`, `default_decision_model`). See [DECISIONS.md](DECISIONS.md#configuration)
 - `AWS_ACCESS_KEY_ID` - AWS access key
 - `AWS_SECRET_ACCESS_KEY` - AWS secret key
 - `AWS_DEFAULT_REGION` - AWS region

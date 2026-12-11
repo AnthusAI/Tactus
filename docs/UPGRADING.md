@@ -31,6 +31,15 @@ Files written by an older version have no signature. They load with a warning an
 ## The Docker sandbox broker listens on loopback or the docker bridge, and decides policy
 
 `sandbox.broker_bind_host` used to default to `0.0.0.0`. It now defaults to `127.0.0.1` on macOS and Windows and to the docker bridge gateway on Linux. If you set it yourself, nothing changes. If your containers reach the broker through another address, set `sandbox.broker_bind_host` to it. Code that spoke to the broker directly now needs a policy ticket for model, tool and MCP calls when the host decides policy (see [SANDBOXING.md](SANDBOXING.md)); the bundled runtime does this for you.
+## Declared inputs and outputs are enforced
+
+**Before:** `tactus run --param` accepted any text for any field (a bad enum, `count=abc` for an integer, an unknown name), an output that did not match `output` printed an error and the run still exited 0 with "completed successfully", direct tool calls skipped the tool's `input` check, and `Mocks { tool = { returns = ... } }` was ignored for direct calls to a Lua tool.
+
+**Now:** all of these fail with a message that names the field, and the exit code is non-zero. See [CONTRACTS.md](CONTRACTS.md).
+
+**Are you affected?** Yes, if a script passes `--param` values that do not fit the declared type or names that are not declared, if a procedure returns a value that does not match its `output` (for example `done.last_result()` is a table, not a string: use `.reason`), or if a procedure called a tool with arguments of the wrong type.
+
+**What to do.** Fix the value, the declaration or the procedure. Output fields you do not want checked can be left out of `output`.
 
 ## File and environment access are closed by default
 

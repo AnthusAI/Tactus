@@ -45,7 +45,7 @@ def test_validate_scalar_schema_lua_table_type_mismatch():
             return [("a", 1)]
 
     validator = OutputValidator({"type": "string", "required": True})
-    with pytest.raises(OutputValidationError, match="Output should be string"):
+    with pytest.raises(OutputValidationError, match="output should be string"):
         validator.validate(LuaTable())
 
 
@@ -154,7 +154,7 @@ def test_validate_object_schema_converts_lua_tables():
 
 def test_validate_object_schema_rejects_non_mapping_output():
     validator = OutputValidator({"name": {"type": "string", "required": True}})
-    with pytest.raises(OutputValidationError, match="Output must be an object/table"):
+    with pytest.raises(OutputValidationError, match="output must be an object/table"):
         validator.validate(["nope"])
 
 
@@ -214,3 +214,25 @@ def test_validate_wrapped_result_preserves_wrapper():
     validated = validator.validate(result)
     assert isinstance(validated, TactusResult)
     assert validated.output == {"name": "ok"}
+
+
+def test_integer_field_is_accepted_without_unknown_type_warning(caplog):
+    validator = OutputValidator({"n": {"type": "integer", "required": True}})
+    with caplog.at_level("WARNING"):
+        assert validator.validate({"n": 3, "extra": 1}) == {"n": 3}
+        assert validator.validate({"n": 3.0}) == {"n": 3.0}
+    assert "Unknown type" not in caplog.text
+
+
+def test_integer_field_rejects_fractions_booleans_and_strings():
+    validator = OutputValidator({"n": {"type": "integer", "required": True}})
+    for bad_value in (3.5, True, "3"):
+        with pytest.raises(OutputValidationError, match="Field 'n' should be integer"):
+            validator.validate({"n": bad_value})
+
+
+def test_scalar_integer_schema():
+    validator = OutputValidator({"type": "integer", "required": True})
+    assert validator.validate(4) == 4
+    with pytest.raises(OutputValidationError, match="should be integer"):
+        validator.validate("4")

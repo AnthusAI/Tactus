@@ -225,3 +225,63 @@ def test_resume_refuses_when_the_source_changed(tmp_path):
     )
     assert result.exit_code == 1
     assert "changed since" in result.output.replace("\n", " ")
+
+
+def test_run_options_are_saved_with_the_run(storage):
+    run = identity.begin_command_line_run(
+        storage_backend=storage,
+        procedure_file=PROCEDURE_FILE,
+        procedure_id=PROCEDURE_ID,
+        task_name=None,
+        inputs={},
+        source_text="source one",
+        fresh=False,
+        run_options={"sandbox": False},
+    )
+    assert storage.list_runs()[0].run_options == {"sandbox": False}
+    assert run.run_options == {"sandbox": False}
+
+
+def test_run_options_become_resume_arguments_unless_overridden():
+    arguments_for = identity.command_line_arguments_for_run_options
+    assert arguments_for({"sandbox": False}, []) == ["--no-sandbox"]
+    assert arguments_for({"sandbox": False}, ["--sandbox"]) == []
+    assert arguments_for({"sandbox": False}, ["--no-sandbox"]) == []
+    assert arguments_for({"sandbox": True}, []) == []
+    assert arguments_for({}, []) == []
+
+
+def test_resume_passes_the_saved_no_sandbox_mode_to_run(tmp_path, monkeypatch):
+    storage_directory = tmp_path / "storage"
+    storage = FileStorage(storage_dir=str(storage_directory))
+    procedure_file = tmp_path / "adder.tac"
+    procedure_file.write_text("source one")
+    identity.begin_command_line_run(
+        storage_backend=storage,
+        procedure_file=procedure_file,
+        procedure_id=PROCEDURE_ID,
+        task_name=None,
+        inputs={},
+        source_text="source one",
+        fresh=False,
+        run_options={"sandbox": False},
+    )
+    run_id = storage.list_runs()[0].run_id
+    seen = []
+
+    from typer.main import get_command
+
+    run_command = get_command(app).commands["run"]
+    monkeypatch.setattr(
+        type(run_command),
+        "main",
+        lambda self, args=None, **_kwargs: seen.append(list(args)) or 0,
+    )
+
+    runner = CliRunner()
+    runner.invoke(app, ["resume", run_id, "--storage-path", str(storage_directory)])
+    runner.invoke(app, ["resume", run_id, "--storage-path", str(storage_directory), "--sandbox"])
+
+    assert "--no-sandbox" in seen[0]
+    assert "--no-sandbox" not in seen[1]
+    assert "--sandbox" in seen[1]

@@ -12,6 +12,40 @@ from typing import Any, Optional
 from .generated.LuaParser import LuaParser
 from .generated.LuaParserVisitor import LuaParserVisitor
 from tactus.core.registry import RegistryBuilder, ValidationMessage
+from tactus.decisions.decision_declaration import decision_declaration_from_configuration
+from tactus.decisions.question_definitions import (
+    EVERY_QUESTION_TYPE,
+    DecisionDeclarationError,
+    question_definition_from_builder_options,
+)
+
+QUESTION_ALREADY_REPORTED_AS_INVALID = "_question_already_reported_as_invalid"
+
+
+def contains_a_value_the_validator_could_not_read(parsed_value: Any) -> bool:
+    if parsed_value is None:
+        return True
+    if isinstance(parsed_value, dict):
+        return any(
+            contains_a_value_the_validator_could_not_read(nested_value)
+            for nested_value in parsed_value.values()
+        )
+    if isinstance(parsed_value, (list, tuple)):
+        return any(
+            contains_a_value_the_validator_could_not_read(nested_value)
+            for nested_value in parsed_value
+        )
+    return False
+
+
+def contains_a_question_already_reported_as_invalid(parsed_value: Any) -> bool:
+    if isinstance(parsed_value, dict):
+        return QUESTION_ALREADY_REPORTED_AS_INVALID in parsed_value or any(
+            contains_a_question_already_reported_as_invalid(nested_value)
+            for nested_value in parsed_value.values()
+        )
+    return False
+
 
 logger = logging.getLogger(__name__)
 
@@ -282,6 +316,11 @@ class TactusDSLVisitor(LuaParserVisitor):
                     declaration="Tool",
                 )
             self.builder.register_tool(assignment_target_name, normalized_config, None)
+            return True
+        if function_name == "Decision":
+            self._register_decision_declaration(
+                assignment_target_name, normalized_config, function_call
+            )
             return True
         if function_name == "Toolset":
             self.builder.register_toolset(assignment_target_name, normalized_config)
@@ -887,6 +926,16 @@ class TactusDSLVisitor(LuaParserVisitor):
                 elif isinstance(argument_values[0], str):
                     # Just a name, register with empty config
                     self.builder.register_model(argument_values[0], {})
+        elif function_name == "Decision":
+            if self.in_function_body:
+                self.visitChildren(ctx)
+                return None
+            if (
+                len(argument_values) >= 2
+                and isinstance(argument_values[0], str)
+                and isinstance(argument_values[1], dict)
+            ):
+                self._register_decision_declaration(argument_values[0], argument_values[1], ctx)
         elif function_name == "Inbox":
             if argument_values and isinstance(argument_values[0], dict):
                 self.builder.register_reactive_inbox(argument_values[0])
@@ -1174,6 +1223,22 @@ class TactusDSLVisitor(LuaParserVisitor):
             function_call_context = prefix_expression.functioncall()
             function_name_tokens = [token.getText() for token in function_call_context.NAME()]
 
+            if len(function_name_tokens) == 2 and function_name_tokens[0] == "question":
+                if function_name_tokens[1] in EVERY_QUESTION_TYPE:
+                    return self._parse_question_builder(
+                        function_name_tokens[1], function_call_context
+                    )
+                self._record_error(
+                    message=(
+                        f"question.{function_name_tokens[1]} is not a question builder; "
+                        "use question.yes_no, question.choice or question.score"
+                    ),
+                    declaration="Decision",
+                    line_number=function_call_context.start.line,
+                    column_number=function_call_context.start.column,
+                )
+                return {QUESTION_ALREADY_REPORTED_AS_INVALID: True}
+
             # field.string{required = true, ...}
             if len(function_name_tokens) >= 2 and function_name_tokens[0] == "field":
                 field_type = function_name_tokens[-1]
@@ -1231,6 +1296,75 @@ class TactusDSLVisitor(LuaParserVisitor):
 
         # For other expressions, return None (can't evaluate without execution)
         return None
+
+    def _parse_question_builder(self, question_type: str, function_call_context) -> Any:
+        builder_options: Any = []
+        if function_call_context.args():
+            first_argument = function_call_context.args(0)
+            if first_argument.tableconstructor():
+                builder_options = self._parse_table_constructor(first_argument.tableconstructor())
+            elif first_argument.string():
+                builder_options = [self._parse_string(first_argument.string())]
+            else:
+                return None
+        if contains_a_value_the_validator_could_not_read(builder_options):
+            return None
+        try:
+            return question_definition_from_builder_options(question_type, builder_options)
+        except DecisionDeclarationError as declaration_error:
+            self._record_error(
+                message=str(declaration_error),
+                declaration="Decision",
+                line_number=function_call_context.start.line,
+                column_number=function_call_context.start.column,
+            )
+            return {QUESTION_ALREADY_REPORTED_AS_INVALID: True}
+
+    def _register_decision_declaration(
+        self, decision_name: str, configuration: Any, declaring_call=None
+    ) -> None:
+        import os
+
+        declaring_token = getattr(declaring_call, "start", None)
+        line_number = declaring_token.line if declaring_token else None
+        column_number = declaring_token.column if declaring_token else None
+
+        if (
+            not isinstance(configuration, dict)
+            or contains_a_value_the_validator_could_not_read(configuration)
+            or contains_a_question_already_reported_as_invalid(configuration)
+        ):
+            self.builder.register_decision(decision_name, None)
+            return
+        try:
+            decision_declaration = decision_declaration_from_configuration(
+                decision_name,
+                configuration,
+                default_provider=os.environ.get("DEFAULT_DECISION_PROVIDER"),
+                default_model=os.environ.get("DEFAULT_DECISION_MODEL"),
+            )
+        except DecisionDeclarationError as declaration_error:
+            self._record_error(
+                message=str(declaration_error),
+                declaration="Decision",
+                line_number=line_number,
+                column_number=column_number,
+            )
+            self.builder.register_decision(decision_name, None)
+            return
+        for warning_message in decision_declaration.warnings:
+            self.warnings.append(
+                ValidationMessage(
+                    level="warning",
+                    message=warning_message,
+                    location=(
+                        self.current_line if line_number is None else line_number,
+                        self.current_col if column_number is None else column_number,
+                    ),
+                    declaration="Decision",
+                )
+            )
+        self.builder.register_decision(decision_name, decision_declaration)
 
     def _parse_string(self, ctx: LuaParser.StringContext) -> str:
         """Parse string context to Python string."""

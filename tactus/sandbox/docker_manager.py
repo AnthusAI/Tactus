@@ -94,6 +94,9 @@ def calculate_source_hash(tactus_root: Path) -> str:
     return hasher.hexdigest()[:16]
 
 
+DOCKER_REACHABILITY_TIMEOUT_SECONDS = 5
+
+
 def is_docker_available() -> tuple[bool, str]:
     """
     Check if Docker is available and running.
@@ -114,7 +117,7 @@ def is_docker_available() -> tuple[bool, str]:
             ["docker", "info"],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=DOCKER_REACHABILITY_TIMEOUT_SECONDS,
         )
         if result.returncode != 0:
             # Parse common error messages
@@ -131,7 +134,10 @@ def is_docker_available() -> tuple[bool, str]:
         return True, ""
 
     except subprocess.TimeoutExpired:
-        return False, "Docker daemon not responding (timeout after 10s)"
+        return (
+            False,
+            f"Docker daemon not responding (no answer within {DOCKER_REACHABILITY_TIMEOUT_SECONDS}s)",
+        )
     except FileNotFoundError:
         return False, "Docker CLI not found"
     except Exception as error:

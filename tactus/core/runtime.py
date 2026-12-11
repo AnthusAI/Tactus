@@ -294,6 +294,8 @@ class TactusRuntime:
 
         # Model primitives (one per model)
         self.models: dict[str, Any] = {}
+        self.decision_primitives_by_name: dict[str, Any] = {}
+        self.decision_answers_given_by_the_scenario: dict[str, dict[str, Any]] = {}
 
         # Toolset registry (name -> AbstractToolset instance)
         self.toolset_registry: dict[str, Any] = {}
@@ -817,13 +819,8 @@ class TactusRuntime:
 
             # 11. Validate workflow output
             logger.info("Step 11: Validating workflow output")
-            try:
-                validated_result = self.output_validator.validate(workflow_result)
-                logger.info("✓ Output validation passed")
-            except OutputValidationError as e:
-                logger.error(f"Output validation failed: {e}")
-                # Still continue but mark as validation failure
-                validated_result = workflow_result
+            validated_result = self.output_validator.validate(workflow_result)
+            logger.info("✓ Output validation passed")
 
             # 12. Flush all queued chat recordings
             if self.chat_recorder:
@@ -1066,7 +1063,11 @@ class TactusRuntime:
             }
 
         except Exception as e:
-            logger.error("Unexpected error: %s", e, exc_info=True)
+            is_output_contract_violation = isinstance(e, OutputValidationError)
+            if is_output_contract_violation:
+                logger.error("%s", e)
+            else:
+                logger.error("Unexpected error: %s", e, exc_info=True)
 
             # Apply error_prompt if specified (future: inject to agent for explanation)
             if self.config and self.config.get("error_prompt"):
@@ -1105,7 +1106,7 @@ class TactusRuntime:
             return {
                 "success": False,
                 "procedure_id": self.procedure_id,
-                "error": f"Unexpected error: {e}",
+                "error": str(e) if is_output_contract_violation else f"Unexpected error: {e}",
             }
 
         finally:
@@ -1205,12 +1206,15 @@ class TactusRuntime:
                 self.host_policy_message_sender,
                 author_policy_source=author_policy_text,
                 author_policy_source_label=str(self.source_file_path or procedure_name),
-                tool_declarations=tool_declarations_from_agent_toolsets(
-                    declaration_sources,
-                    mcp_server_names,
-                    listed_tools_by_toolset_identity,
-                    additional_action_groups_by_tool_name,
-                ),
+                tool_declarations=[
+                    *tool_declarations_from_agent_toolsets(
+                        declaration_sources,
+                        mcp_server_names,
+                        listed_tools_by_toolset_identity,
+                        additional_action_groups_by_tool_name,
+                    ),
+                    *self._decision_action_declarations_for_policy(),
+                ],
                 agent_names_by_action_name=agent_names_by_action(
                     self.agents, mcp_server_names, listed_tools_by_toolset_identity
                 ),
@@ -1254,6 +1258,16 @@ class TactusRuntime:
 
     def _current_policy_decision_point(self) -> Optional[Any]:
         return self.policy_decision_point
+
+    def _decision_action_declarations_for_policy(self) -> list:
+        from tactus.decisions.policy_declarations import policy_action_declaration_for
+
+        declared_decisions = getattr(self.registry, "decisions", None) or {}
+        return [
+            policy_action_declaration_for(decision_declaration)
+            for decision_declaration in declared_decisions.values()
+            if decision_declaration is not None
+        ]
 
     async def _install_policy_layers(self) -> None:
         from tactus.policy.decision_point import PolicyConfigurationError
@@ -1325,6 +1339,7 @@ class TactusRuntime:
                 session_ran_before=self._session_ran_before(),
                 procedure_code_toolsets=procedure_code_toolsets,
                 additional_action_groups_by_tool_name=additional_action_groups_by_tool_name,
+                additional_action_declarations=self._decision_action_declarations_for_policy(),
             )
         except PolicyConfigurationError as policy_configuration_error:
             raise TactusRuntimeError(
@@ -2803,22 +2818,6 @@ class TactusRuntime:
                     logger.info(f"Created structured output model for agent '{agent_name}'")
                 except Exception as e:
                     logger.warning(f"Failed to create output model for agent '{agent_name}': {e}")
-            elif self.config.get("output"):
-                # Procedure-level output schemas apply to procedures, not agents.
-                # Only use them as a fallback for agent structured output when they are
-                # object-shaped (i.e., a dict of fields). Scalar procedure outputs
-                # (e.g., `output = field.string{...}`) are not agent output schemas.
-                procedure_output_schema = self.config["output"]
-                if (
-                    isinstance(procedure_output_schema, dict)
-                    and "type" not in procedure_output_schema
-                ):
-                    output_schema = procedure_output_schema
-                    try:
-                        self._create_output_model_from_schema(output_schema, f"{agent_name}Output")
-                        logger.info(f"Using procedure-level output schema for agent '{agent_name}'")
-                    except Exception as e:
-                        logger.warning(f"Failed to create output model from procedure schema: {e}")
 
             # Extract message history filter if configured
             message_history_filter = None
@@ -3049,6 +3048,18 @@ class TactusRuntime:
                     "Agent history reset failed during reuse refresh: %s",
                     exc,
                 )
+
+    def _resolve_decision_template(self, template_text: str) -> str:
+        if "{" not in template_text:
+            return template_text
+        from tactus.core.template_resolver import TemplateResolver
+
+        input_values = dict(getattr(self.template_resolver, "namespaces", {}).get("params") or {})
+        resolver = TemplateResolver(
+            params=input_values,
+            state=self.state_primitive.all() if self.state_primitive else {},
+        )
+        return resolver.resolve(template_text.replace("{input.", "{params."))
 
     async def _setup_models(self):
         """
@@ -4512,6 +4523,11 @@ class TactusRuntime:
             "_created_agents": {},  # Will be populated during parsing
             "reactive_lua_binding": getattr(self, "reactive_lua_binding", None),
             "is_parsing": True,  # Stubs can use this to defer runtime-only behavior
+            "resolve_decision_template": self._resolve_decision_template,
+            "_created_decisions": self.__dict__.setdefault("decision_primitives_by_name", {}),
+            "decision_answers_given_by_the_scenario": self.__dict__.setdefault(
+                "decision_answers_given_by_the_scenario", {}
+            ),
         }
 
         # Inject DSL stubs (pass tool_primitive, mock_manager, and runtime_context)

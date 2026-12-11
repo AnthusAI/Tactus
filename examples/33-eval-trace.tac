@@ -59,7 +59,7 @@ Procedure {
 
             -- Get research result
             if done.called() then
-                research = done.last_result() or "Task completed" or "Research done"
+                research = (done.last_result() or {}).reason or "Task completed" or "Research done"
                 state.research_complete = true
             end
         end

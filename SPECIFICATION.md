@@ -1468,6 +1468,42 @@ Sub-procedures follow the **exact same structure** as top-level procedures.
 
 ---
 
+## Decision Primitive
+
+A `Decision` asks a decision model closed questions about evidence and returns one calibrated answer per question. It is declared once and called like a function. The full guide is `docs/DECISIONS.md`.
+
+```lua
+triage = Decision {
+    provider = "typesafe",            -- "typesafe" or "openai"
+    model = "jev-1.14.0",
+    questions = {
+        wants_refund = question.yes_no { "The customer is asking for a refund.", yes_above = 0.7, no_below = 0.3 },
+        queue = question.choice { "Which queue?", options = { billing = "Charges and refunds", technical = true } },
+        urgency = question.score { "How urgent?", levels = { "low", "medium", "high" }, unsure_below = 0.5 },
+    },
+    provider_options = {},            -- optional, passed through to the provider
+    timeout_seconds = 30,             -- optional
+}
+
+local answers = triage(evidence)                               -- string, table of named parts, or conversation
+local answers = triage(evidence, { questions = { ... } })      -- with questions added for this call
+local last_call = triage.last_call()                           -- provider, model, usage, request_count, question_count, duration_ms
+```
+
+| Builder | Fields | Answer fields |
+| --- | --- | --- |
+| `question.yes_no { "instruction" }` | `yes`, `no`, `yes_above`, `no_below` | `probability`, `verdict` |
+| `question.choice { "instruction", options = ... }` | `options` (2 to 255), `unsure_below` | `choice`, `confidence`, `probabilities`, `verdict` |
+| `question.score { "instruction", levels = ... }` | `levels` (ordered list of 2 to 10), `unsure_below` | `score` (0-based), `level`, `confidence`, `probabilities`, `verdict` |
+| `question.box { ... }` | not available yet; fails at load | |
+
+- `verdict` is present only when the question declares a threshold. It is `"yes"`, `"no"` or `"unsure"` for a yes or no question, and the choice or level name or `"unsure"` for the others.
+- Every answer has `refused`; a refused answer has no numbers.
+- Each call is one checkpoint (`decision_ask`) holding answers and usage, never the evidence. A resumed run does not ask the provider again.
+- Each `Decision` is a policy action named after it, in groups `"Decision"` and `"Model"`, and its answers are recorded for rules.
+- Mock with `Mocks { triage = { returns = { wants_refund = 0.9, queue = "billing", urgency = "high" } } }`.
+- `provider` and `model` default to `default_decision_provider` and `default_decision_model` from configuration.
+
 ## Model Primitive
 
 Models are the non-conversational, stateless counterpart to Agents: they perform inference (classification, extraction, scoring) with explicit input/output contracts.

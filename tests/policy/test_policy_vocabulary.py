@@ -41,6 +41,7 @@ def test_generated_schema_declares_one_action_per_tool_in_the_tool_group():
         "Tactus::Action::Tool",
         "Tactus::Action::McpTool",
         "Tactus::Action::Model",
+        "Tactus::Action::Decision",
         "Tactus::Action::Procedure",
         "Tactus::Action::Human",
         "Tactus::Action::File",

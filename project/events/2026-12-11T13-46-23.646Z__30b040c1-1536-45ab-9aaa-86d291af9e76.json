@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "30b040c1-1536-45ab-9aaa-86d291af9e76",
+  "issue_id": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:23.646Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Decision models: a Decision block for Jev and OpenAI Decisions",
+    "description": "As a procedure author, I want to declare typed questions in a Decision block and ask a decision model about a piece of evidence, so that procedure code can branch on calibrated probabilities instead of parsed text. Providers: typesafe (Jev) and openai (Decisions API) first; the language must not be tied to one vendor. Done means built, verified with real calls on both providers, and taught in every documentation location and a Tactus agent skill. Design page (approved by Ryan 2026-12-11, all 14 recommendations): https://claude.ai/artifact/TmPKzVkum7riY3N2og5Nu5",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": null,
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

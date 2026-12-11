@@ -1,0 +1,20 @@
+{
+  "id": "tcts-03e3c181-d4cf-494b-a433-b48b976aa1b0",
+  "title": "Decision rough edges found by the blind docs test",
+  "description": "From two blind-agent runs on 2026-12-11. Not yet fixed: (1) calling .ask() on a Decision says \"Sandbox: 'ask' is not available on DecisionHandle\" instead of saying a Decision is called like a function; (2) reading an unknown answer field, or .verdict on a question with no threshold, is silently nil and surfaces only as a missing output; (3) a mock written without 'returns' is reported as 'has no mock'; (4) tactus validate does not check mock answers against declared questions; (5) threshold and levels errors point at the Decision line, not the question line; (6) the 'tool call should be denied' step reports 'recorded no policy decisions' for a tool called from procedure code instead of pointing to the 'action' step; (7) 'tactus test --no-parallel' always errors; (8) an unquoted boolean input step fails with no message; (9) the missing-input error from tactus run does not mention --param. Fixed already: unknown question.<x> builders are rejected by validate; verdict is left out of the policy schema for questions without a threshold; --real <name> overrides a declared mock.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T14:43:29.910875Z",
+  "updated_at": "2026-12-11T14:43:29.911615Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
