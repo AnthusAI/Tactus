@@ -56,7 +56,7 @@ Whole seconds, assigned by Tactus as the later of the wall clock and the last ti
 | --- | --- | --- |
 | `string` | `String` | `""` |
 | `integer` | `Long` | `0` |
-| `number` | `decimal`, rounded half-even to 4 places | `0.0000` |
+| `number` | `decimal` with 4 places; a value with more places is refused, not rounded | `0.0000` |
 | `boolean` | `Bool` | `false` |
 | `array` with typed `items` | `Set` of that type | empty set |
 | `object` with `properties` | record of those fields | record of empty values |

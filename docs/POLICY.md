@@ -162,7 +162,7 @@ Tool input fields keep their declared types:
 | --- | --- | --- |
 | `field.string` | `String` | `context.input.to like "*@example.com"` |
 | `field.integer` | `Long` | `context.input.count > 3` |
-| `field.number` | `decimal`, rounded to 4 places | `context.input.amount.greaterThan(decimal("100.0"))` |
+| `field.number` | `decimal` with 4 places (a value with more places is refused, not rounded) | `context.input.amount.greaterThan(decimal("100.0"))` |
 | `field.boolean` | `Bool` | `context.input.urgent` |
 | `field.array` | `Set<String>` | `context.input.tags.contains("vip")` |
 | `field.object`, or a field with no declared type | `String` | `context.input.extra == "abc"` |
@@ -643,7 +643,7 @@ unless {
 forbid (principal, action == Tactus::Action::"wire_transfer", resource);
 ```
 
-The cap is written as what a refund must be (`forbid ... unless`), not as what it must not be. A rule that only said "forbid when the amount is greater than 100" would let through a refund with no amount at all, because a comparison against a missing value is simply not true, and it would let through a negative amount. Write a limit so that a call passes only when the argument is present and inside the range you mean. Amounts reach the policy as decimals with four places, so check a tool's own arithmetic if a difference smaller than 0.0001 matters.
+The cap is written as what a refund must be (`forbid ... unless`), not as what it must not be. A rule that only said "forbid when the amount is greater than 100" would let through a refund with no amount at all, because a comparison against a missing value is simply not true, and it would let through a negative amount. Write a limit so that a call passes only when the argument is present and inside the range you mean. Amounts reach the policy as decimals with four places. A call whose number has more than four decimal places is refused rather than rounded, so a cap cannot be passed by a fraction the policy would not see.
 
 They pass it with `--policy`:
 
@@ -877,7 +877,7 @@ tactus policy validate examples/82-policy-approvals-and-limits.tac
 author policy (examples/82-policy-approvals-and-limits.tac): OK, 5 rules
 ```
 
-This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate`, which checks syntax only, it knows the procedure's full tool list.
+This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate` (see `docs/VALIDATE.md`), which reads only the file, it knows the procedure's full tool list.
 
 ### See the actions a policy can name
 

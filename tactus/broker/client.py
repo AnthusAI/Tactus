@@ -132,6 +132,14 @@ class BrokerClient:
             return None
         return cls(socket_path)
 
+    @staticmethod
+    def _request_envelope(request_id: str, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        envelope: dict[str, Any] = {"id": request_id, "method": method, "params": params}
+        access_token = os.environ.get("TACTUS_BROKER_TOKEN")
+        if access_token:
+            envelope["token"] = access_token
+        return envelope
+
     async def _request(self, method: str, params: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         request_id = uuid.uuid4().hex
 
@@ -175,7 +183,10 @@ class BrokerClient:
                 list(params.keys()),
             )
             try:
-                await write_message(writer, {"id": request_id, "method": method, "params": params})
+                await write_message(
+                    writer,
+                    self._request_envelope(request_id, method, params),
+                )
             except TypeError as error:
                 logger.error("[BROKER_CLIENT] JSON serialization error: %s", error)
                 logger.error("[BROKER_CLIENT] Params: %s", params)

@@ -224,6 +224,33 @@ def _validate_storage_identifier(identifier: str, field_name: str) -> str:
     return identifier
 
 
+LOCAL_HOST_NAMES = frozenset({"localhost", "127.0.0.1", "[::1]", "::1"})
+
+
+def _extra_allowed_host_names() -> frozenset:
+    configured = os.environ.get("TACTUS_IDE_ALLOWED_HOSTS", "")
+    return frozenset(name.strip().lower() for name in configured.split(",") if name.strip())
+
+
+def _is_local_host_header(host_header: str) -> bool:
+    host_name = host_header.strip().lower()
+    if host_name.startswith("["):
+        host_name = host_name.split("]", 1)[0] + "]"
+    else:
+        host_name = host_name.split(":", 1)[0]
+    return host_name in LOCAL_HOST_NAMES or host_name in _extra_allowed_host_names()
+
+
+def _is_local_origin(origin: str) -> bool:
+    from urllib.parse import urlsplit
+
+    parsed_origin = urlsplit(origin)
+    if parsed_origin.scheme not in ("http", "https"):
+        return False
+    host_name = parsed_origin.hostname or ""
+    return host_name in LOCAL_HOST_NAMES or host_name in _extra_allowed_host_names()
+
+
 def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optional[str] = None):
     """Create and configure the Flask app.
 
@@ -238,7 +265,16 @@ def create_app(initial_workspace: Optional[str] = None, frontend_dist_dir: Optio
         app = Flask(__name__, static_folder=frontend_dist_dir, static_url_path="")
     else:
         app = Flask(__name__)
-    CORS(app)
+    CORS(app, origins=[r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"])
+
+    @app.before_request
+    def refuse_requests_that_did_not_come_from_this_machine_s_pages():
+        if not _is_local_host_header(request.host):
+            return jsonify({"error": "Forbidden host"}), 403
+        presented_origin = request.headers.get("Origin")
+        if presented_origin is not None and not _is_local_origin(presented_origin):
+            return jsonify({"error": "Forbidden origin"}), 403
+        return None
 
     # Set initial workspace if provided
     if initial_workspace:

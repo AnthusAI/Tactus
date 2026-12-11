@@ -3,17 +3,32 @@
   "title": "Failed runs print 'Procedure completed' above 'Workflow failed' and leak 'Execution error: 1'",
   "description": "Clean up the final status lines.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "bug",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-8d5019ef-e35d-4639-ab54-7f2eec003804",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ab41dece-9faf-4ebb-821c-edf4d65508ea",
+      "author": "unknown",
+      "text": "Implemented on branch claude/project-thread-9hhkje-validate: static parse-tree mistake checks, truthful validate report, doctor, missing-key text, failed-run summary, test exit leak.",
+      "created_at": "2026-12-11T12:42:07.198489Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "8013c7b6-7006-4a1a-9628-9a33031a6332",
+      "author": "unknown",
+      "text": "Done in PR; see docs/VALIDATE.md and docs/DOCTOR.md",
+      "created_at": "2026-12-11T12:42:11.538453Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:15.541339Z",
-  "updated_at": "2026-12-10T19:45:15.541691Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T12:42:11.604011Z",
+  "closed_at": "2026-12-11T12:42:11.603708Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

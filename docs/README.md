@@ -17,6 +17,9 @@ If you are new, start with the quick references and runnable examples first.
   - `docs/BDD_TESTING.md` (Gherkin specs, mock mode, deterministic CI)
 - Input and output contracts:
   - `docs/CONTRACTS.md` (what `--param` accepts, what a failed contract looks like, tool input checks, tool mocks)
+- Checking your work:
+  - `docs/VALIDATE.md` (`tactus validate`: what it catches, with an example of each error)
+  - `docs/DOCTOR.md` (`tactus doctor`: install, extras, Docker, keys, storage)
 - Tools:
   - `docs/TOOLS.md` (tooling + MCP integration)
 - Deciding whether and how to use Tactus:

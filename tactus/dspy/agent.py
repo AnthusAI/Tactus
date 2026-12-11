@@ -1555,7 +1555,10 @@ class DSPyAgentHandle:
                         raise ModelAttemptOutcomeUnknown(str(error)) from error
                     raise TactusRuntimeError(
                         f"API authentication failed for agent '{self.name}': "
-                        f"Missing or invalid API key. Please configure your API key in Settings (Cmd+,)."
+                        "Missing or invalid API key. Set the provider's API key environment variable "
+                        "(for example OPENAI_API_KEY) or add it to a .env file next to the "
+                        "procedure. To run without a real model, use mocked agent responses in the "
+                        "procedure's Mocks block."
                     ) from error
                 if original_error is not error:
                     logger.error(

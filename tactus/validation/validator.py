@@ -17,6 +17,7 @@ from .generated.LuaLexer import LuaLexer
 from .generated.LuaParser import LuaParser
 from .semantic_visitor import TactusDSLVisitor
 from .error_listener import TactusErrorListener
+from .mistake_checks import check_for_mistakes
 from tactus.core.registry import ValidationResult, ValidationMessage, TaskDeclaration
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,10 @@ class TactusValidator:
             # Combine visitor errors
             validation_errors = dsl_semantic_visitor.errors
             validation_warnings = dsl_semantic_visitor.warnings
+
+            mistake_errors, mistake_warnings = check_for_mistakes(lua_parse_tree)
+            validation_errors.extend(mistake_errors)
+            validation_warnings.extend(mistake_warnings)
 
             # Phase 3: Registry validation
             if not validation_errors:

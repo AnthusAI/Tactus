@@ -652,26 +652,20 @@ class LuaSandbox:
             sandbox.setup_assignment_interception(lambda name, val: print(f"{name} = {val}"))
             sandbox.execute("greeter = Agent {...}")  # Triggers callback
         """
-        # Store callback in Lua globals so metatable can access it
-        self.lua.globals()["_tactus_intercept_callback"] = callback
-
-        # Set metatable directly on _G (don't replace _G with proxy table)
         lua_code = """
-        local mt = {
-            __newindex = function(t, key, value)
-                -- Call the Python callback if it exists
-                if _tactus_intercept_callback then
-                    _tactus_intercept_callback(key, value)
+        function(assignment_callback)
+            local mt = {
+                __newindex = function(t, key, value)
+                    assignment_callback(key, value)
+                    rawset(t, key, value)
                 end
-                -- Actually set the value
-                rawset(t, key, value)
-            end
-        }
-        setmetatable(_G, mt)
+            }
+            setmetatable(_G, mt)
+        end
         """
 
         try:
-            self.lua.execute(lua_code)
+            self.lua.eval(lua_code)(callback)
             logger.debug("Assignment interception enabled with metatable on _G")
         except Exception as exception:
             logger.error(
