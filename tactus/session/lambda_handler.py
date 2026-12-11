@@ -229,9 +229,7 @@ def handler_building_on_first_message(event: Any, context: Any) -> Dict[str, Any
                 logger.exception(
                     "The short-run handler could not be built; its messages will be retried"
                 )
-                make_records_visible_again_soon(
-                    sqs_records, retry_delay_seconds_from(os.environ)
-                )
+                make_records_visible_again_soon(sqs_records, retry_delay_seconds_from(os.environ))
             raise
     return _cached_handler(event, context)
 

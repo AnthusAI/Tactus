@@ -61,7 +61,10 @@ def test_a_restart_on_the_same_inbox_does_not_reset_a_daily_limit():
     clock = FakeClock()
     store = InMemoryReactiveStore(clock=clock)
     first_delivered = run_one_execution(store, clock, ["m-1", "m-2"])
-    assert [message["id"] for message in first_delivered] == ["refund-reply-m-1", "refund-reply-m-2"]
+    assert [message["id"] for message in first_delivered] == [
+        "refund-reply-m-1",
+        "refund-reply-m-2",
+    ]
     assert len(store.load_carried_policy_history()) > 0
 
     second_delivered = run_one_execution(store, clock, ["m-3", "m-4"])

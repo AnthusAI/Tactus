@@ -583,7 +583,9 @@ def test_update_stops_the_sessions_it_is_given(monkeypatch, tmp_path):
 
     stopped = []
     monkeypatch.setattr(agentcore, "adapter_or_exit", lambda: None)
-    monkeypatch.setattr(agentcore, "stop_runtime_session", lambda record, session: stopped.append(session))
+    monkeypatch.setattr(
+        agentcore, "stop_runtime_session", lambda record, session: stopped.append(session)
+    )
 
     class FakeRecord:
         name = "tactus_agentcore_x"
@@ -601,7 +603,9 @@ def test_update_stops_the_sessions_it_is_given(monkeypatch, tmp_path):
 
     import tactus.adapters.agentcore.deployment as deployment
 
-    monkeypatch.setattr(deployment.DeploymentRecord, "load", staticmethod(lambda path: FakeRecord()))
+    monkeypatch.setattr(
+        deployment.DeploymentRecord, "load", staticmethod(lambda path: FakeRecord())
+    )
     monkeypatch.setattr(deployment, "AgentCoreDeployer", FakeDeployer)
     package = tmp_path / "p.zip"
     package.write_bytes(b"")
@@ -616,14 +620,21 @@ def test_the_runtime_reads_the_model_key_from_a_secret(monkeypatch, tmp_path):
     import tactus.adapters.model_key_secret as model_key_secret
     from tactus.adapters.agentcore import runtime_app
 
-    monkeypatch.setattr(model_key_secret, "read_secret_string", lambda secret_id: "sk-from-" + secret_id)
     monkeypatch.setattr(
-        model_key_secret.load_model_key_from_secret_when_configured, "__defaults__", (model_key_secret.read_secret_string,)
+        model_key_secret, "read_secret_string", lambda secret_id: "sk-from-" + secret_id
+    )
+    monkeypatch.setattr(
+        model_key_secret.load_model_key_from_secret_when_configured,
+        "__defaults__",
+        (model_key_secret.read_secret_string,),
     )
     monkeypatch.setattr(runtime_app, "build_runtime_app", lambda *a, **k: "app")
     procedure = tmp_path / "p.tac"
     procedure.write_text("Procedure { function(input) return {} end }")
-    environment = {"TACTUS_MODEL_KEY_SECRET_ID": "desk-key", "TACTUS_PROCEDURE_PATH": str(procedure)}
+    environment = {
+        "TACTUS_MODEL_KEY_SECRET_ID": "desk-key",
+        "TACTUS_PROCEDURE_PATH": str(procedure),
+    }
     assert runtime_app.build_runtime_app_from_environment(environment) == "app"
     assert environment["OPENAI_API_KEY"] == "sk-from-desk-key"
 

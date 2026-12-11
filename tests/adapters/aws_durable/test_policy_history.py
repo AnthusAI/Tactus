@@ -246,7 +246,11 @@ def test_a_denied_checkpoint_is_saved_with_its_events_and_denied_again_on_replay
     from tactus.policy.decision_point import PolicyDecision, PolicyDeniedError
     from tactus.policy.durable_policy_history import POLICY_EVENT_RECORD_TYPE
 
-    denied_request = {"record_type": POLICY_EVENT_RECORD_TYPE, "kind": "deny", "action_name": "refund"}
+    denied_request = {
+        "record_type": POLICY_EVENT_RECORD_TYPE,
+        "kind": "deny",
+        "action_name": "refund",
+    }
     first_invocation = DurablePolicyHistory(_NoScope(), _NoPolicyRuntime())
 
     def call_refund():
