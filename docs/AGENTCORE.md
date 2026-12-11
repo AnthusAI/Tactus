@@ -155,6 +155,38 @@ Every invocation returns one outcome document:
 
 A failed run is an outcome with HTTP 200, not an HTTP error, so a caller or a schedule can tell a procedure failure from an infrastructure failure.
 
+## A host that stores procedures as data
+
+The packaged runtime runs one procedure file. A host application that keeps procedures in its own store, and loads the published version when an invocation arrives, builds the runtime app itself and gives it a resolver instead of a file:
+
+```python
+from tactus.adapters.agentcore.runtime_app import build_runtime_app
+from tactus.session import ProcedureSource
+
+
+def published_procedure_for(payload, runtime_session_id):
+    procedure_id = payload["procedure_id"]
+    version_label, source_text = load_published_version(procedure_id)
+    return ProcedureSource(procedure_id, version_label, source_text)
+
+
+app = build_runtime_app(
+    None,
+    procedure_source_resolver=published_procedure_for,
+    memory_id=MEMORY_ID,
+    short_run_session=True,
+)
+
+if __name__ == "__main__":
+    app.run()
+```
+
+Package that module as the entry point with `tactus agentcore package --entry-point`. The resolver is called for every invocation with the payload and the runtime session id.
+
+The run belongs to the runtime session id alone, so one session can run successive versions of a procedure and keep its State, conversation and policy history. A waiting run resumes only on the source it started on: an invocation that resolves different source gets a FAILED outcome whose error names both versions, and the waiting run is left as it was. To let the new version finish the old run, send `"accept_changed_procedure_version": true` in the payload. The procedure id, version label and source hash of a waiting run are stored with its checkpoints.
+
+Not verified on real AWS yet: this path has unit tests only.
+
 ## Continuing a waiting run
 
 Invoke the same session id with a `resume` list. The run replays its saved steps and continues from the first step that has no result. Agent turns, model calls, `Human.*` calls, `Step.checkpoint` and direct tool calls (`issue_refund({...})`) are saved steps: on replay they return their saved result and are not performed again. Other Lua code runs again, so keep side effects inside a tool or `Step.checkpoint`.

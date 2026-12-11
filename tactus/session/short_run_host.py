@@ -46,6 +46,49 @@ def describe_recorded_source(recorded_source: Mapping[str, str]) -> str:
     )
 
 
+def refusal_to_resume_on_changed_source(
+    storage_backend: Any,
+    run_identifier: str,
+    procedure_source: Optional[ProcedureSource],
+) -> Optional[str]:
+    """Why the paused run cannot resume on the source given now, or None when it can."""
+    run_metadata = storage_backend.load_procedure_metadata(run_identifier)
+    recorded_source = dict(run_metadata.paused_procedure_source or {})
+    if not run_metadata.status.startswith(WAITING_STATUS_PREFIX) or not recorded_source:
+        return None
+    if procedure_source is None:
+        return (
+            f"Run {run_identifier} is paused on {describe_recorded_source(recorded_source)}, "
+            "and this call gave no procedure source. Pass that version to resume it, or accept "
+            "the changed procedure version to resume it on the packaged procedure file."
+        )
+    if procedure_source.to_record() == recorded_source:
+        return None
+    return (
+        f"Run {run_identifier} is paused on {describe_recorded_source(recorded_source)}, "
+        f"and this call gave {describe_recorded_source(procedure_source.to_record())}. "
+        "A paused run resumes only on the source it started on. Pass the first version to "
+        "resume it, or accept the changed procedure version to resume it on the new one."
+    )
+
+
+def record_source_of_paused_run(
+    storage_backend: Any,
+    run_identifier: str,
+    procedure_source: Optional[ProcedureSource],
+    paused: bool,
+) -> None:
+    """Keep the source a paused run started on with the run, and forget it once the run ends."""
+    run_metadata = storage_backend.load_procedure_metadata(run_identifier)
+    source_to_record = (
+        procedure_source.to_record() if paused and procedure_source is not None else {}
+    )
+    if dict(run_metadata.paused_procedure_source or {}) == source_to_record:
+        return
+    run_metadata.paused_procedure_source = source_to_record
+    storage_backend.save_procedure_metadata(run_identifier, run_metadata)
+
+
 @dataclass
 class ShortRunOutcome:
     """What one short run produced: the procedure's output, or the error that ended it."""
@@ -119,41 +162,6 @@ class ShortRunHost:
             )
         return self._source, str(self._procedure_path.resolve())
 
-    def _refusal_to_resume_on_changed_source(
-        self, session_id: str, procedure_source: Optional[ProcedureSource]
-    ) -> Optional[str]:
-        """Why a paused run of this session cannot resume on the source given now, if it cannot."""
-        run_metadata = self._storage_backend.load_procedure_metadata(session_id)
-        recorded_source = dict(run_metadata.paused_procedure_source or {})
-        if not run_metadata.status.startswith(WAITING_STATUS_PREFIX) or not recorded_source:
-            return None
-        if procedure_source is None:
-            return (
-                f"Session {session_id} is paused on {describe_recorded_source(recorded_source)}, "
-                "and this call gave no procedure source. Pass that version to resume it, or pass "
-                "accept_changed_procedure_version=True to resume it on the host's procedure file."
-            )
-        if procedure_source.to_record() == recorded_source:
-            return None
-        return (
-            f"Session {session_id} is paused on {describe_recorded_source(recorded_source)}, "
-            f"and this call gave {describe_recorded_source(procedure_source.to_record())}. "
-            "A paused run resumes only on the source it started on. Pass the first version to "
-            "resume it, or pass accept_changed_procedure_version=True to resume it on the new one."
-        )
-
-    def _record_source_of_paused_run(
-        self, session_id: str, procedure_source: Optional[ProcedureSource], paused: bool
-    ) -> None:
-        run_metadata = self._storage_backend.load_procedure_metadata(session_id)
-        source_to_record = (
-            procedure_source.to_record() if paused and procedure_source is not None else {}
-        )
-        if dict(run_metadata.paused_procedure_source or {}) == source_to_record:
-            return
-        run_metadata.paused_procedure_source = source_to_record
-        self._storage_backend.save_procedure_metadata(session_id, run_metadata)
-
     async def handle_async(
         self,
         session_id: str,
@@ -164,7 +172,9 @@ class ShortRunHost:
         source_text, source_file_path = self._source_text_and_location(procedure_source)
         with self._lock_for(session_id):
             if not accept_changed_procedure_version:
-                refusal = self._refusal_to_resume_on_changed_source(session_id, procedure_source)
+                refusal = refusal_to_resume_on_changed_source(
+                    self._storage_backend, session_id, procedure_source
+                )
                 if refusal:
                     return ShortRunOutcome(
                         session_id=session_id, status=STATUS_FAILED, error=refusal
@@ -189,7 +199,7 @@ class ShortRunHost:
                 source=source_text, context=dict(procedure_input), format="lua"
             )
             paused = str(execution_result.get("status") or "").startswith(WAITING_STATUS_PREFIX)
-            self._record_source_of_paused_run(session_id, procedure_source, paused)
+            record_source_of_paused_run(self._storage_backend, session_id, procedure_source, paused)
         if execution_result.get("success"):
             return ShortRunOutcome(
                 session_id=session_id,

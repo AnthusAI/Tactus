@@ -29,10 +29,22 @@
         "model": "Claude Fable 5.2",
         "name": "Cloud thread"
       }
+    },
+    {
+      "id": "b35b2606-2c41-4897-93cb-39add86e032b",
+      "author": "unknown",
+      "text": "AgentCore part done on the same branch: ProcedureInvocationHandler and build_runtime_app take procedure_source_resolver(payload, runtime_session_id) -> ProcedureSource instead of a packaged path; the run is keyed by the runtime session id; the paused-version guard is shared with ShortRunHost; payload key accept_changed_procedure_version. Tests: tests/adapters/agentcore/test_procedure_source_resolver.py (7). docs/AGENTCORE.md has the section. Not verified on real AWS.",
+      "created_at": "2026-12-11T22:12:42.868159Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
     }
   ],
   "created_at": "2026-12-11T21:33:49.671766Z",
-  "updated_at": "2026-12-11T22:02:45.501379Z",
+  "updated_at": "2026-12-11T22:12:42.880079Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

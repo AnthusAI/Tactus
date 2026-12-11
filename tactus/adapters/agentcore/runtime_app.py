@@ -14,6 +14,11 @@ Set TACTUS_OPERATOR_POLICY_PATH to a Dogwood policy file in the package (`packag
 --operator-policy` does this) to give every run an operator policy.
 
 Run it as the runtime entry point with: python -m tactus.adapters.agentcore.runtime_app
+
+A host application that stores procedures as data builds the app itself: it calls
+build_runtime_app(None, procedure_source_resolver=...) with a function that returns the
+ProcedureSource for each invocation, and packages its own entry point around the result
+(`tactus agentcore package --entry-point`). See docs/AGENTCORE.md.
 """
 
 import asyncio
@@ -27,6 +32,7 @@ from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
 from tactus.adapters.agentcore.invocation_handler import (
     ProcedureInvocationHandler,
+    ProcedureSourceResolver,
     create_invocation_handler,
 )
 from tactus.adapters.agentcore.child_waits import (
@@ -75,8 +81,9 @@ def accept_child_invocation(
 
 
 def build_runtime_app(
-    procedure_path: Path,
+    procedure_path: Optional[Path],
     *,
+    procedure_source_resolver: Optional[ProcedureSourceResolver] = None,
     memory_id: Optional[str] = None,
     region_name: Optional[str] = None,
     runtime_arn: Optional[str] = None,
@@ -107,8 +114,12 @@ def build_runtime_app(
     handler_options["runtime_options"] = with_hosted_operator_policy(
         handler_options.get("runtime_options"),
         os.environ if environment is None else environment,
-        base_directory=procedure_path.resolve().parent.parent,
+        base_directory=(
+            procedure_path.resolve().parent.parent if procedure_path is not None else Path.cwd()
+        ),
     )
+    if procedure_source_resolver is not None:
+        handler_options["procedure_source_resolver"] = procedure_source_resolver
     invocation_handler = create_invocation_handler(procedure_path, **handler_options)
     app = BedrockAgentCoreApp()
 
