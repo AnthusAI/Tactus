@@ -20,6 +20,11 @@ from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
 
+from tactus.adapters.channels.control_socket_paths import (
+    InsecureControlSocketError,
+    control_socket_directory,
+    verify_socket_owned_by_current_user,
+)
 from tactus.broker.protocol import read_message, write_message
 
 logger = logging.getLogger(__name__)
@@ -29,7 +34,7 @@ class ControlCLI:
     """CLI app for responding to control requests via IPC."""
 
     def __init__(
-        self, socket_path: str = "/tmp/tactus-control.sock", auto_respond: Optional[str] = None
+        self, socket_path: Optional[str] = None, auto_respond: Optional[str] = None
     ):
         """
         Initialize control CLI.
@@ -38,7 +43,9 @@ class ControlCLI:
             socket_path: Path to runtime's Unix socket
             auto_respond: If set, automatically respond with this value (for testing)
         """
-        self.socket_path = socket_path
+        self.socket_path = socket_path or str(
+            control_socket_directory() / "tactus-control-default.sock"
+        )
         self.auto_respond = auto_respond
         self.console = Console()
         self._reader: Optional[asyncio.StreamReader] = None
@@ -53,8 +60,12 @@ class ControlCLI:
             True if connected successfully
         """
         try:
+            verify_socket_owned_by_current_user(self.socket_path)
             self._reader, self._writer = await asyncio.open_unix_connection(self.socket_path)
             return True
+        except InsecureControlSocketError as error:
+            self.console.print(f"[red]✗ {error}[/red]")
+            return False
         except FileNotFoundError:
             self.console.print(f"[red]✗ Socket not found: {self.socket_path}[/red]")
             self.console.print("\n[yellow]Is the Tactus runtime running?[/yellow]")
@@ -372,7 +383,7 @@ class ControlCLI:
             await self.disconnect()
 
 
-async def main(socket_path: str = "/tmp/tactus-control.sock", auto_respond: Optional[str] = None):
+async def main(socket_path: Optional[str] = None, auto_respond: Optional[str] = None):
     """
     Main entry point for control CLI.
 
@@ -387,7 +398,7 @@ async def main(socket_path: str = "/tmp/tactus-control.sock", auto_respond: Opti
 if __name__ == "__main__":
     import sys
 
-    socket_path = sys.argv[1] if len(sys.argv) > 1 else "/tmp/tactus-control.sock"
+    socket_path = sys.argv[1] if len(sys.argv) > 1 else None
     auto_respond = sys.argv[2] if len(sys.argv) > 2 else None
 
     asyncio.run(main(socket_path, auto_respond))

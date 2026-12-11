@@ -373,7 +373,7 @@ def test_stdlib_test_runner_error_verbose(monkeypatch, tmp_path, cli_runner):
 
 
 def test_control_command_no_sockets(monkeypatch, cli_runner):
-    monkeypatch.setattr("glob.glob", lambda pattern: [])
+    monkeypatch.setattr("tactus.adapters.channels.control_socket_paths.discover_control_sockets", lambda: [])
 
     result = cli_runner.invoke(cli_app.app, ["control"])
     assert result.exit_code == 1
@@ -381,7 +381,7 @@ def test_control_command_no_sockets(monkeypatch, cli_runner):
 
 
 def test_control_command_single_socket(monkeypatch, cli_runner):
-    monkeypatch.setattr("glob.glob", lambda pattern: ["/tmp/tactus-control-1.sock"])
+    monkeypatch.setattr("tactus.adapters.channels.control_socket_paths.discover_control_sockets", lambda: ["/tmp/tactus-control-1.sock"])
 
     captured = {}
 
@@ -398,8 +398,8 @@ def test_control_command_single_socket(monkeypatch, cli_runner):
 
 def test_control_command_multiple_sockets(monkeypatch, cli_runner):
     monkeypatch.setattr(
-        "glob.glob",
-        lambda pattern: ["/tmp/tactus-control-1.sock", "/tmp/tactus-control-2.sock"],
+        "tactus.adapters.channels.control_socket_paths.discover_control_sockets",
+        lambda: ["/tmp/tactus-control-1.sock", "/tmp/tactus-control-2.sock"],
     )
     monkeypatch.setattr(cli_app.Prompt, "ask", lambda *_args, **_kwargs: "2")
 

@@ -1167,7 +1167,19 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = session if session else f"cli-{workflow_file.stem}"
+    from tactus.adapters.storage_identifiers import (
+        identifier_from_file_stem,
+        validate_storage_identifier,
+    )
+
+    if session:
+        try:
+            procedure_id = validate_storage_identifier(session, "session id")
+        except ValueError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
+    else:
+        procedure_id = f"cli-{identifier_from_file_stem(workflow_file.stem)}"
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
@@ -3224,7 +3236,7 @@ def control(
         None,
         "--socket",
         "-s",
-        help="Path to runtime's Unix socket (default: auto-detect from /tmp/tactus-control-*.sock)",
+        help="Path to runtime's Unix socket (default: auto-detect in the private per-user control socket directory)",
     ),
     auto_respond: Optional[str] = typer.Option(
         None, "--respond", "-r", help="Auto-respond with this value (for testing)"
@@ -3241,14 +3253,27 @@ def control(
     control requests from another terminal.
     """
     from tactus.cli.control import main as control_main
-    import glob
+    from tactus.adapters.channels.control_socket_paths import (
+        InsecureControlSocketError,
+        control_socket_directory,
+        discover_control_sockets,
+        legacy_control_sockets,
+    )
 
-    # Auto-detect socket path if not provided
     if socket_path is None:
-        # Look for sockets in /tmp/tactus-control-*.sock
-        socket_files = glob.glob("/tmp/tactus-control-*.sock")
+        try:
+            socket_files = discover_control_sockets()
+        except InsecureControlSocketError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
         if not socket_files:
             console.print("[red]✗ No Tactus runtime sockets found[/red]")
+            if legacy_control_sockets():
+                console.print(
+                    "[yellow]Sockets from an older Tactus version exist in /tmp; they are "
+                    "ignored because that location is shared with other users. Restart the "
+                    f"procedure so it listens in {control_socket_directory()}.[/yellow]"
+                )
             console.print("\n[yellow]Make sure a Tactus procedure is running:[/yellow]")
             console.print("  [dim]tactus run examples/90-hitl-simple.tac[/dim]")
             raise typer.Exit(1)
