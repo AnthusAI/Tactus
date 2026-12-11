@@ -8,17 +8,25 @@ import json
 class FakeAgentCoreMemoryClient:
     """Behaves like the bedrock-agentcore data plane for events, as observed on real AWS."""
 
-    def __init__(self, page_size_limit: int = 10):
+    def __init__(self, page_size_limit: int = 10, fail_on_create_number: int = 0):
         self.stored_events: List[Dict[str, Any]] = []
+        self.total_payload_bytes_written = 0
+        self.create_call_count = 0
+        self.list_call_count = 0
+        self.fail_on_create_number = fail_on_create_number
         self.page_size_limit = page_size_limit
         self._event_counter = itertools.count(1)
 
     def create_event(self, **request: Any) -> Dict[str, Any]:
+        self.create_call_count += 1
+        if self.create_call_count == self.fail_on_create_number:
+            raise ConnectionError("the write was lost")
         for payload_item in request["payload"]:
             if "json" in payload_item:
                 size = len(json.dumps(payload_item["json"]).encode("utf-8"))
                 if size > AGENTCORE_JSON_PAYLOAD_LIMIT_BYTES:
                     raise ValueError("JSON payload size exceeds the maximum allowed size")
+                self.total_payload_bytes_written += size
         event = {
             "eventId": f"event-{next(self._event_counter)}",
             "memoryId": request["memoryId"],
@@ -31,7 +39,15 @@ class FakeAgentCoreMemoryClient:
         self.stored_events.append(event)
         return {"event": event}
 
+    def events_of_record_type(self, record_type: str) -> List[Dict[str, Any]]:
+        return [
+            event
+            for event in self.stored_events
+            if event["metadata"].get("record_type", {}).get("stringValue") == record_type
+        ]
+
     def list_events(self, **request: Any) -> Dict[str, Any]:
+        self.list_call_count += 1
         matching = [
             event
             for event in self.stored_events
