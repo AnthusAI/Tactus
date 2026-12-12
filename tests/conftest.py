@@ -102,6 +102,13 @@ def isolate_logging_state():
     root_logger.setLevel(prior_root_level)
 
 
+def pytest_sessionstart(session):
+    import shutil
+
+    leftover_state_directory = Path(str(session.config.rootpath)) / ".tac" / "storage"
+    shutil.rmtree(leftover_state_directory, ignore_errors=True)
+
+
 def pytest_configure(config):
     """
     Load Tactus configuration and export API keys to environment.
