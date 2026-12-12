@@ -54,7 +54,7 @@ PLAIN_ENCODING = "json"
 COMPRESSED_ENCODING = "zlib+base64"
 
 SCALAR_DOCUMENT_FIELDS = ("procedure_id", "replay_index", "status", "waiting_on_message_id")
-KEYED_DOCUMENT_FIELDS = ("state", "lua_state", "agent_histories")
+KEYED_DOCUMENT_FIELDS = ("state", "lua_state", "agent_histories", "paused_procedure_source")
 EXECUTION_LOG_FIELD = "execution_log"
 
 

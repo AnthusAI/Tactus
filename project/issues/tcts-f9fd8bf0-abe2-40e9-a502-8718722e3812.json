@@ -3,23 +3,36 @@
   "title": "A run on AgentCore can stay busy for more than 15 minutes",
   "description": "As a host that moves long agent runs to AgentCore (Papyrus: docs/procedure-runner.md says 'Not yet: runs longer than 15 minutes'), I want a Tactus run in an AgentCore session to keep working past 15 minutes, up to the service's session limit, so that the 15-minute ceiling of the Lambda runner is really gone.\n\nToday docs/AGENTCORE.md lists 'Long-running /ping sessions' under Not built and 'a session that stays busy for more than 15 minutes' under Not verified.\n\nAcceptance:\n- The runtime app reports itself busy while a run is in progress, in the way the AgentCore runtime contract requires, so the service does not end the session.\n- A procedure that works for 40 minutes (model turns and tool calls, no pause) completes on real AWS, and its checkpoints and policy history are in Memory at the end.\n- A run cut off by the service limit ends with a recorded outcome that names the limit; a retry of the same session resumes from the saved steps and does not repeat finished model or tool calls.\n- docs/AGENTCORE.md moves both lines out of Not built and Not verified, with the date and region of the run.\n- The repeatable acceptance suite (tcts-1d2dd9) includes this run.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b9861f90-807f-4f15-9fb9-aab9289c2e6a",
+      "author": "unknown",
+      "text": "First part on branch claude/project-thread-k5kojf (PR 187): the runtime app accepts {\"background\": true}, answers ACCEPTED, runs in a worker thread registered as an async task so GET /ping answers HealthyBusy, records the status, calls an optional background_outcome_listener with the outcome, and answers {\"status_query\": true} from storage. Tests: tests/adapters/agentcore/test_background_runs.py (6, through the HTTP contract). Still open: the 40 minute run on real AWS, a recorded outcome that names the service limit, the acceptance suite entry, and moving the docs lines out of Not verified.",
+      "created_at": "2026-12-11T22:14:57.295967Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
+    }
+  ],
   "created_at": "2026-12-11T21:33:48.734650Z",
-  "updated_at": "2026-12-11T21:34:03.711826Z",
+  "updated_at": "2026-12-11T22:14:57.305558Z",
   "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
   "agent": {
     "platform": "claude_code",
     "model": "claude-fable-5-2",
     "name": "Claude"
-  },
-  "right_now_summary": null,
-  "right_now_updated_at": null,
-  "custom": {}
+  }
 }

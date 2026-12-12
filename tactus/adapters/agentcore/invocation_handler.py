@@ -9,6 +9,12 @@ document with a status:
 - WAITING_FOR_TIME with the time the run is due to resume
 - WAITING_FOR_CHILDREN with the children that are still pending
 
+A host that stores procedures as data gives the handler a procedure source resolver instead
+of a packaged file: it is called for every invocation with the payload and the session id and
+returns the ProcedureSource to run. The run then belongs to the session id alone, so one
+session can run successive versions of a procedure. A waiting run resumes only on the source
+it started on, unless the payload carries "accept_changed_procedure_version": true.
+
 A waiting run is continued by invoking the same runtimeSessionId again. The invocation
 payload then holds a "resume" list of events: human_response, child_result, or nothing
 for a plain replay (a timer that came due). Checkpoints that already exist are replayed
@@ -43,12 +49,28 @@ from tactus.adapters.agentcore.procedure_mode import reactive_procedure_refusal
 from tactus.adapters.agentcore.resume_scheduler import ResumeScheduler
 from tactus.adapters.memory import MemoryStorage
 from tactus.core.runtime import TactusRuntime
+from tactus.session.short_run_host import (
+    WAITING_STATUS_PREFIX,
+    ProcedureSource,
+    record_source_of_paused_run,
+    refusal_to_resume_on_changed_source,
+)
 
 logger = logging.getLogger(__name__)
 
 INVOCATION_INPUT_KEY = "input"
 RESUME_KEY = "resume"
 PARENT_KEY = "parent"
+ACCEPT_CHANGED_PROCEDURE_VERSION_KEY = "accept_changed_procedure_version"
+SESSION_RUN_NAME = "session"
+
+ProcedureSourceResolver = Callable[[Dict[str, Any], str], ProcedureSource]
+
+
+class InvocationHandlerConfigurationError(ValueError):
+    pass
+
+
 MINIMUM_SCHEDULE_DELAY = timedelta(seconds=75)
 
 STATUS_RUNNING = "RUNNING"
@@ -119,8 +141,9 @@ def record_resume_events(
 class ProcedureInvocationHandler:
     def __init__(
         self,
-        procedure_path: Path,
+        procedure_path: Optional[Path] = None,
         *,
+        procedure_source_resolver: Optional[ProcedureSourceResolver] = None,
         memory_id: Optional[str] = None,
         region_name: Optional[str] = None,
         runtime_options: Optional[Dict[str, Any]] = None,
@@ -134,13 +157,24 @@ class ProcedureInvocationHandler:
         tenant_scope_session_delimiter: Optional[str] = None,
         require_tenant_scope: bool = False,
     ):
+        if (procedure_path is None) == (procedure_source_resolver is None):
+            raise InvocationHandlerConfigurationError(
+                "Give the handler either a packaged procedure path or a procedure source "
+                "resolver, not both and not neither."
+            )
         self._tenant_scope = tenant_scope
         self._tenant_scope_session_delimiter = tenant_scope_session_delimiter
         self._require_tenant_scope = require_tenant_scope
         self._procedure_path = procedure_path
-        self._source = procedure_path.read_text()
-        self._procedure_name = procedure_path.stem
-        self._refusal = reactive_procedure_refusal(self._source, procedure_path.name)
+        self._procedure_source_resolver = procedure_source_resolver
+        self._source = procedure_path.read_text() if procedure_path is not None else None
+        self._procedure_name = procedure_path.stem if procedure_path is not None else None
+        self._refusal = (
+            reactive_procedure_refusal(self._source, procedure_path.name)
+            if procedure_path is not None
+            else None
+        )
+        self._refusal_by_source_hash: Dict[str, Optional[str]] = {}
         self._memory_id = memory_id
         self._region_name = region_name
         self._runtime_options = runtime_options or {}
@@ -192,10 +226,21 @@ class ProcedureInvocationHandler:
     ) -> Dict[str, Any]:
         if self._refusal is not None:
             return {"status": STATUS_FAILED, "error": self._refusal}
+        procedure_source = self._resolved_procedure_source(payload, runtime_session_id)
+        if procedure_source is not None:
+            resolved_source_refusal = self._refusal_for_resolved_source(procedure_source)
+            if resolved_source_refusal is not None:
+                return {"status": STATUS_FAILED, "error": resolved_source_refusal}
         procedure_identifier = procedure_identifier_for_session(
-            self._procedure_name, runtime_session_id
+            self._procedure_name or SESSION_RUN_NAME, runtime_session_id
         )
         storage_backend = self._storage_for(runtime_session_id)
+        if procedure_source is not None and not payload.get(ACCEPT_CHANGED_PROCEDURE_VERSION_KEY):
+            changed_source_refusal = refusal_to_resume_on_changed_source(
+                storage_backend, procedure_identifier, procedure_source
+            )
+            if changed_source_refusal is not None:
+                return {"status": STATUS_FAILED, "error": changed_source_refusal}
         if runtime_session_id not in self._host_records_by_session:
             self._host_records_by_session[runtime_session_id] = host_record_log_for(storage_backend)
         host_records = self._host_records_by_session[runtime_session_id]
@@ -218,13 +263,19 @@ class ProcedureInvocationHandler:
         runtime = TactusRuntime(
             procedure_id=procedure_identifier,
             storage_backend=storage_backend,
-            source_file_path=str(self._procedure_path.resolve()),
+            source_file_path=(
+                str(self._procedure_path.resolve()) if self._procedure_path is not None else None
+            ),
             **runtime_options,
         )
         self._record_run_started(storage_backend, procedure_identifier)
         try:
             execution_result = await runtime.execute(
-                source=self._source, context=dict(procedure_input), format="lua"
+                source=(
+                    procedure_source.source_text if procedure_source is not None else self._source
+                ),
+                context=dict(procedure_input),
+                format="lua",
             )
         except Exception:
             self._record_outcome_status(
@@ -233,10 +284,53 @@ class ProcedureInvocationHandler:
             raise
         outcome = self._outcome_from(execution_result, procedure_identifier, host_records)
         self._record_outcome_status(storage_backend, procedure_identifier, outcome)
+        if procedure_source is not None:
+            record_source_of_paused_run(
+                storage_backend,
+                procedure_identifier,
+                procedure_source,
+                paused=outcome["status"].startswith(WAITING_STATUS_PREFIX),
+            )
         if outcome["status"] in (STATUS_COMPLETED, STATUS_FAILED):
             self._notify_parent_if_any(procedure_identifier, host_records, outcome)
         self._schedule_resume_if_needed(runtime_session_id, outcome)
         return outcome
+
+    def recorded_status(self, runtime_session_id: str) -> Dict[str, Any]:
+        """What storage says about the session's run, without running anything.
+
+        A run that the service ended before it could record an outcome still reads RUNNING
+        here, with the number of steps it saved: invoking the session again resumes it from
+        those steps.
+        """
+        if self._procedure_name is None and self._procedure_source_resolver is None:
+            return {"status": STATUS_FAILED, "error": "this handler has no procedure"}
+        procedure_identifier = procedure_identifier_for_session(
+            self._procedure_name or SESSION_RUN_NAME, runtime_session_id
+        )
+        run_metadata = self._storage_for(runtime_session_id).load_procedure_metadata(
+            procedure_identifier
+        )
+        return {
+            "status": run_metadata.status,
+            "saved_steps": len(run_metadata.execution_log),
+        }
+
+    def _resolved_procedure_source(
+        self, payload: Dict[str, Any], runtime_session_id: str
+    ) -> Optional[ProcedureSource]:
+        if self._procedure_source_resolver is None:
+            return None
+        return self._procedure_source_resolver(payload, runtime_session_id)
+
+    def _refusal_for_resolved_source(self, procedure_source: ProcedureSource) -> Optional[str]:
+        source_hash = procedure_source.source_hash
+        if source_hash not in self._refusal_by_source_hash:
+            self._refusal_by_source_hash[source_hash] = reactive_procedure_refusal(
+                procedure_source.source_text,
+                f"{procedure_source.procedure_id} version {procedure_source.version_label}",
+            )
+        return self._refusal_by_source_hash[source_hash]
 
     def _record_run_started(self, storage_backend: Any, procedure_identifier: str) -> None:
         if self._runtime_options.get("short_run_session"):
@@ -332,5 +426,7 @@ class ProcedureInvocationHandler:
         )
 
 
-def create_invocation_handler(procedure_path: Path, **options: Any) -> ProcedureInvocationHandler:
+def create_invocation_handler(
+    procedure_path: Optional[Path] = None, **options: Any
+) -> ProcedureInvocationHandler:
     return ProcedureInvocationHandler(procedure_path, **options)

@@ -80,6 +80,13 @@ class ProcedureMetadata(BaseModel):
     waiting_on_message_id: Optional[str] = Field(
         default=None, description="Message ID if procedure is waiting for human response"
     )
+    paused_procedure_source: Dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "For a paused short run whose host loads procedures itself: the procedure id, "
+            "version label and source hash the run started on"
+        ),
+    )
 
     model_config = {"arbitrary_types_allowed": True}
 
