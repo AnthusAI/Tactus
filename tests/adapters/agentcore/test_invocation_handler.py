@@ -560,7 +560,9 @@ def handler_keeping_runs_in_fake_memory(tmp_path, monkeypatch, procedure_name, s
     monkeypatch.setattr(
         invocation_handler_module,
         "build_storage_backend",
-        lambda memory_id, region_name: AgentCoreMemoryStorage(memory_id, client=fake_client),
+        lambda memory_id, region_name, tenant_scope=None, require_tenant_scope=False: AgentCoreMemoryStorage(
+            memory_id, client=fake_client
+        ),
     )
     handler = create_invocation_handler(
         write_procedure(tmp_path, procedure_name, source), memory_id="memory-1", **options

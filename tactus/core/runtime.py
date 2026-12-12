@@ -25,6 +25,7 @@ from tactus.core.message_history_manager import MessageHistoryManager
 from tactus.core.lua_sandbox import LuaSandbox, LuaSandboxError, validate_python_module_name
 from tactus.core.output_validator import OutputValidator, OutputValidationError
 from tactus.core.execution_context import BaseExecutionContext, ExecutionContextFactory
+from tactus.core.state_integrity import UnverifiedStateError
 from tactus.core.exceptions import (
     ProcedureWaitingForChildren,
     ProcedureWaitingForHuman,
@@ -110,7 +111,9 @@ class TactusRuntime:
         caller_policy_decision_point: Optional[Any] = None,
         allowed_file_directories: Optional[Sequence[Union[str, Path]]] = None,
         allowed_environment_variables: Optional[Sequence[str]] = None,
+        require_command_permit: bool = False,
         accept_changed_policy: bool = False,
+        accept_unverified_state: bool = False,
         reactive_session_state: Optional[Any] = None,
         retain_message_history_across_handlers: bool = False,
         short_run_session: bool = False,
@@ -156,6 +159,7 @@ class TactusRuntime:
                 with os.getenv.
             caller_policy_decision_point: The calling procedure's policy, for sub-procedures.
             accept_changed_policy: Resume a paused run even if a policy layer changed.
+            accept_unverified_state: Load saved state whose signature does not match.
             reactive_session_state: Inbox and loop state for a reactive procedure.
             retain_message_history_across_handlers: Keep agent conversation history between
                 reactive handlers instead of clearing it after each one.
@@ -276,9 +280,13 @@ class TactusRuntime:
         self.operator_policy_source_label = operator_policy_source_label
         self.allowed_file_directories = list(allowed_file_directories or ())
         self.allowed_environment_variables = list(allowed_environment_variables or ())
+        self.require_command_permit = require_command_permit
         self.procedure_code_access: Optional[Any] = None
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
+        self.accept_unverified_state = accept_unverified_state
+        if accept_unverified_state and hasattr(storage_backend, "accept_unverified_state"):
+            storage_backend.accept_unverified_state = True
         self.procedure_name_for_policy: Optional[str] = None
         self.stop_after_installing_policy = False
         self.host_policy_message_sender: Optional[Callable[[Any], Any]] = None
@@ -1046,6 +1054,14 @@ class TactusRuntime:
                 "error": f"Lua execution error: {e}",
             }
 
+        except UnverifiedStateError as e:
+            logger.error("Saved state refused: %s", e)
+            return {
+                "success": False,
+                "procedure_id": self.procedure_id,
+                "error": str(e),
+            }
+
         except Exception as e:
             is_output_contract_violation = isinstance(e, OutputValidationError)
             if is_output_contract_violation:
@@ -1291,6 +1307,7 @@ class TactusRuntime:
             await self._install_policy_decided_on_the_host(procedure_name, author_policy_text)
             return
         if not policy_layer_sources and self.caller_policy_decision_point is None:
+            self._install_command_permit_decision_point()
             return
         from tactus.policy.runtime_installation import tools_of_toolsets_listed_by_the_toolsets
 
@@ -1328,6 +1345,46 @@ class TactusRuntime:
             raise TactusRuntimeError(
                 str(policy_configuration_error)
             ) from policy_configuration_error
+        if self.policy_decision_point is None:
+            self._install_command_permit_decision_point()
+
+    def _install_command_permit_decision_point(self) -> None:
+        from tactus.core.procedure_code_access import command_permit_required_by_operator
+        from tactus.policy.command_permit_decision_point import (
+            CommandPermitDecisionPoint,
+            WarningState,
+        )
+
+        _, additional_action_groups_by_tool_name = (
+            self._procedure_code_toolsets_and_action_groups_for_policy()
+        )
+        if not additional_action_groups_by_tool_name:
+            return
+        caller_policy_decision_point = self.caller_policy_decision_point
+        shared_warning_state = (
+            caller_policy_decision_point.warning_state
+            if isinstance(caller_policy_decision_point, CommandPermitDecisionPoint)
+            else WarningState()
+        )
+        command_permit_decision_point = CommandPermitDecisionPoint(
+            additional_action_groups_by_tool_name,
+            require_command_permit=command_permit_required_by_operator(
+                self.require_command_permit
+                or bool(getattr(caller_policy_decision_point, "require_command_permit", False))
+            ),
+            principal_identifier=self.procedure_name_for_policy or self.procedure_id,
+            warning_state=shared_warning_state,
+            decision_history=(
+                caller_policy_decision_point.decision_history
+                if isinstance(caller_policy_decision_point, CommandPermitDecisionPoint)
+                else None
+            ),
+        )
+        command_permit_decision_point.warn_once_about_unpermitted_tools()
+        self.policy_decision_point = command_permit_decision_point
+        for agent in self.agents.values():
+            if hasattr(agent, "policy_decision_point"):
+                agent.policy_decision_point = command_permit_decision_point
 
     def _lua_sandbox_resource_limits_from_config(self) -> Dict[str, Any]:
         lua_sandbox_config = self.external_config.get("lua_sandbox") or {}

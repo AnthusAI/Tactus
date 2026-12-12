@@ -20,7 +20,12 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .config import SandboxConfig
+from .config import (
+    DEFAULT_WORKSPACE_VOLUME,
+    SandboxConfig,
+    container_environment_name_is_allowed,
+    reason_host_path_is_dangerous_to_mount,
+)
 from .docker_manager import (
     DockerManager,
     calculate_source_hash,
@@ -35,6 +40,97 @@ from .protocol import (
 )
 
 logger = logging.getLogger(__name__)
+
+SECRET_RUN_ENV_KEYS = frozenset({"TACTUS_BROKER_TOKEN"})
+ENV_FILE_REMOVAL_DELAY_SECONDS = 3.0
+LOOPBACK_BIND_HOST = "127.0.0.1"
+SANDBOX_NETWORK_LABEL = "tactus-sandbox-created"
+STALE_NETWORK_NAME_PATTERN = re.compile(r"^tactus-sandbox-[0-9a-f]{8}$")
+STALE_NETWORK_MINIMUM_AGE_SECONDS = 60
+NETWORK_REMOVAL_ATTEMPTS = 3
+NETWORK_REMOVAL_RETRY_SECONDS = 1.0
+
+
+def write_private_env_file(environment: Dict[str, str]) -> Path:
+    private_directory = Path(tempfile.mkdtemp(prefix="tactus-env-"))
+    env_file_path = private_directory / "run.env"
+    file_descriptor = os.open(env_file_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(file_descriptor, "w", encoding="utf-8") as env_file:
+        for key, value in environment.items():
+            env_file.write(f"{key}={value}\n")
+    return env_file_path
+
+
+def remove_private_env_files(docker_command: List[str]) -> None:
+    for position, argument in enumerate(docker_command[:-1]):
+        if argument != "--env-file":
+            continue
+        env_file_path = Path(docker_command[position + 1])
+        if env_file_path.name == "run.env" and env_file_path.parent.name.startswith("tactus-env-"):
+            shutil.rmtree(env_file_path.parent, ignore_errors=True)
+
+
+def redacted_command_text(docker_command: List[str]) -> str:
+    redacted_arguments = []
+    for argument in docker_command:
+        key, separator, _ = argument.partition("=")
+        secret_looking = any(
+            marker in key.upper() for marker in ("TOKEN", "KEY", "SECRET", "PASSWORD")
+        )
+        redacted_arguments.append(f"{key}=<redacted>" if separator and secret_looking else argument)
+    return " ".join(redacted_arguments)
+
+
+def discover_docker_bridge_gateway(network_name: str = "bridge") -> Optional[str]:
+    import subprocess
+
+    try:
+        completed = subprocess.run(
+            [
+                "docker",
+                "network",
+                "inspect",
+                network_name,
+                "--format",
+                "{{range .IPAM.Config}}{{.Gateway}} {{end}}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for gateway in completed.stdout.split():
+        if completed.returncode == 0 and "." in gateway:
+            return gateway
+    return None
+
+
+def resolve_broker_bind_host(configured_bind_host: Optional[str], network: str) -> str:
+    if configured_bind_host:
+        if configured_bind_host in ("0.0.0.0", "::"):
+            logger.warning(
+                "[BROKER] sandbox.broker_bind_host=%s exposes the broker on every interface; "
+                "the per-run token is the only protection",
+                configured_bind_host,
+            )
+        return configured_bind_host
+    if not sys.platform.startswith("linux") or network == "host":
+        return LOOPBACK_BIND_HOST
+    network_to_inspect = network if network not in ("none", "default") else "bridge"
+    gateway = discover_docker_bridge_gateway(network_to_inspect)
+    if gateway is None:
+        logger.warning(
+            "[BROKER] Could not discover the docker %s gateway; binding the broker to %s, which "
+            "containers on Linux cannot reach. Set sandbox.broker_bind_host to the gateway "
+            "address.",
+            network_to_inspect,
+            LOOPBACK_BIND_HOST,
+        )
+        return LOOPBACK_BIND_HOST
+    return gateway
+
 
 _CONTAINER_LOG_RE = re.compile(
     r"^(?P<asctime>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) "
@@ -111,18 +207,6 @@ class ContainerRunner:
     - Streaming stderr for logs
     - Timeout handling
     """
-
-    _BLOCKED_CONTAINER_ENV_KEYS = {
-        # Keep sandbox containers secretless by default.
-        "OPENAI_API_KEY",
-        "GOOGLE_API_KEY",
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
-        "AWS_SESSION_TOKEN",
-        "AZURE_OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY",
-        "TYPESAFE_API_KEY",
-    }
 
     def __init__(
         self,
@@ -308,6 +392,90 @@ class ContainerRunner:
 
         return None
 
+    def _effective_broker_transport(self) -> str:
+        """Broker transport actually used: network-less runs always use stdio."""
+        configured_transport = (self.config.broker_transport or "stdio").lower()
+        if self.config.network_mode != "broker_only":
+            return configured_transport
+        if configured_transport == "tls":
+            raise SandboxError(
+                "sandbox.broker_transport='tls' needs container networking. Set "
+                "sandbox.network_mode to 'bridge' to use it."
+            )
+        return "stdio"
+
+    async def _docker_cli(self, arguments: List[str]) -> tuple[int, str]:
+        """Run one docker CLI command and return its exit code and standard output."""
+        process = await asyncio.create_subprocess_exec(
+            "docker",
+            *arguments,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        standard_output, _ = await process.communicate()
+        return process.returncode or 0, standard_output.decode("utf-8", errors="replace")
+
+    async def _create_run_network(self, network_name: str) -> None:
+        creation_epoch_seconds = int(time.time())
+        exit_code, _ = await self._docker_cli(
+            [
+                "network",
+                "create",
+                "--driver",
+                "bridge",
+                "--opt",
+                "com.docker.network.bridge.enable_icc=false",
+                "--label",
+                f"{SANDBOX_NETWORK_LABEL}={creation_epoch_seconds}",
+                network_name,
+            ]
+        )
+        if exit_code != 0:
+            raise SandboxError(f"Could not create the sandbox network {network_name}")
+
+    async def _remove_run_network(self, network_name: str) -> None:
+        for attempt in range(NETWORK_REMOVAL_ATTEMPTS):
+            try:
+                exit_code, _ = await self._docker_cli(["network", "rm", network_name])
+            except Exception:
+                logger.debug("[SANDBOX] Could not remove network %s", network_name, exc_info=True)
+                return
+            if exit_code == 0:
+                return
+            if attempt + 1 < NETWORK_REMOVAL_ATTEMPTS:
+                await asyncio.sleep(NETWORK_REMOVAL_RETRY_SECONDS)
+        logger.warning("[SANDBOX] Could not remove the sandbox network %s", network_name)
+
+    async def _remove_stale_run_networks(self) -> None:
+        """Remove leftover per-run networks from earlier runs that ended without cleanup."""
+        try:
+            exit_code, listing = await self._docker_cli(
+                [
+                    "network",
+                    "ls",
+                    "--filter",
+                    f"label={SANDBOX_NETWORK_LABEL}",
+                    "--format",
+                    '{{.Name}} {{index .Labels "' + SANDBOX_NETWORK_LABEL + '"}}',
+                ]
+            )
+            if exit_code != 0:
+                return
+            current_epoch_seconds = time.time()
+            for listing_line in listing.splitlines():
+                name_and_created = listing_line.split()
+                if len(name_and_created) != 2:
+                    continue
+                network_name, created_text = name_and_created
+                if not STALE_NETWORK_NAME_PATTERN.match(network_name) or not created_text.isdigit():
+                    continue
+                if current_epoch_seconds - int(created_text) < STALE_NETWORK_MINIMUM_AGE_SECONDS:
+                    continue
+                await self._docker_cli(["network", "rm", network_name])
+        except Exception:
+            logger.debug("[SANDBOX] Stale network cleanup failed", exc_info=True)
+
     def _build_docker_command(
         self,
         working_dir: Path,
@@ -316,6 +484,8 @@ class ContainerRunner:
         execution_id: Optional[str] = None,
         callback_url: Optional[str] = None,
         volume_base_dir: Optional[Path] = None,
+        network_name: Optional[str] = None,
+        host_gateway_address: Optional[str] = None,
     ) -> List[str]:
         """
         Build the docker run command.
@@ -344,15 +514,23 @@ class ContainerRunner:
             container_name,
         ]
 
-        docker_command.extend(["--network", self.config.network])
+        if network_name is None:
+            network_name = "none" if self.config.container_has_no_network() else self.config.network
+        docker_command.extend(["--network", network_name])
 
-        # Ensure host.docker.internal resolves on Linux (needed for broker TCP/TLS).
+        # Containers with a network need host.docker.internal to reach the broker over TCP/TLS.
+        # It is skipped when there is no network, so the broker is the only host service in reach.
         if (
-            self.config.network != "none"
+            network_name != "none"
             and self.config.broker_host == "host.docker.internal"
             and sys.platform.startswith("linux")
         ):
-            docker_command.extend(["--add-host", "host.docker.internal:host-gateway"])
+            docker_command.extend(
+                [
+                    "--add-host",
+                    f"host.docker.internal:{host_gateway_address or 'host-gateway'}",
+                ]
+            )
 
         # Resource limits
         if self.config.limits.memory:
@@ -367,40 +545,48 @@ class ContainerRunner:
         if mcp_servers_path and mcp_servers_path.exists():
             docker_command.extend(["-v", f"{mcp_servers_path}:/mcp-servers:ro"])
 
-        # Development mode: mount live Tactus source code
+        # Development mode (explicit opt-in): mount only package source directories
         if self.config.dev_mode:
+            mounted_host_paths = []
             tactus_src_dir = self._find_tactus_source_dir()
             if tactus_src_dir:
-                logger.info("[DEV MODE] Mounting live Tactus source from: %s", tactus_src_dir)
-                docker_command.extend(["-v", f"{tactus_src_dir}/tactus:/app/tactus:ro"])
+                tactus_package_dir = tactus_src_dir / "tactus"
+                docker_command.extend(["-v", f"{tactus_package_dir}:/app/tactus:ro"])
+                mounted_host_paths.append(str(tactus_package_dir))
                 biblicus_src_dir = self._find_biblicus_source_dir(tactus_src_dir)
                 if biblicus_src_dir:
-                    logger.info(
-                        "[DEV MODE] Mounting live Biblicus source from: %s",
-                        biblicus_src_dir,
+                    biblicus_package_source_dir = biblicus_src_dir / "src"
+                    docker_command.extend(
+                        ["-v", f"{biblicus_package_source_dir}:/app/biblicus/src:ro"]
                     )
-                    docker_command.extend(["-v", f"{biblicus_src_dir}:/app/biblicus:ro"])
+                    mounted_host_paths.append(str(biblicus_package_source_dir))
                     existing_pythonpath = self.config.env.get("PYTHONPATH", "")
                     pythonpath_entries = ["/app/biblicus/src"]
                     if existing_pythonpath:
                         pythonpath_entries.append(existing_pythonpath)
                     self.config.env["PYTHONPATH"] = ":".join(pythonpath_entries)
+                logger.warning(
+                    "[DEV MODE] Mounting host source read-only into the container: %s",
+                    ", ".join(mounted_host_paths),
+                )
             else:
                 logger.warning(
                     "[DEV MODE] Could not locate Tactus source directory, using baked-in version"
                 )
 
-        # Additional user-configured volumes
+        # Additional configured volumes (operator-only), refusing dangerous host paths
         for volume in self.config.volumes:
-            docker_command.extend(
-                ["-v", self._normalize_volume_spec(volume, base_dir=volume_base_dir)]
-            )
+            normalized_volume = self._normalize_volume_spec(volume, base_dir=volume_base_dir)
+            self._refuse_dangerous_volume(volume, normalized_volume)
+            logger.info("[SANDBOX] Mounting volume: %s", normalized_volume)
+            docker_command.extend(["-v", normalized_volume])
 
         # User-configured additional env vars
         for key, value in self.config.env.items():
-            if key in self._BLOCKED_CONTAINER_ENV_KEYS:
+            if not container_environment_name_is_allowed(key, self.config.env_allow):
                 logger.warning(
-                    "[SANDBOX] Refusing to pass secret env var into container: %s",
+                    "[SANDBOX] Not passing env var into container (not on the allow-list; "
+                    "operators can add it to sandbox.env_allow): %s",
                     key,
                 )
                 continue
@@ -410,10 +596,14 @@ class ContainerRunner:
         if callback_url:
             docker_command.extend(["--env", f"TACTUS_CALLBACK_URL={callback_url}"])
 
-        # Extra env vars for this run
+        # Extra env vars for this run; secrets travel in a private env file, never in argv.
         if extra_env:
+            secret_env = {k: v for k, v in extra_env.items() if k in SECRET_RUN_ENV_KEYS}
             for key, value in extra_env.items():
-                docker_command.extend(["--env", f"{key}={value}"])
+                if key not in secret_env:
+                    docker_command.extend(["--env", f"{key}={value}"])
+            if secret_env:
+                docker_command.extend(["--env-file", str(write_private_env_file(secret_env))])
 
         # Working directory inside container
         docker_command.extend(["-w", "/workspace"])
@@ -422,6 +612,19 @@ class ContainerRunner:
         docker_command.append(self.config.image)
 
         return docker_command
+
+    def _refuse_dangerous_volume(self, original_volume: str, normalized_volume: str) -> None:
+        if self.config.allow_dangerous_mounts or original_volume == DEFAULT_WORKSPACE_VOLUME:
+            return
+        host_part = normalized_volume.split(":")[0]
+        if not host_part.startswith("/"):
+            return
+        reason = reason_host_path_is_dangerous_to_mount(Path(host_part))
+        if reason:
+            raise SandboxError(
+                f"Refusing to mount {host_part}: {reason}. "
+                "Set sandbox.allow_dangerous_mounts: true in your user configuration to allow it."
+            )
 
     def _normalize_volume_spec(self, volume: str, base_dir: Optional[Path]) -> str:
         """
@@ -480,6 +683,7 @@ class ContainerRunner:
         operator_policy_source_label: Optional[str] = None,
         accept_changed_policy: bool = False,
         lua_sandbox_limits: Optional[Dict[str, Any]] = None,
+        require_command_permit: bool = False,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -510,6 +714,9 @@ class ContainerRunner:
         execution_identifier = str(uuid.uuid4())[:8]
         start_timestamp = time.time()
         broker_server = None
+        docker_cmd: List[str] = []
+        run_network_pending_removal: Optional[str] = None
+        broker_bind_host: Optional[str] = None
 
         # Create temporary workspace if not provided
         temp_workspace_path = None
@@ -541,8 +748,21 @@ class ContainerRunner:
                     volume_base_dir = None
 
             # Configure broker transport for this run.
-            broker_transport = (self.config.broker_transport or "stdio").lower()
+            broker_transport = self._effective_broker_transport()
             broker_env: dict[str, str]
+
+            if self.config.network_mode == "host_declared":
+                logger.warning(
+                    "[SANDBOX] sandbox.network_mode=host_declared has no destination allow-list "
+                    "yet, so the container can reach the internet like network_mode=bridge"
+                )
+            if self.config.wants_per_run_network():
+                await self._remove_stale_run_networks()
+                run_network_name = f"tactus-sandbox-{execution_identifier}"
+                await self._create_run_network(run_network_name)
+                run_network_pending_removal = run_network_name
+            else:
+                run_network_name = None
 
             # Load host MCP servers from user config if not provided
             broker_mcp_servers = self.broker_mcp_servers
@@ -568,10 +788,11 @@ class ContainerRunner:
 
                 broker_env = {"TACTUS_BROKER_SOCKET": STDIO_TRANSPORT_VALUE}
             elif broker_transport in ("tcp", "tls"):
-                if self.config.network == "none":
+                if self.config.container_has_no_network():
                     raise SandboxError(
                         "sandbox.broker_transport requires container networking. "
-                        "Set sandbox.network to 'bridge' (or another non-'none' mode)."
+                        "Set sandbox.network_mode to 'bridge' and sandbox.network to 'bridge' "
+                        "(or another non-'none' network)."
                     )
 
                 OpenAIChatBackend, TcpBrokerServer, _, _ = _import_broker_server_components()
@@ -595,9 +816,14 @@ class ContainerRunner:
                     openai_key = llm_backend_config.get("openai_api_key")
 
                 broker_access_token = secrets.token_urlsafe(32)
+                broker_bind_host = await asyncio.to_thread(
+                    resolve_broker_bind_host,
+                    self.config.broker_bind_host,
+                    run_network_name or self.config.network,
+                )
                 broker_server = TcpBrokerServer(
                     access_token=broker_access_token,
-                    host=self.config.broker_bind_host,
+                    host=broker_bind_host,
                     port=self.config.broker_port,
                     ssl_context=ssl_context,
                     openai_backend=OpenAIChatBackend(api_key=openai_key),
@@ -621,6 +847,10 @@ class ContainerRunner:
                 raise SandboxError(
                     f"Unsupported sandbox.broker_transport: {self.config.broker_transport!r}"
                 )
+            from tactus.core.procedure_code_access import command_permit_required_by_operator
+
+            if command_permit_required_by_operator(require_command_permit):
+                broker_env["TACTUS_REQUIRE_COMMAND_PERMIT"] = "1"
             docker_cmd = self._build_docker_command(
                 working_dir=working_dir,
                 mcp_servers_path=mcp_path if mcp_path.exists() else None,
@@ -628,9 +858,16 @@ class ContainerRunner:
                 execution_id=execution_identifier,
                 callback_url=callback_url,
                 volume_base_dir=volume_base_dir,
+                network_name=run_network_name
+                or ("none" if self.config.container_has_no_network() else None),
+                host_gateway_address=(
+                    broker_bind_host
+                    if run_network_name and not self.config.broker_bind_host
+                    else None
+                ),
             )
 
-            logger.debug("Docker command: %s", " ".join(docker_cmd))
+            logger.debug("Docker command: %s", redacted_command_text(docker_cmd))
 
             # Create execution request
             sanitized_mcp_servers = self._sanitize_mcp_servers_for_container(self.mcp_servers)
@@ -714,6 +951,9 @@ class ContainerRunner:
                 duration_seconds=time.time() - start_timestamp,
             )
         finally:
+            remove_private_env_files(docker_cmd)
+            if run_network_pending_removal is not None:
+                await self._remove_run_network(run_network_pending_removal)
             if broker_server is not None:
                 try:
                     await broker_server.aclose()
@@ -749,7 +989,7 @@ class ContainerRunner:
         Returns:
             ExecutionResult from container.
         """
-        broker_transport = (self.config.broker_transport or "stdio").lower()
+        broker_transport = self._effective_broker_transport()
 
         stdio_request_prefix: Optional[str] = None
         if broker_transport == "stdio":
@@ -780,7 +1020,60 @@ class ContainerRunner:
                 except (BrokenPipeError, ConnectionResetError):
                     return
 
+            from tactus.broker.payload_checks import (
+                emitted_event_problem,
+                sandboxed_control_request,
+            )
+            from tactus.broker.server import (
+                BrokerServer,
+                _ObservedStreamWriter,
+                _TerminalEventObserver,
+            )
+            from tactus.broker.tickets import HostPolicyTicketGate
+
+            shared_llm_dispatcher = BrokerServer(
+                Path("/unused-stdio-dispatch"),
+                openai_backend=openai_backend,
+                broker_mcp_servers={},
+            )
+
+            ticket_gate = (
+                HostPolicyTicketGate(policy_handler) if policy_handler is not None else None
+            )
+
             async def handle_broker_request(
+                writer: asyncio.StreamWriter, request_payload: dict[str, Any]
+            ) -> None:
+                request_method = request_payload.get("method")
+                request_params = request_payload.get("params") or {}
+                ticket = None
+                observer = None
+                if (
+                    ticket_gate is not None
+                    and isinstance(request_method, str)
+                    and isinstance(request_params, dict)
+                ):
+                    refusal, ticket = ticket_gate.redeem(request_method, request_params)
+                    if refusal is not None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": str(request_payload.get("id") or ""),
+                                "event": "error",
+                                "error": refusal,
+                            },
+                        )
+                        return
+                    if ticket is not None:
+                        observer = _TerminalEventObserver()
+                        writer = _ObservedStreamWriter(writer, observer)
+                try:
+                    await handle_gated_broker_request(writer, request_payload)
+                finally:
+                    if ticket_gate is not None and observer is not None:
+                        ticket_gate.record_outcome(ticket, observer.terminal_event)
+
+            async def handle_gated_broker_request(
                 writer: asyncio.StreamWriter, request_payload: dict[str, Any]
             ) -> None:
                 request_id = request_payload.get("id") or ""
@@ -802,7 +1095,18 @@ class ContainerRunner:
                     event = (
                         request_params.get("event") if isinstance(request_params, dict) else None
                     )
-                    if isinstance(event, dict) and event_handler is not None:
+                    event_problem = emitted_event_problem(event)
+                    if event_problem is not None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": request_id,
+                                "event": "error",
+                                "error": {"type": "BadRequest", "message": event_problem},
+                            },
+                        )
+                        return
+                    if event_handler is not None:
                         try:
                             event_handler(event)
                         except Exception:
@@ -822,16 +1126,26 @@ class ContainerRunner:
                     elif not isinstance(policy_message, dict):
                         policy_answer = {"ok": False, "error": "params.message must be an object"}
                     else:
-                        policy_answer = policy_handler(policy_message)
+                        policy_answer = ticket_gate.answer_policy_request(request_params)
                     await send_event(
                         writer, {"id": request_id, "event": "done", "data": policy_answer}
                     )
                     return
 
                 if request_method == "control.request":
-                    request_data = (
+                    request_data, request_problem = sandboxed_control_request(
                         request_params.get("request") if isinstance(request_params, dict) else None
                     )
+                    if request_data is None:
+                        await send_event(
+                            writer,
+                            {
+                                "id": request_id,
+                                "event": "error",
+                                "error": {"type": "BadRequest", "message": request_problem},
+                            },
+                        )
+                        return
                     if control_handler is not None:
                         try:
                             # Send delivered event
@@ -1094,151 +1408,14 @@ class ContainerRunner:
                     )
                     return
 
-                provider = (
-                    request_params.get("provider") if isinstance(request_params, dict) else None
-                ) or "openai"
-                if provider != "openai":
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "UnsupportedProvider",
-                                "message": f"Unsupported provider: {provider}",
-                            },
-                        },
-                    )
-                    return
+                async def write_event_to_container(event: dict[str, Any]) -> None:
+                    await send_event(writer, event)
 
-                model = request_params.get("model") if isinstance(request_params, dict) else None
-                messages = (
-                    request_params.get("messages") if isinstance(request_params, dict) else None
+                await shared_llm_dispatcher._handle_llm_chat_asyncio(
+                    request_id,
+                    request_params if isinstance(request_params, dict) else {},
+                    write_event_to_container,
                 )
-                stream = (
-                    bool(request_params.get("stream", False))
-                    if isinstance(request_params, dict)
-                    else False
-                )
-                temperature = (
-                    request_params.get("temperature") if isinstance(request_params, dict) else None
-                )
-                max_tokens = (
-                    request_params.get("max_tokens") if isinstance(request_params, dict) else None
-                )
-
-                if not isinstance(model, str) or not model:
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "BadRequest",
-                                "message": "params.model must be a string",
-                            },
-                        },
-                    )
-                    return
-                if not isinstance(messages, list):
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "BadRequest",
-                                "message": "params.messages must be a list",
-                            },
-                        },
-                    )
-                    return
-
-                try:
-                    if stream:
-                        stream_iter = await openai_backend.chat(
-                            model=model,
-                            messages=messages,
-                            temperature=temperature,
-                            max_tokens=max_tokens,
-                            stream=True,
-                        )
-                        accumulated_text = ""
-                        async for chunk in stream_iter:
-                            try:
-                                delta = chunk.choices[0].delta
-                                text = getattr(delta, "content", None)
-                            except Exception:
-                                text = None
-
-                            if not text:
-                                continue
-
-                            accumulated_text += text
-                            await send_event(
-                                writer,
-                                {
-                                    "id": request_id,
-                                    "event": "delta",
-                                    "data": {"text": text},
-                                },
-                            )
-
-                        await send_event(
-                            writer,
-                            {
-                                "id": request_id,
-                                "event": "done",
-                                "data": {
-                                    "text": accumulated_text,
-                                    "usage": {
-                                        "prompt_tokens": 0,
-                                        "completion_tokens": 0,
-                                        "total_tokens": 0,
-                                    },
-                                },
-                            },
-                        )
-                        return
-
-                    resp = await openai_backend.chat(
-                        model=model,
-                        messages=messages,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        stream=False,
-                    )
-                    text = ""
-                    try:
-                        text = resp.choices[0].message.content or ""
-                    except Exception:
-                        text = ""
-
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "done",
-                            "data": {
-                                "text": text,
-                                "usage": {
-                                    "prompt_tokens": 0,
-                                    "completion_tokens": 0,
-                                    "total_tokens": 0,
-                                },
-                            },
-                        },
-                    )
-                except Exception as e:
-                    logger.debug("[BROKER] llm.chat error", exc_info=True)
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {"type": type(e).__name__, "message": str(e)},
-                        },
-                    )
 
         else:
 
@@ -1257,6 +1434,9 @@ class ContainerRunner:
             stderr=asyncio.subprocess.PIPE,
         )
         logger.debug("[SANDBOX] Spawned container process pid=%s", process.pid)
+        asyncio.get_running_loop().call_later(
+            ENV_FILE_REMOVAL_DELAY_SECONDS, remove_private_env_files, docker_cmd
+        )
 
         stdout_task: Optional[asyncio.Task[None]] = None
         stderr_task: Optional[asyncio.Task[None]] = None

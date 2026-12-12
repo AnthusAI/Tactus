@@ -26,7 +26,10 @@ def inspected_policy_or_exit(procedure_file: Path, operator_policy_file: Optiona
     if not procedure_file.exists():
         console.print(f"[red]Error:[/red] File not found: {procedure_file}")
         raise typer.Exit(1)
+    from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
     merged_configuration = ConfigManager().load_cascade(procedure_file)
+    emit_ignored_procedure_settings_warning()
     inspected_policy = asyncio.run(
         inspect_procedure_policy(
             procedure_file,

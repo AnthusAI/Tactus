@@ -7,6 +7,10 @@ import { App } from './App';
 import './index.css';
 import '@anthus/tactus-hitl-components/styles.css';
 
+import { installLaunchTokenTransport } from './launchToken';
+
+installLaunchTokenTransport();
+
 // Configure Monaco Editor environment for web workers
 // Use getWorker instead of getWorkerUrl for Vite compatibility
 (self as any).MonacoEnvironment = {

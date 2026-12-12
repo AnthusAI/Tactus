@@ -26,6 +26,7 @@ import time
 from typing import Any, Callable, Iterator, Optional
 
 from tactus.adapters.aws_durable.reactive_store import StoredInboxEvent, WakeCallbackRecord
+from tactus.adapters.tenant_scope import resolve_tenant_scope, scoped_partition_prefix
 from tactus.reactive.event_inbox import (
     ARCHIVED_AT_FIELD_NAME,
     DEFAULT_ARCHIVED_EVENT_CAPACITY,
@@ -77,8 +78,15 @@ class DynamoDbReactiveStore:
         marker_retention_seconds: int = DEFAULT_MARKER_RETENTION_SECONDS,
         orphan_grace_seconds: float = DEFAULT_ORPHAN_GRACE_SECONDS,
         clock: Callable[[], float] = time.time,
+        tenant_scope: Optional[str] = None,
+        require_tenant_scope: bool = False,
     ):
         self._table = table
+        resolved_scope = resolve_tenant_scope(
+            tenant_scope, "DynamoDbReactiveStore", require_tenant_scope
+        )
+        if resolved_scope is not None:
+            inbox_id = f"{scoped_partition_prefix(resolved_scope, 'inbox')}{inbox_id}"
         self._inbox_id = inbox_id
         self._archived_event_capacity = archived_event_capacity
         self._archived_message_capacity = archived_message_capacity

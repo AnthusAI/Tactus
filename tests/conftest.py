@@ -39,6 +39,26 @@ collect_ignore = (
 )
 
 
+@pytest.fixture(scope="session")
+def session_integrity_key_directory():
+    import tempfile
+
+    stable_directory = Path(tempfile.gettempdir()) / f"tactus-test-integrity-{os.getuid()}"
+    stable_directory.mkdir(mode=0o700, exist_ok=True)
+    return stable_directory
+
+
+@pytest.fixture(autouse=True)
+def isolate_integrity_key(session_integrity_key_directory, monkeypatch):
+    from tactus.core import state_integrity
+
+    key_file = session_integrity_key_directory / "integrity.key"
+    monkeypatch.setenv(state_integrity.INTEGRITY_KEY_FILE_ENVIRONMENT_VARIABLE, str(key_file))
+    state_integrity.forget_cached_keys_and_warnings()
+    yield key_file
+    state_integrity.forget_cached_keys_and_warnings()
+
+
 @pytest.fixture(autouse=True)
 def isolate_mock_mode_environment_variable():
     """
@@ -80,6 +100,13 @@ def isolate_logging_state():
     tactus_logger.propagate = prior_tactus_propagate
     root_logger.handlers = prior_root_handlers
     root_logger.setLevel(prior_root_level)
+
+
+def pytest_sessionstart(session):
+    import shutil
+
+    leftover_state_directory = Path(str(session.config.rootpath)) / ".tac" / "storage"
+    shutil.rmtree(leftover_state_directory, ignore_errors=True)
 
 
 def pytest_configure(config):

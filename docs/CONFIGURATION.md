@@ -9,13 +9,30 @@ Tactus uses a **cascading configuration system** where settings from multiple so
 ### Priority Order (Highest to Lowest)
 
 1. **CLI Arguments** - Command-line parameters (e.g., `--param key=value`)
-2. **Sidecar Config** - `procedure.tac.yml` next to your `.tac` file
-3. **Local Directory Config** - `.tactus/config.yml` in the procedure's directory
-4. **Parent Directory Configs** - `.tactus/config.yml` files walking up the tree
-5. **Project Config** - `.tactus/config.yml` in the current working directory
-6. **User Config** - `~/.tactus/config.yml` (also supports XDG: `~/.config/tactus/config.yml`)
-7. **System Config** - `/etc/tactus/config.yml` (and `/usr/local/etc/tactus/config.yml`)
-8. **Environment Variables** - System environment variables (fallback)
+2. **Sidecar Config** - `procedure.tac.yml` next to your `.tac` file *(procedure-supplied)*
+3. **Environment Variables** - Recognised variables such as `OPENAI_API_KEY` and `TACTUS_SANDBOX_ENABLED`. They beat every configuration file except the sidecar
+4. **Local Directory Config** - `.tactus/config.yml` in the procedure's directory *(procedure-supplied)*
+5. **Parent Directory Configs** - `.tactus/config.yml` files walking up to the project root *(procedure-supplied)*
+6. **Project Config** - `.tactus/config.yml` in the current working directory *(procedure-supplied)*
+7. **User Config** - `~/.tactus/config.yml` (also supports XDG: `~/.config/tactus/config.yml`)
+8. **System Config** - `/etc/tactus/config.yml` (and `/usr/local/etc/tactus/config.yml`)
+
+### Operator and procedure-supplied sources
+
+Operator sources are your user config, the system config, your environment and the command line. Procedure-supplied sources are files that travel with a procedure's folder: the sidecar, a `.tactus/config.yml` in the procedure's folder, a parent folder or the current folder, and a `.env` file beside the procedure. A downloaded folder can contain any of these, so Tactus treats them as untrusted.
+
+From procedure-supplied sources Tactus accepts only model settings: `default_model`, `default_provider`, `default_params`, `default_toolsets`, `temperature`, `max_tokens`, `top_p`, and `toolsets` entries of type `lua`, `filtered`, `combined`, `mcp` (a reference to a server you configured) or `builtin`. Everything else (`sandbox`, `mcp_servers`, `tool_paths`, `plugin` toolsets, provider keys, base URLs, `lua_sandbox`, `operator_policy`, `procedure_access`) is ignored. Tactus prints one warning before the run lists the ignored settings and how to opt in.
+
+To accept everything from these files for one run, pass `--trust-procedure-config`. To do so on every run, set this in your user or system config (it is ignored anywhere else):
+
+```yaml
+procedure_access:
+  trust_procedure_config: true
+```
+
+The search for parent configs starts in the procedure's folder and goes up only as far as the first folder containing `.git` or `pyproject.toml`. Without such a marker only the procedure's own folder is searched, so the walk never continues toward the filesystem root. The current folder's `.tactus/config.yml` is read as the project config.
+
+Only a small set of model settings from the project config is exported as environment variables (`default_model`, `default_provider`, `temperature`, `max_tokens`, `top_p`). Your user and system configs are still exported in full. Put provider keys and base URLs in your user config or environment, not in a project folder.
 
 ### How Merging Works
 
@@ -98,7 +115,7 @@ default_model: "gpt-4o-mini"
 #     args: ["./custom-server.js"]
 ```
 
-**Security**: Sidecar files can contain file paths and command execution. Only use trusted sidecar files.
+**Security**: Sidecar files are procedure-supplied, so by default only model settings in them take effect (see above). Keys such as `tool_paths`, `mcp_servers` and `sandbox` are ignored with a warning unless you run with `--trust-procedure-config`. Put them in your user config instead.
 
 ---
 
@@ -169,11 +186,17 @@ lua_sandbox:
 
 Time spent waiting on models, tools, humans or other Python calls is not charged to the time budget. See [Sandboxing: Resource limits](./SANDBOXING.md#resource-limits) for what each limit covers.
 
-`tactus run` reads these from the configuration cascade, and the IDE passes its merged configuration. When embedding, pass them in `TactusRuntime(external_config={"lua_sandbox": {...}})`. In Docker sandbox runs the host forwards them into the container, where they apply alongside the container's memory, CPU and timeout limits. Because a sidecar `.tac.yml` takes part in the cascade, a procedure's own sidecar can change these limits; do not rely on them as operator policy for procedures whose sidecar you do not control.
+`tactus run` reads these from the configuration cascade, and the IDE passes its merged configuration. When embedding, pass them in `TactusRuntime(external_config={"lua_sandbox": {...}})`. In Docker sandbox runs the host forwards them into the container, where they apply alongside the container's memory, CPU and timeout limits. Because `lua_sandbox` is not an accepted procedure-supplied setting, a sidecar cannot change these limits unless you run with `--trust-procedure-config`.
 
 ## Sandbox Configuration
 
-Tactus runs procedures in Docker containers by default for security isolation. You can configure sandbox behavior at any configuration level (user, project, or sidecar).
+Tactus runs procedures in Docker containers by default for security isolation. Sandbox settings are read only from operator sources (user config, system config, environment and command-line flags). A `sandbox:` section in a sidecar or project config is ignored unless you pass `--trust-procedure-config`.
+
+Operator-only sandbox settings:
+
+- `sandbox.allow_dangerous_mounts: true` permits volumes that expose the Docker socket, `/`, your home directory or system and credential folders (`/etc`, `/var`, `/usr`, `~/.ssh`, `~/.aws`, `~/.config`, ...). They are refused by default and every mount is logged at run start.
+- `sandbox.env_allow: [NAME, ...]` adds names to the short list of environment variables allowed into the container (locale, `TZ`, `PYTHON*`, Tactus logging settings). Everything else, including provider keys and tokens, is dropped.
+- `sandbox.dev_mode: true` (or `TACTUS_SANDBOX_DEV_MODE=1`) mounts the live Tactus package and the `src` directory of a Biblicus checkout read-only. It is off by default, even for editable installs, and a warning lists the mounted host paths.
 
 ### Basic Sandbox Settings
 
@@ -220,16 +243,17 @@ Control network access for procedures:
 
 ```yaml
 sandbox:
-  network: "none"  # Network mode (default: none)
+  network_mode: "broker_only"  # broker_only (default), bridge, or host_declared (operator-only)
+  network: "bridge"            # Used only when network_mode is bridge or host_declared
 
-  # Options:
-  # - "bridge": Default Docker bridge (allows outbound connections)
+  # Options for network:
+  # - "bridge": A private per-run Docker network (allows outbound connections)
   # - "none": No network access in the runtime container (most secure)
   # - "host": Use host network (not recommended for security)
   # - "custom-network": Use a custom Docker network
 ```
 
-With the brokered sandbox runtime, `network: none` can still support LLM calls because the runtime talks to a host-side broker over the configured broker transport (default: `stdio`).
+The default `network_mode: broker_only` gives the container no network. With the brokered sandbox runtime this can still support LLM calls because the runtime talks to a host-side broker over the configured broker transport (default: `stdio`).
 
 If you enable runtime networking (`network != none`), treat that as higher risk and enforce egress controls so the runtime can only reach the broker. See [Sandboxing Guide: Threat Model](./SANDBOXING.md#threat-model).
 

@@ -828,6 +828,7 @@ def test_frontend_static_serving(tmp_path):
 
     app = ide_server.create_app(frontend_dist_dir=str(dist_dir))
     client = app.test_client()
+    client.set_cookie("tactus_ide_token", "test-launch-token")
 
     root_response = client.get("/")
     assert root_response.get_data(as_text=True) == "index"
@@ -835,7 +836,9 @@ def test_frontend_static_serving(tmp_path):
     asset_response = client.get("/app.js")
     assert "console.log" in asset_response.get_data(as_text=True)
 
-    with app.test_request_context("/route"):
+    with app.test_request_context(
+        "/route", headers={"Cookie": "tactus_ide_token=test-launch-token"}
+    ):
         response = app.view_functions["serve_static_or_frontend"]("route")
         response.direct_passthrough = False
         assert response.get_data(as_text=True) == "index"
