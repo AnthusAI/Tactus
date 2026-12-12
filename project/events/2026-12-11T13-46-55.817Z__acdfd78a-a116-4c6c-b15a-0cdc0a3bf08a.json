@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "acdfd78a-a116-4c6c-b15a-0cdc0a3bf08a",
+  "issue_id": "tcts-cc9f828b-501d-4d00-9a33-2594da9372c5",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:55.817Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Calling a Decision: evidence, verdicts and last_call",
+    "description": "**Scope:** `local answers = triage(evidence)` where evidence is a string, a table, or message history (real messages for openai, a list inside state for typesafe). Declared thresholds produce `verdict` of yes, no or unsure; a refused answer has verdict unsure. `triage.last_call()` returns model, usage and cost. Answers table holds answers only. Provider errors raise to procedure code; network timeouts retry twice. Evidence is never written to logs.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

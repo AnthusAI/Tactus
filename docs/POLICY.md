@@ -115,6 +115,7 @@ Every action has a Dogwood name in the `Tactus` namespace and belongs to a group
 | procedure code asks a person | `Tactus::Action::"human.approve"`, `"human.input"`, `"human.review"`, `"human.select"`, `"human.inputs"`, `"human.multiple"`, `"human.notify"`, `"human.escalate"`, `"human.upload"`, `"human.custom"` | `"Human"` | `message` |
 | procedure code calls a tool directly | the tool's own action, such as `Tactus::Action::"send_email"` | the tool's groups | the tool's arguments |
 | procedure code uses a `Model` | `Tactus::Action::"model.predict"` | `"Model"` | `name`, `type` |
+| procedure code asks a `Decision` | `Tactus::Action::"<decision name>"` | `"Decision"` and `"Model"` | `provider`, `model`, `question_count` |
 | procedure code reads a file | `Tactus::Action::"file.read"` | `"File"` | `path` |
 | procedure code writes a file | `Tactus::Action::"file.write"` | `"File"` | `path` |
 | procedure code searches or researches the web | `Tactus::Action::"web.search"`, `"web.synthesize"`, `"web.research"` | `"Web"` | `provider`, `query` |
@@ -162,7 +163,7 @@ Tool input fields keep their declared types:
 | --- | --- | --- |
 | `field.string` | `String` | `context.input.to like "*@example.com"` |
 | `field.integer` | `Long` | `context.input.count > 3` |
-| `field.number` | `decimal`, rounded to 4 places | `context.input.amount.greaterThan(decimal("100.0"))` |
+| `field.number` | `decimal` with 4 places (a value with more places is refused, not rounded) | `context.input.amount.greaterThan(decimal("100.0"))` |
 | `field.boolean` | `Bool` | `context.input.urgent` |
 | `field.array` | `Set<String>` | `context.input.tags.contains("vip")` |
 | `field.object`, or a field with no declared type | `String` | `context.input.extra == "abc"` |
@@ -250,6 +251,20 @@ unless { context.input.model like "gpt-6-luna*" };
 ```
 
 When a model call completes, its `response` carries the token counts as `output.input_tokens` and `output.output_tokens`, so rules can look back at usage.
+
+### Decisions
+
+Each `Decision` block is an action named after it. Unlike other actions, its answers are recorded, so a rule can require that a decision passed before something else runs.
+
+```
+@id("send_only_after_a_passed_check")
+forbid (principal, action == Tactus::Action::"send_reply", resource)
+unless temporal {
+    formerly within 5m Tactus::Action::"reply_check"::response{ output.safe_to_send.verdict: "yes" }
+};
+```
+
+For each declared question the response records `verdict`, plus `probability` for a yes or no question, `choice` and `confidence` for a choice, and `score`, `level` and `confidence` for a score. The evidence is never recorded. A rule on `Tactus::Action::"Decision"` covers every decision, and a rule on `Tactus::Action::"Model"` covers decisions as well as agent model calls. See [DECISIONS.md](DECISIONS.md#policy) and `examples/75-decision-guards-an-action.tac`.
 
 ### Sub-procedures
 
@@ -341,7 +356,7 @@ The operator allows one by naming it, or allows a whole group:
 permit (principal, action == Tactus::Action::"convert_pdf", resource);
 ```
 
-A procedure with no policy at all runs these tools as before.
+A procedure with no policy at all still runs these tools for now, with one warning per run that lists them. A later release will deny them without an operator permit; `tactus run --require-command-permit`, `procedure_access.require_command_permit: true` in the user configuration, or `TACTUS_REQUIRE_COMMAND_PERMIT=1` turns that on today. See [UPGRADING.md](UPGRADING.md).
 
 An operator policy that begins with the baseline `permit (principal, action, resource);` permits every action, and that includes every `cli.` and `plugin.` tool the procedure declares, which means any program the procedure names. If you run procedures you did not write, do not start the operator policy with the baseline permit: use an allow-list (see [Two ways to write an operator policy](#two-ways-to-write-an-operator-policy)), or add a rule that forbids the `"Command"` and `"PythonFunction"` groups and then permit the tools you have read.
 
@@ -508,9 +523,11 @@ Policy warning: author: send_email was recorded as allow but the policy now says
 
 Decisions already made are not undone. The new rules apply from the point of resuming.
 
+A paused run also refuses to resume when the saved files were changed outside Tactus. The policy history file is signed as a hash chain, with the head kept beside it, so deleting, editing or reordering lines (for example to reset a rate limit's count) is refused with an error that names the file and `--accept-unverified-state`. The signing key lives outside the project (`~/.tactus/integrity.key`, or the file named by `TACTUS_INTEGRITY_KEY_FILE`). History written by an older version loads with a warning and is signed from the next event on. See [Upgrading](UPGRADING.md#a-resumed-run-is-checked-against-its-source-inputs-and-saved-files).
+
 ### Storage backends
 
-Both built-in storage backends keep the policy history: in-memory storage, the default for `tactus run`, keeps it for as long as the process runs, and file storage (`tactus run --storage file`) keeps it on disk next to the run's saved steps, so a run can resume in another process. An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
+Both built-in storage backends keep the policy history: in-memory storage (`tactus run --storage memory`) keeps it for as long as the process runs, and file storage, the default for `tactus run`, keeps it on disk next to the run's saved steps, so a run can resume in another process. Each `tactus run` has its own run id and its own history; see [Resuming a run](RESUMING_RUNS.md). An application that embeds Tactus with its own storage backend needs two more methods to run procedures that have a policy:
 
 ```python
 def append_policy_event(self, procedure_id: str, policy_event: dict) -> None: ...
@@ -643,7 +660,7 @@ unless {
 forbid (principal, action == Tactus::Action::"wire_transfer", resource);
 ```
 
-The cap is written as what a refund must be (`forbid ... unless`), not as what it must not be. A rule that only said "forbid when the amount is greater than 100" would let through a refund with no amount at all, because a comparison against a missing value is simply not true, and it would let through a negative amount. Write a limit so that a call passes only when the argument is present and inside the range you mean. Amounts reach the policy as decimals with four places, so check a tool's own arithmetic if a difference smaller than 0.0001 matters.
+The cap is written as what a refund must be (`forbid ... unless`), not as what it must not be. A rule that only said "forbid when the amount is greater than 100" would let through a refund with no amount at all, because a comparison against a missing value is simply not true, and it would let through a negative amount. Write a limit so that a call passes only when the argument is present and inside the range you mean. Amounts reach the policy as decimals with four places. A call whose number has more than four decimal places is refused rather than rounded, so a cap cannot be passed by a fraction the policy would not see.
 
 They pass it with `--policy`:
 
@@ -797,6 +814,8 @@ The policy steps name a layer when it matters:
 
 The steps without a layer, such as `should be denied by policy rule "<rule id>"`, match a rule in either layer.
 
+The `tool call` steps look at tools an agent called. For a tool that procedure code calls directly, or for a decision, use the `action` form: `the <action> action should be denied by policy rule "<rule id>"`.
+
 ## When the policy is wrong
 
 The runtime checks the policy against the procedure's tools before anything runs. A syntax error, an unknown action or a type mismatch stops the run with Dogwood's diagnostic and the line inside the policy it points at, and no agent or tool executes. For example, a misspelled tool name:
@@ -877,7 +896,7 @@ tactus policy validate examples/82-policy-approvals-and-limits.tac
 author policy (examples/82-policy-approvals-and-limits.tac): OK, 5 rules
 ```
 
-This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate`, which checks syntax only, it knows the procedure's full tool list.
+This catches everything a run would catch at start: syntax errors, actions the procedure does not have, type mismatches, and the warnings about actions no permit can match. It exits with status 1 if a policy has an error, so it can run in CI. Unlike `tactus validate` (see `docs/VALIDATE.md`), which reads only the file, it knows the procedure's full tool list.
 
 ### See the actions a policy can name
 
@@ -914,7 +933,7 @@ The text comes from Dogwood's own explainer. It is a fixed translation of the ru
 
 ### Replay a recorded run against a changed policy
 
-A run stored on disk keeps its policy history next to its saved steps (see [Pausing and resuming](#pausing-and-resuming)). Record one with `tactus run --storage file`. `tactus policy replay` feeds that history through the policy as it is now, using Dogwood's own replay, and reports every decision that would change:
+A run stored on disk keeps its policy history next to its saved steps (see [Pausing and resuming](#pausing-and-resuming)). Every `tactus run` records one under `.tac/storage` unless you passed `--storage memory`. `tactus policy replay` feeds that history through the policy as it is now, using Dogwood's own replay, and reports every decision that would change:
 
 ```bash
 tactus policy replay examples/82-policy-approvals-and-limits.tac

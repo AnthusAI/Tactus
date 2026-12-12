@@ -10,7 +10,13 @@ import logging
 import os
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
+
+from tactus.adapters.channels.control_socket_paths import (
+    default_control_socket_path,
+    verify_private_directory,
+)
 
 from tactus.broker.protocol import read_message, write_message
 from tactus.protocols.control import (
@@ -37,11 +43,11 @@ class IPCControlChannel:
         Initialize IPC control channel.
 
         Args:
-            socket_path: Path to Unix socket (default: /tmp/tactus-control-{procedure_id}.sock)
+            socket_path: Path to Unix socket (default: a private per-user directory)
             procedure_id: Procedure ID for default socket path
         """
         self.procedure_id = procedure_id or "default"
-        self.socket_path = socket_path or f"/tmp/tactus-control-{self.procedure_id}.sock"
+        self.socket_path = socket_path or default_control_socket_path(self.procedure_id)
         self.channel_id = "ipc"
 
         self._server: Optional[asyncio.Server] = None
@@ -86,9 +92,9 @@ class IPCControlChannel:
         if os.path.exists(self.socket_path):
             os.unlink(self.socket_path)
 
-        # Create parent directory if needed
         socket_dir = os.path.dirname(self.socket_path)
-        os.makedirs(socket_dir, exist_ok=True)
+        os.makedirs(socket_dir, mode=0o700, exist_ok=True)
+        verify_private_directory(Path(socket_dir))
 
         # Start Unix socket server
         self._server = await asyncio.start_unix_server(self._handle_client, path=self.socket_path)

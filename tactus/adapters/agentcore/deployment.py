@@ -13,6 +13,15 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from tactus.adapters.agentcore.tick_scheduler import (
+    SCHEDULE_GROUP_DEFAULT,
+    TickScheduleError,
+    create_tick_schedule,
+    set_tick_schedules_state,
+    tick_schedule_name_for,
+    validate_tick_settings,
+)
+
 NAME_PREFIX = "tactus_agentcore_"
 TAG_KEY = "purpose"
 TAG_VALUE = "tactus-agentcore"
@@ -42,6 +51,7 @@ class DeploymentRecord:
     resume_scheduling_enabled: bool = False
     procedure_path: Optional[str] = None
     created_schedule_names: List[str] = field(default_factory=list)
+    log_groups_pending_deletion_for_runtime_id: Optional[str] = None
 
     def save(self, path: Path) -> None:
         Path(path).write_text(json.dumps(asdict(self), indent=2) + "\n")
@@ -64,6 +74,7 @@ ALREADY_GONE_ERROR_CODES = (
     "BucketNotEmpty",
 )
 RESUME_SCHEDULE_NAME_PREFIX = "tactus-resume-"
+RUNTIME_LOG_GROUP_PREFIX = "/aws/bedrock-agentcore/runtimes/"
 ALREADY_DELETING_MESSAGE_MARKERS = ("Current status: DELETING", "transitional state DELETING")
 
 
@@ -83,6 +94,7 @@ class AgentCoreDeployer:
         data_client: Optional[Any] = None,
         storage_client: Optional[Any] = None,
         scheduler_client: Optional[Any] = None,
+        logs_client: Optional[Any] = None,
         sleep=time.sleep,
         poll_seconds: float = 10.0,
         maximum_wait_seconds: float = 900.0,
@@ -109,6 +121,7 @@ class AgentCoreDeployer:
         self._data = data_client
         self._storage = storage_client
         self._scheduler = scheduler_client
+        self._logs = logs_client
         self._session_for_lazy_clients = None
         self._sleep = sleep
         self._poll_seconds = poll_seconds
@@ -126,7 +139,20 @@ class AgentCoreDeployer:
         scheduler_role_arn: Optional[str] = None,
         memory_expiry_days: int = DEFAULT_MEMORY_EXPIRY_DAYS,
         extra_environment: Optional[Dict[str, str]] = None,
+        tick_every_minutes: Optional[int] = None,
+        tick_session_id: Optional[str] = None,
     ) -> DeploymentRecord:
+        if tick_every_minutes is not None or tick_session_id is not None:
+            if tick_every_minutes is None or tick_session_id is None:
+                raise DeploymentError(
+                    "--tick-every-minutes and --tick-session-id must be given together"
+                )
+            if not scheduler_role_arn:
+                raise DeploymentError("a tick schedule needs --scheduler-role")
+            try:
+                validate_tick_settings(tick_every_minutes, tick_session_id)
+            except TickScheduleError as error:
+                raise DeploymentError(str(error)) from error
         record = DeploymentRecord(
             region=self._region,
             name=unique_name(label),
@@ -167,6 +193,18 @@ class AgentCoreDeployer:
                 agentRuntimeId=record.runtime_id,
             )
             self._wait_for_runtime(record.runtime_id)
+            if tick_every_minutes is not None:
+                self._report(f"Creating the tick schedule, every {tick_every_minutes} minutes")
+                tick_name = tick_schedule_name_for(record.name)
+                create_tick_schedule(
+                    self._scheduler_client(),
+                    schedule_name=tick_name,
+                    runtime_arn=record.runtime_arn,
+                    scheduler_role_arn=scheduler_role_arn,
+                    tick_every_minutes=tick_every_minutes,
+                    tick_session_id=tick_session_id,
+                )
+                record.created_schedule_names.append(tick_name)
         except Exception:
             self.destroy(record)
             raise
@@ -289,6 +327,37 @@ class AgentCoreDeployer:
             self._scheduler = boto3.client("scheduler", region_name=self._region)
         return self._scheduler
 
+    def _logs_client(self) -> Any:
+        if self._logs is None:
+            import boto3
+
+            self._logs = boto3.client("logs", region_name=self._region)
+        return self._logs
+
+    def _delete_runtime_log_groups(self, runtime_id: str) -> None:
+        client = self._logs_client()
+        prefix = f"{RUNTIME_LOG_GROUP_PREFIX}{runtime_id}-"
+        token: Optional[str] = None
+        while True:
+            arguments: Dict[str, Any] = {"logGroupNamePrefix": prefix}
+            if token:
+                arguments["nextToken"] = token
+            page = client.describe_log_groups(**arguments)
+            for log_group in page.get("logGroups", []):
+                try:
+                    client.delete_log_group(logGroupName=log_group["logGroupName"])
+                except Exception as error:
+                    if not needs_no_further_deleting(error):
+                        raise
+            token = page.get("nextToken")
+            if not token:
+                return
+
+    def set_tick_schedules_state(self, record: DeploymentRecord, state: str) -> List[str]:
+        return set_tick_schedules_state(
+            self._scheduler_client(), record.created_schedule_names, state
+        )
+
     def _delete_resume_schedules(self, runtime_arn: str) -> None:
         client = self._scheduler_client()
         token: Optional[str] = None
@@ -331,6 +400,14 @@ class AgentCoreDeployer:
                     return False
             return True
 
+        def delete_tick_schedule(schedule_name: str) -> None:
+            self._scheduler_client().delete_schedule(
+                Name=schedule_name, GroupName=SCHEDULE_GROUP_DEFAULT
+            )
+
+        def delete_log_groups() -> None:
+            self._delete_runtime_log_groups(record.log_groups_pending_deletion_for_runtime_id)
+
         def delete_runtime() -> None:
             self._control.delete_agent_runtime(agentRuntimeId=record.runtime_id)
 
@@ -349,10 +426,22 @@ class AgentCoreDeployer:
             )
         ):
             pass
+        # Ticks go before the runtime, so none fires at a runtime that is being deleted.
+        for schedule_name in list(record.created_schedule_names):
+            if attempt(
+                f"delete tick schedule {schedule_name}",
+                lambda name=schedule_name: delete_tick_schedule(name),
+            ):
+                record.created_schedule_names.remove(schedule_name)
         # Each resource is forgotten as soon as it is deleted, so a record saved after a
         # partial failure lists only what is left and a second destroy does not ask again.
         if record.runtime_id and attempt("delete runtime", delete_runtime):
+            record.log_groups_pending_deletion_for_runtime_id = record.runtime_id
             record.runtime_id = None
+        if record.log_groups_pending_deletion_for_runtime_id and attempt(
+            "delete runtime log groups", delete_log_groups
+        ):
+            record.log_groups_pending_deletion_for_runtime_id = None
         if record.memory_id and attempt("delete memory", delete_memory):
             record.memory_id = None
         if record.bucket and record.code_key and attempt("delete code", delete_code):

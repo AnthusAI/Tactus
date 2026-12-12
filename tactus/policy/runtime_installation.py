@@ -352,13 +352,17 @@ def install_policy_layers_on_agents(
     session_ran_before: bool = False,
     procedure_code_toolsets: Sequence[Any] = (),
     additional_action_groups_by_tool_name: Optional[Mapping[str, Sequence[str]]] = None,
+    additional_action_declarations: Sequence[PolicyToolDeclaration] = (),
 ) -> Optional[Any]:
-    tool_declarations = tool_declarations_from_agent_toolsets(
-        [*agents.values(), ToolsetsOfProcedureCode(list(procedure_code_toolsets))],
-        mcp_server_names,
-        listed_tools_by_toolset_identity,
-        additional_action_groups_by_tool_name,
-    )
+    tool_declarations = [
+        *tool_declarations_from_agent_toolsets(
+            [*agents.values(), ToolsetsOfProcedureCode(list(procedure_code_toolsets))],
+            mcp_server_names,
+            listed_tools_by_toolset_identity,
+            additional_action_groups_by_tool_name,
+        ),
+        *additional_action_declarations,
+    ]
     layered_decision_point = install_policy_layers_for_actions(
         policy_layer_sources=policy_layer_sources,
         tool_declarations=tool_declarations,

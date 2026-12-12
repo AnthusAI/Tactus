@@ -168,6 +168,28 @@ class TactusTestContext:
         self.runtime.mock_manager.register_mock(tool, {"output": output})
         self.runtime.mock_manager.enable_mock(tool)
 
+    def decision_answers(self, decision_name: str, question_name: str, answer: Any) -> None:
+        if self.runtime is None:
+            self.setup_runtime()
+        if self.runtime is None:
+            raise AssertionError("Runtime not initialized")
+        self.runtime.decision_answers_given_by_the_scenario.setdefault(decision_name, {})[
+            question_name
+        ] = answer
+
+    def decision_ask_count(self, decision_name: str) -> int:
+        decision_primitive = self._decision_primitive_named(decision_name)
+        return decision_primitive.number_of_times_asked if decision_primitive else 0
+
+    def decision_last_answers(self, decision_name: str) -> dict:
+        decision_primitive = self._decision_primitive_named(decision_name)
+        return dict(getattr(decision_primitive, "answers_of_the_last_call", None) or {})
+
+    def _decision_primitive_named(self, decision_name: str) -> Any:
+        if self.runtime is None:
+            return None
+        return self.runtime.decision_primitives_by_name.get(decision_name)
+
     def setup_runtime(self) -> None:
         """Initialize TactusRuntime with storage and handlers."""
         import os

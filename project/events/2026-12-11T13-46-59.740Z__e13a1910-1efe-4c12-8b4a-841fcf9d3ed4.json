@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "e13a1910-1efe-4c12-8b4a-841fcf9d3ed4",
+  "issue_id": "tcts-6ed41f7e-4b11-4401-903c-c13b78a73e9a",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:59.740Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Docs: Tactus-web decisions page and related pages",
+    "description": "New content/decisions.md. Update features.md, model-primitive.md, policy.md, guardrails.md, specifications.md, stdlib.md, when-to-use-tactus.md, getting-started, use-cases (refund-ops) and static/llms.txt. Repository: AnthusAI/Tactus-web.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

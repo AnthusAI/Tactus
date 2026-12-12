@@ -8,6 +8,8 @@ Three questions are easy to confuse, and they have independent answers.
 
 The same `.tac` file runs on every host, and none of the three questions changes the procedure's code.
 
+**On AWS, short runs on Amazon Bedrock AgentCore are the supported way to run Tactus procedures** (decided 11 December 2026). That covers ordinary procedures and reactive agents. A Lambda durable function remains for a single run that pauses for days. A reactive procedure inside one long-lived durable execution is a demonstration, not a supported design.
+
 ## The short answer
 
 | If you are building | Use | Read |
@@ -23,14 +25,14 @@ The same `.tac` file runs on every host, and none of the three questions changes
 
 | | Local | Plain Lambda | Lambda durable function | AgentCore Runtime |
 | --- | --- | --- | --- | --- |
-| Run length | Unlimited | 15 minutes | Pauses for days; see the quotas in [DURABLE_LAMBDA.md](DURABLE_LAMBDA.md) | Up to 8 hours per session |
+| Run length | Unlimited | One invocation, up to Lambda's function timeout (AWS lists 30 minutes on 11 December 2026) | Pauses for days; see the quotas in [DURABLE_LAMBDA.md](DURABLE_LAMBDA.md) | Up to 8 hours per session |
 | Billed while waiting on a model | Your machine | Yes, you pay for the duration | Yes, while running | No CPU billing while the agent waits |
 | A run that waits days for a person | You keep the process or rerun it | Not supported | Native: pauses and costs nothing | Tactus checkpoints plus a scheduler resume it |
 | Memory between runs | File storage | DynamoDB table | The service's saved steps | AgentCore Memory |
 | Native triggers | Cron, scripts | SQS, S3, DynamoDB, API Gateway and more | The same, through an alias | HTTP invocation, EventBridge Scheduler |
 | Built in | Nothing | Nothing | Replay of finished steps | Memory, Gateway with policy, identity |
 | Cold start | None | Very short | Very short | Seconds, because each session has its own sandbox (measured in [AGENTCORE.md](AGENTCORE.md)) |
-| Availability | Anywhere | Most AWS regions | Fewer regions than plain Lambda | Fewer regions than Lambda; check yours before you choose |
+| Availability | Anywhere | Most AWS regions | Many regions since April 2026, still fewer than plain Lambda | Fewer regions than Lambda; check yours before you choose |
 
 **AgentCore is the default AWS host for agent procedures.** Agents spend most of their time waiting on a model or a tool, and AgentCore does not bill for CPU during that wait. A session can run for eight hours, and Memory, a Gateway with policy, and identity come with the service. That suits short-run reactive agents and most LLM-heavy procedures.
 
@@ -52,7 +54,7 @@ A reactive agent needs three things: memory of what happened, a clock for timers
 
 Two other designs exist, for narrower reasons:
 
-- A **reactive procedure** (`Procedure { mode = "reactive" }` with `On.event`, `On.timer`, `On.silence` and `Outbox`) is one process that stays up and runs rules. Its rules are inspectable, dry-runnable and testable without a model, and it keeps Lua locals in memory. Choose it when you run and watch the process yourself, or want rule-level tooling. A reactive procedure can also run as a Lambda durable function that sleeps between events, described under [REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md#on-aws-lambda).
+- A **reactive procedure** (`Procedure { mode = "reactive" }` with `On.event`, `On.timer`, `On.silence` and `Outbox`) is one process that stays up and runs rules. Its rules are inspectable, dry-runnable and testable without a model, and it keeps Lua locals in memory. Choose it when you run and watch the process yourself, or want rule-level tooling. A reactive procedure can also run as a Lambda durable function that sleeps between events, as a demonstration: one execution lasts weeks to months and rollover is not planned. See [REACTIVE_PROCEDURES.md](REACTIVE_PROCEDURES.md#on-aws-lambda).
 - A **durable long-running run** is one run that is paused and resumed over a long time. Choose it when the thing that waits is one specific step in the middle of one specific task.
 
 ## How they combine
@@ -63,7 +65,7 @@ Two other designs exist, for narrower reasons:
 | Short runs on AgentCore | `tactus agentcore deploy --short-run-session`, ticks from EventBridge Scheduler |
 | Short runs on plain Lambda | SQS FIFO into `tactus.session.lambda_handler.handler`, DynamoDB for memory |
 | Short runs with a durable event | The agent's handler calls `Human.approve`; that one run pauses and resumes while other events queue behind it |
-| A reactive procedure on a durable function | One long-lived function that sleeps between events |
+| A reactive procedure on a durable function (demonstration only) | One long-lived function that sleeps between events, for weeks to months |
 
 ## A decision path
 

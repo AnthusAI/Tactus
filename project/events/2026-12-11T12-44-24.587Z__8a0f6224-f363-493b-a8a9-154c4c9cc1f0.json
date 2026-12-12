@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "event_id": "8a0f6224-f363-493b-a8a9-154c4c9cc1f0",
+  "issue_id": "tcts-709e13bc-70e2-4171-9939-414fa8db01e2",
+  "event_type": "state_transition",
+  "occurred_at": "2026-12-11T12:44:24.587Z",
+  "actor_id": "unknown",
+  "payload": {
+    "from_status": "open",
+    "to_status": "closed"
+  }
+}

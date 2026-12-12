@@ -13,7 +13,7 @@ ConfigValue = config_manager_module.ConfigValue
 @pytest.fixture
 def config_manager():
     """Create a config manager instance."""
-    return ConfigManager()
+    return ConfigManager(trust_procedure_config=True)
 
 
 @pytest.fixture
@@ -203,6 +203,7 @@ def test_find_directory_configs(tmp_path, config_manager):
     level2 = level1 / "level2"
     level3 = level2 / "level3"
     level3.mkdir(parents=True)
+    (level1 / ".git").mkdir()
 
     # Create config files at different levels
     (level1 / ".tactus").mkdir()

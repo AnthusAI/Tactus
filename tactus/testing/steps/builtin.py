@@ -175,6 +175,28 @@ def register_tool_steps(registry: StepRegistry) -> None:
         step_mock_tool_returns,
     )
 
+    registry.register(
+        r'the decision "(?P<decision>\w+)" answers "(?P<question>\w+)" with (?P<value>.+)',
+        step_decision_answers,
+    )
+    registry.register(
+        r'the decision "(?P<decision>\w+)" should be asked exactly (?P<n>\d+) time',
+        step_decision_asked_exactly,
+    )
+    registry.register(
+        r'the decision "(?P<decision>\w+)" should be asked exactly (?P<n>\d+) times',
+        step_decision_asked_exactly,
+    )
+    registry.register(
+        r'the decision "(?P<decision>\w+)" should not be asked',
+        step_decision_not_asked,
+    )
+    registry.register(
+        r'the answer "(?P<question>\w+)" of decision "(?P<decision>\w+)" '
+        r"should be (?P<value>.+)",
+        step_decision_answer_should_be,
+    )
+
 
 def step_tool_called(context: Any, tool: str) -> None:
     """Check if a tool was called."""
@@ -339,6 +361,63 @@ def step_mock_tool_returns(context: Any, tool: str, value: str) -> None:
         raise AssertionError("Context does not support tool mocking")
 
     context.mock_tool_returns(tool, parsed_value)
+
+
+def step_decision_answers(context: Any, decision: str, question: str, value: str) -> None:
+    """Give one question of a decision its answer for this scenario."""
+    parsed_value, was_quoted = _parse_step_string_literal(value)
+    if not was_quoted:
+        try:
+            parsed_value = ast.literal_eval(parsed_value)
+        except Exception:
+            pass
+    context.decision_answers(decision, question, parsed_value)
+
+
+def step_decision_asked_exactly(context: Any, decision: str, n: str) -> None:
+    ask_count = context.decision_ask_count(decision)
+    assert ask_count == int(
+        n
+    ), f"Decision '{decision}' was asked {ask_count} times, expected exactly {int(n)}"
+
+
+def step_decision_not_asked(context: Any, decision: str) -> None:
+    step_decision_asked_exactly(context, decision, "0")
+
+
+def step_decision_answer_should_be(context: Any, decision: str, question: str, value: str) -> None:
+    """
+    Compare what a decision answered with an expected verdict, choice or level, or with
+    an expected probability or score when the expected value is a number.
+    """
+    last_answers = context.decision_last_answers(decision)
+    assert question in last_answers, (
+        f"Decision '{decision}' gave no answer named '{question}'; "
+        f"it answered {', '.join(sorted(last_answers)) or 'nothing'}"
+    )
+    answer = last_answers[question]
+    expected_value, was_quoted = _parse_step_string_literal(value)
+    if not was_quoted:
+        try:
+            expected_value = ast.literal_eval(expected_value)
+        except Exception:
+            pass
+    if isinstance(expected_value, (int, float)) and not isinstance(expected_value, bool):
+        actual_number = answer.get("probability", answer.get("score"))
+        assert actual_number is not None and abs(actual_number - expected_value) < 1e-9, (
+            f"Answer '{question}' of decision '{decision}' is {actual_number}, "
+            f"expected {expected_value}"
+        )
+        return
+    actual_outcomes = [
+        answer[field_name]
+        for field_name in ("verdict", "choice", "level")
+        if answer.get(field_name) is not None
+    ]
+    assert expected_value in actual_outcomes, (
+        f"Answer '{question}' of decision '{decision}' is "
+        f"{' / '.join(map(str, actual_outcomes)) or answer}, expected {expected_value}"
+    )
 
 
 def step_procedure_started(context: Any) -> None:

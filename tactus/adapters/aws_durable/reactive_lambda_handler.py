@@ -27,6 +27,10 @@ idle, and ends when the store records a stop request.
 import os
 from typing import Any, Callable, Mapping, Optional
 
+from tactus.adapters.tenant_scope import (
+    TENANT_SCOPE_ENVIRONMENT_VARIABLE,
+    tenant_scope_is_required,
+)
 from tactus.adapters.model_key_secret import load_model_key_from_secret_when_configured
 from tactus.adapters.aws_durable.approval_channel import ApprovalDispatcher
 from tactus.adapters.aws_durable.lambda_handler import (
@@ -108,7 +112,12 @@ def build_reactive_handler_from_environment(
     )
     return create_reactive_durable_handler(
         procedure_path,
-        store=DynamoDbReactiveStore(table, inbox_id),
+        store=DynamoDbReactiveStore(
+            table,
+            inbox_id,
+            tenant_scope=environment.get(TENANT_SCOPE_ENVIRONMENT_VARIABLE) or None,
+            require_tenant_scope=tenant_scope_is_required(environment=environment),
+        ),
         sink=SqsOutboundSink(sqs_client, queue_url, fifo_queue=queue_is_fifo),
         **run_options,
     )

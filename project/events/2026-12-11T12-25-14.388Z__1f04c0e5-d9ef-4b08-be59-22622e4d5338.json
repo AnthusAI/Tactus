@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "1f04c0e5-d9ef-4b08-be59-22622e4d5338",
+  "issue_id": "tcts-8e2a49b2-a4d0-4163-aab3-52ac3d32d464",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T12:25:14.388Z",
+  "actor_id": "ryan",
+  "payload": {
+    "title": "Tool arguments turn Lua arrays into int-keyed dicts since 0.56.0",
+    "description": "Since 0.56.0 the Lua object boundary turns Python lists into Lua tables. When procedure code passes such a table (for example an agent's structured output with a findings array) to a tool, ToolHandle._lua_table_to_dict turns every nested table into a dict, so the tool receives {1: ..., 2: ...} instead of a list. 0.53.4 passed lists through. Also document lua_readable_attribute_names for host-injected objects in docs/UPGRADING.md.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

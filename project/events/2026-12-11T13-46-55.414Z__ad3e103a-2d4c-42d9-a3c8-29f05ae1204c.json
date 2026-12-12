@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "ad3e103a-2d4c-42d9-a3c8-29f05ae1204c",
+  "issue_id": "tcts-5c571da8-a320-4c33-9f17-39c49a3c0907",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:55.414Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Provider adapters for typesafe (Jev) and openai (Decisions)",
+    "description": "**Scope:** translate one neutral request to each provider and normalise answers back.\n\n- typesafe: POST api.typesafe.ai/v1/systemone, `state`, `questions` map, noul/choice/score with `criteria`.\n- openai: POST /v1/decisions, `input`, `questions` array with `name`, predicate/choice/score.\n\n**Normalised answers:** yes_no `probability`; choice `choice`, `confidence`, `probabilities` by option; score `score` (0-based as returned), `level`, `confidence`, `probabilities` by level name; `refused = true` for an OpenAI refusal. Resolved model version and usage kept for `last_call()`. Both shapes were confirmed with real calls on 2026-12-11.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

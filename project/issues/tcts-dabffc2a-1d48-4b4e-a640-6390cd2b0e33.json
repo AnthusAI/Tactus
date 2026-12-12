@@ -1,0 +1,20 @@
+{
+  "id": "tcts-dabffc2a-1d48-4b4e-a640-6390cd2b0e33",
+  "title": "tactus resume forgets --no-sandbox and hangs when Docker is unavailable",
+  "description": "Record sandbox mode with the run, reuse on resume, and shorten the Docker reachability check to 5s.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:19:58.419698Z",
+  "updated_at": "2026-12-11T13:20:07.172442Z",
+  "closed_at": "2026-12-11T13:20:07.172140Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

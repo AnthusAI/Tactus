@@ -27,6 +27,9 @@ async def test_connect_missing_socket(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_connect_refused(monkeypatch):
+    monkeypatch.setattr(
+        "tactus.cli.control.verify_socket_owned_by_current_user", lambda _path: None
+    )
     console_output = io.StringIO()
     cli = ControlCLI(socket_path="/tmp/socket.sock")
     cli.console = Console(file=console_output, force_terminal=False)
@@ -44,6 +47,9 @@ async def test_connect_refused(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_connect_generic_error(monkeypatch):
+    monkeypatch.setattr(
+        "tactus.cli.control.verify_socket_owned_by_current_user", lambda _path: None
+    )
     console_output = io.StringIO()
     cli = ControlCLI(socket_path="/tmp/socket.sock")
     cli.console = Console(file=console_output, force_terminal=False)
@@ -61,6 +67,9 @@ async def test_connect_generic_error(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_connect_success(monkeypatch):
+    monkeypatch.setattr(
+        "tactus.cli.control.verify_socket_owned_by_current_user", lambda _path: None
+    )
     cli = ControlCLI(socket_path="/tmp/socket.sock")
 
     async def fake_connect(_path):
@@ -787,3 +796,26 @@ async def test_main_calls_watch_mode(monkeypatch):
     await main("/tmp/socket.sock", None)
 
     assert called["watch"] is True
+
+
+@pytest.mark.asyncio
+async def test_connect_refuses_socket_not_owned_by_current_user(monkeypatch):
+    from tactus.adapters.channels.control_socket_paths import InsecureControlSocketError
+
+    def reject(_path):
+        raise InsecureControlSocketError("socket is not owned by the current user")
+
+    monkeypatch.setattr("tactus.cli.control.verify_socket_owned_by_current_user", reject)
+    opened = []
+
+    async def record(*_args, **_kwargs):
+        opened.append(True)
+
+    monkeypatch.setattr("asyncio.open_unix_connection", record)
+    console_output = io.StringIO()
+    cli = ControlCLI(socket_path="/tmp/foreign.sock")
+    cli.console = Console(file=console_output, force_terminal=False)
+
+    assert await cli.connect() is False
+    assert not opened
+    assert "not owned by the current user" in console_output.getvalue()

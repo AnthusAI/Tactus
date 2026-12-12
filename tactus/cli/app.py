@@ -25,6 +25,7 @@ import sys
 import typer
 from rich.console import Console
 from rich.logging import RichHandler
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
@@ -32,6 +33,7 @@ from tactus.cli.commands import models
 from tactus.cli.commands import agentcore as agentcore_commands
 from tactus.cli.commands import inbox as inbox_commands
 from tactus.cli.commands import durable as durable_commands
+from tactus.cli.commands import runs as run_commands
 from tactus.cli.commands import policy as policy_commands
 from tactus.core import TactusRuntime
 from tactus.core.yaml_parser import ProcedureYAMLParser, ProcedureConfigError
@@ -140,7 +142,8 @@ def load_tactus_config():
     Loads (lowest to highest precedence):
     - system config (e.g. /etc/tactus/config.yml)
     - user config (e.g. ~/.tactus/config.yml)
-    - project config (./.tactus/config.yml)
+    - project config (./.tactus/config.yml), limited to harmless model settings
+      unless the operator trusts procedure configuration
 
     Environment variables always win over config files (we only set vars that don't already exist).
 
@@ -152,23 +155,31 @@ def load_tactus_config():
 
         config_mgr = ConfigManager()
 
-        configs = []
-        for system_path in config_mgr._get_system_config_paths():
-            if system_path.exists():
-                cfg = config_mgr._load_yaml_file(system_path)
-                if cfg:
-                    configs.append(cfg)
+        from tactus.core import procedure_config_trust
 
-        for user_path in config_mgr._get_user_config_paths():
-            if user_path.exists():
-                cfg = config_mgr._load_yaml_file(user_path)
+        configs = []
+        for operator_path in (
+            config_mgr._get_system_config_paths() + config_mgr._get_user_config_paths()
+        ):
+            if operator_path.exists():
+                cfg = config_mgr._load_yaml_file(operator_path)
                 if cfg:
                     configs.append(cfg)
+        trusted = procedure_config_trust.procedure_config_is_trusted(configs)
 
         project_path = Path.cwd() / ".tactus" / "config.yml"
         if project_path.exists():
             cfg = config_mgr._load_yaml_file(project_path)
             if cfg:
+                if not trusted:
+                    exportable = (
+                        procedure_config_trust.ENVIRONMENT_EXPORT_KEYS_FROM_PROCEDURE_CONFIG
+                    )
+                    ignored = [str(name) for name in cfg if name not in exportable]
+                    procedure_config_trust.record_ignored_procedure_settings(
+                        str(project_path), ignored
+                    )
+                    cfg = {name: value for name, value in cfg.items() if name in exportable}
                 configs.append(cfg)
 
         merged = config_mgr._merge_configs(configs) if configs else {}
@@ -512,6 +523,69 @@ def _check_missing_required_inputs(input_schema: dict, provided_params: dict) ->
     return missing
 
 
+def _resolve_run_inputs_or_exit(
+    console: Console,
+    *,
+    procedure_file_name: str,
+    input_schema: dict,
+    parameter_texts: list,
+    interactive: bool,
+) -> dict:
+    """Parse, prompt for, and validate run inputs; print a short message and exit 1 on failure."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        describe_missing_required_inputs,
+        format_input_contract_error,
+        missing_required_inputs,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        context = parse_cli_parameters(parameter_texts, input_schema)
+        if input_schema:
+            missing_names = missing_required_inputs(input_schema, context)
+            can_prompt = interactive or sys.stdin.isatty()
+            if missing_names and can_prompt and not interactive:
+                console.print(
+                    f"[yellow]Missing required inputs: {', '.join(missing_names)}[/yellow]\n"
+                )
+            if interactive or (missing_names and can_prompt):
+                context = _prompt_for_inputs(console, input_schema, context)
+            elif missing_names:
+                raise InputContractError(
+                    describe_missing_required_inputs(input_schema, missing_names)
+                )
+            context = validate_inputs_against_schema(input_schema, context)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+    return context
+
+
+def _parse_test_params_or_exit(
+    console: Console, procedure_file_name: str, input_schema: dict, parameter_texts
+) -> dict:
+    """Parse `tactus test --param` values exactly as `tactus run --param` does."""
+    from tactus.core.input_contract import (
+        InputContractError,
+        format_input_contract_error,
+        parse_cli_parameters,
+        validate_inputs_against_schema,
+    )
+
+    try:
+        parsed = parse_cli_parameters([p for p in (parameter_texts or []) if p], input_schema)
+        return validate_inputs_against_schema(input_schema, parsed, require_required=False)
+    except InputContractError as contract_error:
+        console.print(
+            f"[red]Error:[/red] {escape(format_input_contract_error(contract_error, procedure_file_name))}"
+        )
+        raise typer.Exit(1)
+
+
 def _print_available_tasks(
     console: Console,
     *,
@@ -534,6 +608,39 @@ def _print_available_tasks(
         "\n[dim]Run a task explicitly, e.g.:[/dim] "
         f"[bold]tactus {workflow_filename} {example_task}[/bold]"
     )
+
+
+PAUSED_FOR_HUMAN_EXIT_CODE = 75
+
+
+def _exit_paused_for_human(
+    console: Console,
+    *,
+    control_handler: Any,
+    command_line_run: Any,
+    pending_message_id: str | None,
+) -> None:
+    """Print which request is waiting and how to answer it, then exit with code 75."""
+    pending_request = getattr(control_handler, "last_pending_request", None)
+    run_label = command_line_run.run_id if command_line_run is not None else "<run id>"
+    request_label = pending_message_id or "a Human request"
+    if pending_request is not None:
+        if command_line_run is not None:
+            command_line_run.note_waiting_request(pending_request)
+        request_type = getattr(pending_request.request_type, "value", pending_request.request_type)
+        request_label = (
+            f"{request_type} request {pending_request.request_id} ({pending_request.message!r})"
+        )
+    console.print(
+        f"Paused: waiting for a human answer to {request_label}. Run id: {run_label}. "
+        f"Answer and continue with: tactus resume {run_label} --answer <value>  "
+        f"(or tactus resume {run_label} on a terminal, or tactus resume {run_label} "
+        f"--wait-for-human and answer it with tactus control). Exit code "
+        f"{PAUSED_FOR_HUMAN_EXIT_CODE} means paused, not failed.",
+        highlight=False,
+        markup=False,
+    )
+    raise typer.Exit(PAUSED_FOR_HUMAN_EXIT_CODE)
 
 
 def _print_waiting_for_human(console: Console, *, pending_message_id: str | None) -> None:
@@ -683,8 +790,21 @@ def run(
     task: Optional[str] = typer.Argument(
         None, help="Optional task name (e.g., run, index, fetch:NOAA)"
     ),
-    storage: str = typer.Option("memory", help="Storage backend: memory, file"),
-    storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
+    storage: Optional[str] = typer.Option(
+        None,
+        help=(
+            "Storage backend: file (the default; keeps the run's steps and trace under "
+            ".tac/storage so it can be resumed) or memory (nothing is saved)"
+        ),
+    ),
+    storage_path: Optional[Path] = typer.Option(
+        None, help="Directory for file storage (default: .tac/storage)"
+    ),
+    fresh: bool = typer.Option(
+        False,
+        "--fresh",
+        help="Discard the saved steps of an unfinished run of this file and start a new run.",
+    ),
     openai_api_key: Optional[str] = typer.Option(
         None, envvar="OPENAI_API_KEY", help="OpenAI API key"
     ),
@@ -731,6 +851,14 @@ def run(
         "--no-sandbox",
         help="Run without isolation (security risk).",
     ),
+    trust_procedure_config: bool = typer.Option(
+        False,
+        "--trust-procedure-config",
+        help=(
+            "Accept every setting from configuration files that ship with the procedure "
+            "(sidecar, project .tactus/config.yml). By default only model settings are used."
+        ),
+    ),
     sandbox_broker: str = typer.Option(
         "tcp",
         "--sandbox-broker",
@@ -771,12 +899,40 @@ def run(
             "more variables. Applies to runs without the Docker sandbox."
         ),
     ),
+    require_command_permit: bool = typer.Option(
+        False,
+        "--require-command-permit",
+        help=(
+            "Deny tools that run programs (cli.) or Python functions (plugin.) unless an "
+            "operator policy permits them. Without this switch, a run with no policy allows "
+            "them and warns. Also settable as procedure_access.require_command_permit in the "
+            "user configuration."
+        ),
+    ),
     accept_changed_policy: bool = typer.Option(
         False,
         "--accept-changed-policy",
         help=(
             "Resume a paused run even though its author or operator policy changed "
             "while it was paused."
+        ),
+    ),
+    accept_unverified_state: bool = typer.Option(
+        False,
+        "--accept-unverified-state",
+        help=(
+            "Load saved checkpoint or policy history files whose signature does not match "
+            "(they were edited outside Tactus or signed under another integrity key)."
+        ),
+    ),
+    wait_for_human: Optional[bool] = typer.Option(
+        None,
+        "--wait-for-human/--no-wait-for-human",
+        help=(
+            "Where a Human request is answered. --wait-for-human waits inside this process "
+            "(default on an interactive terminal); --no-wait-for-human pauses the run, saves "
+            "it and exits with code 75 (default when there is no terminal: CI, cron, pipes). "
+            "Config key: wait_for_human."
         ),
     ),
     reactive: bool = typer.Option(
@@ -856,6 +1012,7 @@ def run(
     no_deps = _coerce_bool(no_deps)
     sandbox = _coerce_bool(sandbox)
     no_sandbox = _coerce_bool(no_sandbox)
+    trust_procedure_config = _coerce_bool(trust_procedure_config)
 
     setup_logging(verbose=verbose, log_level=log_level, log_format=log_format, debug=debug)
     import warnings
@@ -877,10 +1034,21 @@ def run(
 
     load_dotenv_next_to_procedure(workflow_file)
 
+    if not isinstance(storage, str):
+        storage = None
+    if not isinstance(storage_path, (str, Path)):
+        storage_path = None
+
     if _coerce_bool(reactive):
         raise typer.Exit(
             _run_reactive_procedure_command(
-                workflow_file, storage, storage_path, name, events, outbound_file, policy
+                workflow_file,
+                storage or "memory",
+                storage_path,
+                name,
+                events,
+                outbound_file,
+                policy,
             )
         )
 
@@ -899,21 +1067,23 @@ def run(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    # For Lua DSL files, extract input schema first
     input_schema = {}
     if file_format == "lua":
-        try:
-            validator = TactusValidator()
-            validation_result = validator.validate(source_content, ValidationMode.QUICK)
-            if validation_result.registry:
-                input_schema = validation_result.registry.input_schema or {}
-        except Exception as e:
-            # If validation fails, we'll continue without input schema
-            if verbose:
-                console.print(f"[dim]Warning: Could not extract input schema: {e}[/dim]")
+        from tactus.core.input_contract import extract_input_schema
 
-    # Parse parameters from CLI with type information from schema
-    context = {}
+        input_schema = extract_input_schema(
+            source_content,
+            report_problem=(
+                (
+                    lambda error: console.print(
+                        f"[dim]Warning: Could not extract input schema: {error}[/dim]"
+                    )
+                )
+                if verbose
+                else None
+            ),
+        )
+
     if not isinstance(param, list):
         param = None
     if not isinstance(task, str):
@@ -928,59 +1098,17 @@ def run(
         param = [task]
         task = None
 
-    if param:
-        for p in param:
-            if "=" not in p:
-                console.print(
-                    f"[red]Error:[/red] Invalid parameter format: {p} (expected key=value)"
-                )
-                raise typer.Exit(1)
-            key, value = p.split("=", 1)
+    context = _resolve_run_inputs_or_exit(
+        console,
+        procedure_file_name=workflow_file.name,
+        input_schema=input_schema,
+        parameter_texts=param,
+        interactive=interactive,
+    )
 
-            # Use type information from schema if available
-            if input_schema and key in input_schema:
-                field_def = input_schema[key]
-                if isinstance(field_def, dict):
-                    field_type = field_def.get("type", "string")
-                    context[key] = _parse_value(value, field_type)
-                    if verbose:
-                        console.print(
-                            f"[dim]Parsed {key} as {field_type}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                else:
-                    # Fallback to JSON parsing
-                    try:
-                        context[key] = json.loads(value)
-                    except json.JSONDecodeError:
-                        context[key] = value
-            else:
-                # No schema info, try to parse JSON values
-                try:
-                    context[key] = json.loads(value)
-                    if verbose:
-                        console.print(
-                            f"[dim]JSON parsed {key}: {context[key]} (type: {type(context[key]).__name__})[/dim]"
-                        )
-                except json.JSONDecodeError:
-                    context[key] = value
-                    if verbose:
-                        console.print(f"[dim]String parsed {key}: {context[key]}[/dim]")
-
-    # Handle interactive mode or missing required inputs
-    if input_schema:
-        missing_required = _check_missing_required_inputs(input_schema, context)
-
-        if interactive:
-            # Interactive mode: prompt for all inputs
-            context = _prompt_for_inputs(console, input_schema, context)
-        elif missing_required:
-            # Missing required inputs - prompt for them
-            console.print(
-                f"[yellow]Missing required inputs: {', '.join(missing_required)}[/yellow]\n"
-            )
-            context = _prompt_for_inputs(console, input_schema, context)
-
-    if session and storage == "memory":
+    if session and storage in (None, "memory"):
+        storage = "file"
+    if storage is None:
         storage = "file"
 
     # Setup storage backend
@@ -1005,8 +1133,15 @@ def run(
     # Load configuration cascade
     from tactus.core.config_manager import ConfigManager
 
+    if trust_procedure_config:
+        from tactus.core.procedure_config_trust import set_command_line_trust_override
+
+        set_command_line_trust_override(True)
     config_manager = ConfigManager()
     merged_config = config_manager.load_cascade(workflow_file)
+    from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
+    emit_ignored_procedure_settings_warning()
     broker_mcp_servers = {}
     if hasattr(config_manager, "load_host_mcp_servers"):
         broker_mcp_servers = config_manager.load_host_mcp_servers()
@@ -1056,23 +1191,10 @@ def run(
             sandbox_config_dict["enabled"] = True
     if sandbox_network is not None:
         sandbox_config_dict["network"] = sandbox_network
+        if sandbox_network != "none" and "network_mode" not in sandbox_config_dict:
+            sandbox_config_dict["network_mode"] = "bridge"
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
-
-    if "dev_mode" not in sandbox_config_dict:
-        repo_root = None
-        try:
-            from tactus import __file__ as tactus_file
-
-            tactus_module_path = Path(tactus_file).resolve()
-            repo_root = tactus_module_path.parent.parent
-            if not ((repo_root / "tactus").is_dir() and (repo_root / "pyproject.toml").exists()):
-                repo_root = None
-        except Exception:
-            repo_root = None
-
-        if repo_root is not None:
-            sandbox_config_dict["dev_mode"] = True
 
     sandbox_config_dict["broker_transport"] = sandbox_broker
     if (
@@ -1167,26 +1289,66 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = session if session else f"cli-{workflow_file.stem}"
+    from tactus.adapters.storage_identifiers import (
+        identifier_from_file_stem,
+        validate_storage_identifier,
+    )
+
+    if session:
+        try:
+            procedure_id = validate_storage_identifier(session, "session id")
+        except ValueError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
+    else:
+        procedure_id = f"cli-{identifier_from_file_stem(workflow_file.stem)}"
+
+    from tactus.cli.run_identity import begin_command_line_run
+
+    command_line_run = None
+    if not session:
+        command_line_run = begin_command_line_run(
+            storage_backend=storage_backend,
+            procedure_file=workflow_file,
+            procedure_id=procedure_id,
+            task_name=task,
+            inputs=context,
+            source_text=source_content,
+            fresh=_coerce_bool(fresh),
+            keeps_saved_steps_on_host=not use_sandbox,
+            run_options={"sandbox": bool(use_sandbox)},
+        )
+        if command_line_run.decision.refusal:
+            console.print(f"[red]Error:[/red] {command_line_run.decision.refusal}")
+            raise typer.Exit(1)
+        if command_line_run.decision.notice:
+            console.print(f"[yellow]{command_line_run.decision.notice}[/yellow]")
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
-    from tactus.adapters.channels.cli import CLIControlChannel
     from tactus.adapters.control_loop import ControlLoopHandler, ControlLoopHITLAdapter
 
-    # Load default channels (CLI if tty, IPC always)
-    # Then add CLI with custom console if not already present
+    from tactus.adapters.channels import should_wait_for_human_in_place
+
+    explicit_wait_for_human = (
+        wait_for_human if isinstance(wait_for_human, bool) else merged_config.get("wait_for_human")
+    )
+    waits_for_human_in_place = should_wait_for_human_in_place(
+        explicit_wait_for_human if isinstance(explicit_wait_for_human, bool) else None
+    )
+
     channels = load_default_channels(
         procedure_id=procedure_id,
         console=console,
         transcript_mode=transcript_mode,
+        include_terminal_channel=waits_for_human_in_place,
     )
 
-    # If CLI channel not already loaded (because not tty), add it with custom console
-    if not any(c.channel_id == "cli" for c in channels):
-        channels.insert(0, CLIControlChannel(console=console, transcript_mode=transcript_mode))
-
-    control_handler = ControlLoopHandler(channels=channels, storage=storage_backend)
+    control_handler = ControlLoopHandler(
+        channels=channels,
+        storage=storage_backend,
+        wait_for_human_in_place=waits_for_human_in_place,
+    )
     hitl_handler = ControlLoopHITLAdapter(control_handler)
 
     from tactus.policy.operator_policy_sources import (
@@ -1226,6 +1388,8 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        accept_unverified_state=accept_unverified_state is True,
+        require_command_permit=require_command_permit is True,
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),
@@ -1233,6 +1397,7 @@ def run(
         external_config={"lua_sandbox": merged_config.get("lua_sandbox") or {}},
         short_run_session=bool(session),
         saved_history_message_limit=session_history_limit,
+        run_id=command_line_run.run_id if command_line_run else None,
     )
     runtime.dependency_mode = "auto" if auto_deps else "none" if no_deps else "prompt"
 
@@ -1285,8 +1450,8 @@ def run(
         # Handle specific tool real implementations
         if real:
             for tool_name in real:
-                mock_manager.disable_mock(tool_name)
-                console.print(f"[blue]Using real implementation for tool: {tool_name}[/blue]")
+                mock_manager.keep_real(tool_name)
+                console.print(f"[blue]Using real implementation for: {tool_name}[/blue]")
 
     # Execute procedure
     if use_sandbox:
@@ -1298,6 +1463,7 @@ def run(
             f"[blue]Running procedure:[/blue] [bold]{workflow_file.name}[/bold] ({file_format} format)\n"
         )
 
+    result = None
     try:
         if use_sandbox:
             # Host-side broker reads OpenAI credentials from the host process environment.
@@ -1322,6 +1488,7 @@ def run(
                     operator_policy_source_label=operator_policy_label,
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                     control_handler=terminal_control_handler_for_sandbox(console),
+                    require_command_permit=require_command_permit is True,
                 )
             )
 
@@ -1401,6 +1568,16 @@ def run(
                         show_example_when_empty=True,
                     )
                     return
+                if not waits_for_human_in_place and (
+                    isinstance(e, ProcedureWaitingForHuman)
+                    or isinstance(e.__cause__, ProcedureWaitingForHuman)
+                ):
+                    _exit_paused_for_human(
+                        console,
+                        control_handler=control_handler,
+                        command_line_run=command_line_run,
+                        pending_message_id=getattr(e, "pending_message_id", None),
+                    )
                 if isinstance(e, ProcedureWaitingForHuman):
                     # Direct exception
                     _print_waiting_for_human(console, pending_message_id=e.pending_message_id)
@@ -1414,6 +1591,14 @@ def run(
                 else:
                     # Re-raise other exceptions
                     raise
+
+        if result.get("status") == "WAITING_FOR_HUMAN" and not waits_for_human_in_place:
+            _exit_paused_for_human(
+                console,
+                control_handler=control_handler,
+                command_line_run=command_line_run,
+                pending_message_id=result.get("pending_message_id"),
+            )
 
         if result.get("status") == "WAITING_FOR_TIME":
             _print_waiting_for_time(
@@ -1484,6 +1669,12 @@ def run(
             console.print_exception()
         raise typer.Exit(1)
     finally:
+        if command_line_run is not None:
+            run_status = command_line_run.conclude(
+                result, sys.exc_info()[0] not in (None, typer.Exit)
+            )
+            for closing_line in command_line_run.closing_lines(run_status):
+                console.print(f"[dim]{closing_line}[/dim]", highlight=False)
         try:
             import litellm
 
@@ -1505,6 +1696,10 @@ def run(
 
 # Sandbox subcommand group
 sandbox_app = typer.Typer(help="Manage Docker sandbox for secure procedure execution")
+app.command("runs")(run_commands.list_saved_runs)
+app.command("resume", context_settings=run_commands.RESUME_CONTEXT_SETTINGS)(
+    run_commands.resume_saved_run
+)
 app.add_typer(sandbox_app, name="sandbox")
 
 # Models subcommand group
@@ -1651,145 +1846,26 @@ def validate(
     # Read workflow file
     source_content = workflow_file.read_text()
 
-    console.print(f"Validating: [bold]{workflow_file.name}[/bold] ({file_format} format)")
+    console.print(f"Validating: [bold]{workflow_file.name}[/bold]")
 
     try:
         if file_format == "lua":
-            # Use new validator for Lua DSL
-            validator = TactusValidator()
-            mode = ValidationMode.QUICK if quick else ValidationMode.FULL
-            result = validator.validate(source_content, mode)
+            from tactus.cli.validate_report import render_validation_report
 
-            if result.valid:
-                console.print("\n[green]✓ DSL is valid[/green]\n")
+            validation_mode = ValidationMode.QUICK if quick else ValidationMode.FULL
+            validation_result = TactusValidator().validate(source_content, validation_mode)
+            exit_code = render_validation_report(
+                console, workflow_file, source_content, validation_result, quick
+            )
+            if exit_code:
+                raise typer.Exit(exit_code)
+            return
 
-                # Display warnings
-                if result.warnings:
-                    for warning in result.warnings:
-                        console.print(f"[yellow]⚠ Warning:[/yellow] {warning.message}")
-                    console.print()
+        ProcedureYAMLParser.parse(source_content)
+        console.print(f"[green]✓ {workflow_file.name} is valid YAML procedure[/green]")
 
-                if result.registry:
-                    # Convert registry to config dict for display
-                    config = {
-                        "description": result.registry.description,
-                        "agents": {},
-                        "output": {},
-                        "params": {},
-                    }
-                    # Convert Pydantic models to dicts
-                    for name, agent in result.registry.agents.items():
-                        config["agents"][name] = {
-                            "system_prompt": agent.system_prompt,
-                            "provider": agent.provider,
-                            "model": agent.model,
-                        }
-                    for name, output in result.registry.output_schema.items():
-                        if output is not None:
-                            config["output"][name] = {
-                                "type": (
-                                    output.get("type", "string")
-                                    if isinstance(output, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    output.get("required", False)
-                                    if isinstance(output, dict)
-                                    else False
-                                ),
-                            }
-                    for name, param in result.registry.input_schema.items():
-                        if param is not None:
-                            config["params"][name] = {
-                                "type": (
-                                    param.get("type", "string")
-                                    if isinstance(param, dict)
-                                    else "string"
-                                ),
-                                "required": (
-                                    param.get("required", False)
-                                    if isinstance(param, dict)
-                                    else False
-                                ),
-                                "default": (
-                                    param.get("default") if isinstance(param, dict) else None
-                                ),
-                            }
-                else:
-                    config = {}
-            else:
-                console.print("\n[red]✗ DSL validation failed[/red]\n")
-                for error in result.errors:
-                    console.print(f"[red]  • {error.message}[/red]")
-                raise typer.Exit(1)
-        else:
-            # Parse YAML (legacy)
-            config = ProcedureYAMLParser.parse(source_content)
-
-        # Display validation results
-        valid_label = "YAML" if file_format == "yaml" else "Procedure"
-        console.print(f"\n[green]✓ {valid_label} is valid[/green]\n")
-
-        # Show config details
-        info_table = Table(title="Workflow Info")
-        info_table.add_column("Property", style="cyan")
-        info_table.add_column("Value", style="magenta")
-
-        info_table.add_row("Name", config.get("name", "N/A"))
-        info_table.add_row("Version", config.get("version", "N/A"))
-        info_table.add_row("Class", config.get("class", "LuaDSL"))
-
-        if config.get("description"):
-            info_table.add_row("Description", config["description"])
-
-        console.print(info_table)
-
-        # Show agents
-        if config.get("agents"):
-            agents_table = Table(title="Agents")
-            agents_table.add_column("Name", style="cyan")
-            agents_table.add_column("System Prompt", style="magenta")
-
-            for name, agent_config in config["agents"].items():
-                prompt = agent_config.get("system_prompt", "N/A")
-                # Truncate long prompts
-                if len(prompt) > 50:
-                    prompt = prompt[:47] + "..."
-                agents_table.add_row(name, prompt)
-
-            console.print(agents_table)
-
-        # Show outputs
-        if config.get("output"):
-            outputs_table = Table(title="Outputs")
-            outputs_table.add_column("Name", style="cyan")
-            outputs_table.add_column("Type", style="magenta")
-            outputs_table.add_column("Required", style="yellow")
-
-            for name, output_config in config["output"].items():
-                outputs_table.add_row(
-                    name,
-                    output_config.get("type", "any"),
-                    "✓" if output_config.get("required", False) else "",
-                )
-
-            console.print(outputs_table)
-
-        # Show parameters
-        if config.get("params"):
-            params_table = Table(title="Parameters")
-            params_table.add_column("Name", style="cyan")
-            params_table.add_column("Type", style="magenta")
-            params_table.add_column("Default", style="yellow")
-
-            for name, param_config in config["params"].items():
-                params_table.add_row(
-                    name, param_config.get("type", "any"), str(param_config.get("default", ""))
-                )
-
-            console.print(params_table)
-
-        console.print("\n[green]Validation complete![/green]")
+    except typer.Exit:
+        raise
 
     except ProcedureConfigError as e:
         console.print("\n[red]✗ Validation failed:[/red]\n")
@@ -2143,8 +2219,11 @@ def test(
         from tactus.core.config_manager import ConfigManager
 
         # Load configuration and export all values as environment variables
+        from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
         config_mgr = ConfigManager()
         config = config_mgr.load_cascade(procedure_file)
+        emit_ignored_procedure_settings_warning()
 
         # Export config values as environment variables (matching ConfigManager's env_mappings)
         env_mappings = {
@@ -2199,12 +2278,12 @@ def test(
                 console.print("[cyan]Using default mocks[/cyan]")
 
         # Parse parameters
-        test_params = {}
-        if param:
-            for p in param:
-                if "=" in p:
-                    key, value = p.split("=", 1)
-                    test_params[key] = value
+        test_params = _parse_test_params_or_exit(
+            console,
+            procedure_file.name,
+            getattr(result.registry, "input_schema", None) or {},
+            param,
+        )
 
         if runs > 1:
             # Run consistency evaluation
@@ -2250,6 +2329,8 @@ def test(
             if test_result.failed_scenarios > 0:
                 raise typer.Exit(1)
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]✗ Error:[/red] {e}")
         if verbose:
@@ -2276,6 +2357,15 @@ def terminal_control_handler_for_sandbox(console_for_prompts):
         return {"value": answer, "timed_out": False, "channel_id": "cli"}
 
     async def handle_control_request(request_data: dict) -> dict:
+        from tactus.adapters.channels import is_interactive_terminal
+
+        if not is_interactive_terminal():
+            raise RuntimeError(
+                "This procedure asked a person a question, but this run has no terminal to "
+                "ask at. A run in the Docker sandbox cannot pause and resume. Run it from a "
+                "terminal, or pass --no-sandbox so it can pause (exit code 75) and be answered "
+                "with `tactus resume <run id> --answer ...`."
+            )
         request = ControlRequest.model_validate(request_data)
         return await asyncio.to_thread(ask_at_the_terminal, request)
 
@@ -2703,6 +2793,21 @@ def _display_pydantic_eval_results(report):
 
 
 @app.command()
+def doctor():
+    """
+    Check that this machine is ready to run Tactus.
+
+    Reports the install, optional extras, Docker state, provider keys found
+    (names only, never values) and the storage in use. Changes nothing.
+    """
+    from tactus.cli.doctor import render_checks, run_all_checks
+
+    exit_code = render_checks(console, run_all_checks())
+    if exit_code:
+        raise typer.Exit(exit_code)
+
+
+@app.command()
 def version():
     """Show Tactus version."""
     from tactus import __version__
@@ -2734,12 +2839,15 @@ def ide(
         # Start without opening browser
         tactus ide --no-browser
     """
+    import secrets
     import socket
     import subprocess
     import threading
     import time
     import webbrowser
     from tactus.ide import create_app
+
+    launch_token = os.environ.get("TACTUS_IDE_TOKEN") or secrets.token_urlsafe(32)
 
     setup_logging(verbose)
 
@@ -2811,7 +2919,11 @@ def ide(
 
     # Start backend server (which also serves frontend) in thread
     def run_backend():
-        app = create_app(initial_workspace=initial_workspace, frontend_dist_dir=dist_dir)
+        app = create_app(
+            initial_workspace=initial_workspace,
+            frontend_dist_dir=dist_dir,
+            auth_token=launch_token,
+        )
         app.run(host="127.0.0.1", port=backend_port, debug=False, threaded=True, use_reloader=False)
 
     backend_thread = threading.Thread(target=run_backend, daemon=True)
@@ -2822,7 +2934,7 @@ def ide(
     time.sleep(1)
 
     # Open browser
-    ide_url = f"http://localhost:{backend_port}"
+    ide_url = f"http://localhost:{backend_port}/?token={launch_token}"
     if not no_browser:
         console.print(f"\n[cyan]Opening browser to {ide_url}[/cyan]")
         webbrowser.open(ide_url)
@@ -2847,16 +2959,15 @@ def trace_list(
         None, help="Filter by status (RUNNING, COMPLETED, FAILED)"
     ),
     limit: int = typer.Option(20, help="Maximum number of runs to display"),
-    storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
+    storage_path: Optional[Path] = typer.Option(
+        None, help="Directory the runs were saved in (default: .tac/storage)"
+    ),
 ):
     """List execution traces."""
     from tactus.tracing import TraceManager
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 
@@ -2898,7 +3009,7 @@ def trace_list(
             }.get(run.status, "white")
 
             table.add_row(
-                run.run_id[:8],  # Show first 8 chars of run ID
+                run.run_id,
                 run.procedure_name,
                 f"[{status_color}]{run.status}[/{status_color}]",
                 run.start_time.strftime("%Y-%m-%d %H:%M"),
@@ -2916,7 +3027,9 @@ def trace_list(
 @app.command(name="trace-show")
 def trace_show(
     run_id: str = typer.Argument(..., help="Run ID to display"),
-    position: Optional[int] = typer.Option(None, help="Show specific checkpoint position"),
+    position: Optional[int] = typer.Option(
+        None, "--position", "--checkpoint", help="Show specific checkpoint position"
+    ),
     storage_path: Optional[Path] = typer.Option(None, help="Path for file storage"),
 ):
     """Show detailed trace information."""
@@ -2925,10 +3038,7 @@ def trace_show(
     from rich.json import JSON
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 
@@ -3040,10 +3150,7 @@ def trace_export(
     from tactus.tracing import TraceManager
 
     # Initialize storage
-    if storage_path:
-        storage = FileStorage(str(storage_path))
-    else:
-        storage = FileStorage()
+    storage = run_commands.run_storage(storage_path)
 
     trace_mgr = TraceManager(storage)
 
@@ -3224,7 +3331,7 @@ def control(
         None,
         "--socket",
         "-s",
-        help="Path to runtime's Unix socket (default: auto-detect from /tmp/tactus-control-*.sock)",
+        help="Path to runtime's Unix socket (default: auto-detect in the private per-user control socket directory)",
     ),
     auto_respond: Optional[str] = typer.Option(
         None, "--respond", "-r", help="Auto-respond with this value (for testing)"
@@ -3241,14 +3348,27 @@ def control(
     control requests from another terminal.
     """
     from tactus.cli.control import main as control_main
-    import glob
+    from tactus.adapters.channels.control_socket_paths import (
+        InsecureControlSocketError,
+        control_socket_directory,
+        discover_control_sockets,
+        legacy_control_sockets,
+    )
 
-    # Auto-detect socket path if not provided
     if socket_path is None:
-        # Look for sockets in /tmp/tactus-control-*.sock
-        socket_files = glob.glob("/tmp/tactus-control-*.sock")
+        try:
+            socket_files = discover_control_sockets()
+        except InsecureControlSocketError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
         if not socket_files:
             console.print("[red]✗ No Tactus runtime sockets found[/red]")
+            if legacy_control_sockets():
+                console.print(
+                    "[yellow]Sockets from an older Tactus version exist in /tmp; they are "
+                    "ignored because that location is shared with other users. Restart the "
+                    f"procedure so it listens in {control_socket_directory()}.[/yellow]"
+                )
             console.print("\n[yellow]Make sure a Tactus procedure is running:[/yellow]")
             console.print("  [dim]tactus run examples/90-hitl-simple.tac[/dim]")
             raise typer.Exit(1)
@@ -3274,7 +3394,10 @@ def control(
 def main():
     """Main entry point for the CLI."""
     from tactus.cli.dotenv_loader import load_dotenv_for_cwd
+    from tactus.core import procedure_config_trust
 
+    if procedure_config_trust.trust_requested_in_arguments(sys.argv[1:]):
+        procedure_config_trust.set_command_line_trust_override(True)
     load_dotenv_for_cwd()
     # Load configuration before processing any commands
     load_tactus_config()

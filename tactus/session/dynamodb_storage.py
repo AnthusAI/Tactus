@@ -1,7 +1,8 @@
 """Procedure storage in one DynamoDB table, so short runs on Lambda share a session.
 
 The table is anything shaped like a boto3 DynamoDB `Table` resource. Every session uses
-the partition key `inbox_id` with the value `session#<procedure id>` and these sort keys:
+the partition key `inbox_id` with the value `session#<procedure id>`, or `tenant#<scope>#session#<procedure id>` when the host
+supplies a tenant scope (see docs/AGENTCORE.md, multi-tenant deployments), and these sort keys:
   metadata   the run metadata as JSON text: state, saved conversation history, checkpoints
   policy     the policy history as JSON text
 The partition key and sort key names match the reactive store, so one table serves both.
@@ -9,9 +10,11 @@ A single item holds at most 400 KB, so keep `saved_history_message_limit` modest
 """
 
 import json
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from tactus.adapters.memory import MemoryStorage
+from tactus.adapters.storage_identifiers import validate_storage_identifier
+from tactus.adapters.tenant_scope import resolve_tenant_scope, scoped_partition_prefix
 from tactus.adapters.metadata_codec import decode_procedure_metadata, encode_procedure_metadata
 from tactus.protocols.models import ProcedureMetadata
 
@@ -25,13 +28,24 @@ DOCUMENT_ATTRIBUTE_NAME = "document_json"
 class DynamoDbSessionStorage(MemoryStorage):
     """Loads a session's records at first use and writes them back whenever they change."""
 
-    def __init__(self, table: Any):
+    def __init__(
+        self,
+        table: Any,
+        *,
+        tenant_scope: Optional[str] = None,
+        require_tenant_scope: bool = False,
+    ):
         super().__init__()
         self._table = table
+        self._tenant_scope = resolve_tenant_scope(
+            tenant_scope, "DynamoDbSessionStorage", require_tenant_scope
+        )
+        self._partition_prefix = scoped_partition_prefix(self._tenant_scope, "session")
 
     def _key(self, procedure_id: str, sort_key: str) -> Dict[str, str]:
+        validate_storage_identifier(procedure_id, "session id")
         return {
-            PARTITION_KEY_ATTRIBUTE_NAME: f"session#{procedure_id}",
+            PARTITION_KEY_ATTRIBUTE_NAME: f"{self._partition_prefix}{procedure_id}",
             SORT_KEY_ATTRIBUTE_NAME: sort_key,
         }
 

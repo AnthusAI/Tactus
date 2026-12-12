@@ -1,0 +1,25 @@
+{
+  "id": "tcts-ff470ea5-7bb4-4aa6-9785-fb937eb1f287",
+  "title": "Verify decisions with real calls on both providers",
+  "description": "Run the hello world, thresholds and policy-guard examples for real on typesafe (Jev) and openai (gpt-6-luna). OpenAI key: ~/Projects/Papyrus/.env on BlackbookM3. Typesafe key: /Users/home/Projects/Cyclotron/.env on BlackbookM1. Stubbed models do not count as real testing.",
+  "type": "task",
+  "status": "closed",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:46:58.224131Z",
+  "updated_at": "2026-12-11T14:31:14.083607Z",
+  "closed_at": "2026-12-11T14:31:14.083371Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

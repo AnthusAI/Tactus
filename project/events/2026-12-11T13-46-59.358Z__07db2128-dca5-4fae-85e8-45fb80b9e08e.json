@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "07db2128-dca5-4fae-85e8-45fb80b9e08e",
+  "issue_id": "tcts-dcf486b1-b3a0-4672-bb6b-1a38c614d54f",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:59.358Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Docs: runnable decision examples in the Tactus repository",
+    "description": "New numbered examples with specifications: hello world, thresholds with a person for the unsure middle, a policy rule over a decision's answer, run-time questions. Each passes `tactus test --mock`.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

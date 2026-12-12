@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "a8505276-2a80-4a54-890b-ffadd8a68ceb",
+  "issue_id": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:33:47.943Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Hardening after the AgentCore decision: what Tactus owes the short-run path",
+    "description": "Intent: after Ryan's decision of 11 December 2026 (tcts-57f2cd) that short runs on AgentCore are the supported way to run Tactus procedures on AWS, close the gaps a host such as Papyrus will meet first, and keep durable Lambda honest for the long single runs it still serves.\n\nOrder of work: the first four stories serve the AgentCore path and come first. The durable Lambda story and the CI task are lower priority.\n\nDropped by the decision, on purpose: rollover of a reactive durable execution, State and silence countdowns in the store for a successor execution, a wake-latency test at depth, and any further work on the reactive durable Lambda host (B7) beyond keeping its tests green.\n\nSource: docs/plans/fable-review-durable-event-driven.md, section 'After the decision'.",
+    "issue_type": "epic",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-57f2cd90-a0b5-4267-a04d-d7ec3ff2c23b",
+    "labels": []
+  }
+}

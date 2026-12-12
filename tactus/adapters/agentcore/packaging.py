@@ -7,6 +7,7 @@ and a dependency that has no wheel for the architecture fails the build instead 
 shipping a zip that cannot start.
 """
 
+import json
 import re
 import shutil
 import importlib.util
@@ -270,7 +271,31 @@ def reactive_procedure_problems(procedure_paths: Sequence[Path]) -> List[str]:
     return problems
 
 
+def installed_distribution_direct_url_document() -> Optional[dict]:
+    from importlib import metadata
+
+    try:
+        raw_document = metadata.distribution("tactus").read_text("direct_url.json")
+    except metadata.PackageNotFoundError:
+        return None
+    if not raw_document:
+        return None
+    try:
+        return json.loads(raw_document)
+    except ValueError:
+        return None
+
+
 def default_tactus_requirement() -> str:
+    direct_url_document = installed_distribution_direct_url_document() or {}
+    version_control_information = direct_url_document.get("vcs_info")
+    if version_control_information and direct_url_document.get("url"):
+        system = version_control_information.get("vcs", "git")
+        revision = version_control_information.get("commit_id") or version_control_information.get(
+            "requested_revision"
+        )
+        revision_suffix = f"@{revision}" if revision else ""
+        return f"tactus[agentcore] @ {system}+{direct_url_document['url']}{revision_suffix}"
     return f"tactus[agentcore]=={tactus.__version__}"
 
 

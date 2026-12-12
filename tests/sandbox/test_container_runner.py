@@ -13,7 +13,7 @@ from tactus.sandbox.container_runner import ContainerRunner
 from tactus.sandbox.protocol import ExecutionRequest, ExecutionResult, ExecutionStatus
 
 
-def test_build_docker_command_defaults_network_none(tmp_path: Path) -> None:
+def test_build_docker_command_defaults_to_no_network(tmp_path: Path) -> None:
     runner = ContainerRunner(SandboxConfig())
 
     cmd = runner._build_docker_command(
@@ -24,11 +24,11 @@ def test_build_docker_command_defaults_network_none(tmp_path: Path) -> None:
     )
 
     network_idx = cmd.index("--network")
-    assert cmd[network_idx + 1] == "bridge"
+    assert cmd[network_idx + 1] == "none"
 
 
 def test_build_docker_command_allows_network_override(tmp_path: Path) -> None:
-    runner = ContainerRunner(SandboxConfig(network="bridge"))
+    runner = ContainerRunner(SandboxConfig(network="bridge", network_mode="bridge"))
 
     cmd = runner._build_docker_command(
         working_dir=tmp_path,
@@ -46,7 +46,7 @@ def test_build_docker_command_filters_secret_env_vars(tmp_path: Path) -> None:
         SandboxConfig(
             env={
                 "OPENAI_API_KEY": "sk-test-should-not-leak",
-                "SAFE_SETTING": "ok",
+                "LANG": "C.UTF-8",
             }
         )
     )
@@ -58,7 +58,7 @@ def test_build_docker_command_filters_secret_env_vars(tmp_path: Path) -> None:
         execution_id="abc123",
     )
 
-    assert "SAFE_SETTING=ok" in cmd
+    assert "LANG=C.UTF-8" in cmd
     assert "OPENAI_API_KEY=sk-test-should-not-leak" not in cmd
 
 
@@ -309,7 +309,9 @@ def test_ensure_sandbox_up_to_date_disabled_env(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_requires_network(monkeypatch, tmp_path: Path) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="none"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="none", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -322,7 +324,9 @@ async def test_run_tcp_requires_network(monkeypatch, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tls_requires_cert_files(monkeypatch, tmp_path: Path) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tls", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tls", network="bridge", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -335,7 +339,9 @@ async def test_run_tls_requires_cert_files(monkeypatch, tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_missing_bound_port(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         def __init__(self, *args, **kwargs):
@@ -364,7 +370,9 @@ async def test_run_tcp_missing_bound_port(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_serve_error_is_ignored(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         def __init__(self, *args, **kwargs):
@@ -401,7 +409,9 @@ async def test_run_tcp_broker_serve_error_is_ignored(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_tcp_passes_openai_key(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     captured = {}
 
@@ -442,7 +452,9 @@ async def test_run_tcp_passes_openai_key(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_run_stdio_sets_broker_env(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge")
+    )
 
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
 
@@ -611,7 +623,9 @@ def test_ensure_sandbox_up_to_date_rebuild_failure(monkeypatch, tmp_path: Path) 
 
 @pytest.mark.asyncio
 async def test_run_rejects_tcp_without_network(tmp_path: Path, monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(network="none", broker_transport="tcp"))
+    runner = ContainerRunner(
+        SandboxConfig(network="none", network_mode="bridge", broker_transport="tcp")
+    )
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda *args, **kwargs: None)
 
     result = await runner.run(source="main", working_dir=tmp_path)
@@ -621,7 +635,7 @@ async def test_run_rejects_tcp_without_network(tmp_path: Path, monkeypatch) -> N
 
 @pytest.mark.asyncio
 async def test_run_rejects_unknown_broker_transport(tmp_path: Path, monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="weird"))
+    runner = ContainerRunner(SandboxConfig(broker_transport="weird", network_mode="bridge"))
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda *args, **kwargs: None)
 
     result = await runner.run(source="main", working_dir=tmp_path)
@@ -678,7 +692,9 @@ async def test_run_returns_failure_on_exception(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_missing_bound_port(monkeypatch):
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
 
     class FakeServer:
         bound_port = None
@@ -705,7 +721,9 @@ async def test_run_tcp_broker_missing_bound_port(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_run_tcp_broker_executes_and_closes(monkeypatch):
-    runner = ContainerRunner(SandboxConfig(broker_transport="tcp", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="tcp", network="bridge", network_mode="bridge")
+    )
     calls = {"close": 0, "serve": 0}
 
     class FakeServer:
@@ -749,6 +767,7 @@ async def test_run_tls_with_certificates(monkeypatch, tmp_path: Path):
         SandboxConfig(
             broker_transport="tls",
             network="bridge",
+            network_mode="bridge",
             broker_tls_cert_file=str(cert_path),
             broker_tls_key_file=str(key_path),
         )
@@ -846,7 +865,9 @@ async def test_run_logs_cleanup_failure(monkeypatch, tmp_path: Path, caplog):
 
 @pytest.mark.asyncio
 async def test_run_forwards_lua_sandbox_limits_to_the_container(monkeypatch) -> None:
-    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network="bridge"))
+    runner = ContainerRunner(
+        SandboxConfig(broker_transport="stdio", network="bridge", network_mode="bridge")
+    )
     monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
     monkeypatch.setattr(runner, "_build_docker_command", lambda *_args, **_kwargs: ["docker"])
     captured_requests = []
@@ -866,3 +887,275 @@ async def test_run_forwards_lua_sandbox_limits_to_the_container(monkeypatch) -> 
         "memory_limit_mb": 64,
         "time_budget_seconds": 5,
     }
+
+
+def _network_commands(recorded_calls, verb):
+    return [call for call in recorded_calls if call[:2] == ["network", verb]]
+
+
+def test_default_network_mode_is_broker_only_with_no_container_network(tmp_path: Path) -> None:
+    config = SandboxConfig()
+    assert config.network_mode == "broker_only"
+    runner = ContainerRunner(config)
+
+    cmd = runner._build_docker_command(working_dir=tmp_path, execution_id="abc123")
+
+    assert cmd[cmd.index("--network") + 1] == "none"
+    assert "--add-host" not in cmd
+
+
+def test_unknown_network_mode_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        SandboxConfig(network_mode="open")
+
+
+def test_bridge_mode_uses_the_given_per_run_network(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    runner = ContainerRunner(SandboxConfig(network_mode="bridge"))
+
+    cmd = runner._build_docker_command(
+        working_dir=tmp_path,
+        execution_id="abc123",
+        network_name="tactus-sandbox-abc123",
+        host_gateway_address="172.30.0.1",
+    )
+
+    assert cmd[cmd.index("--network") + 1] == "tactus-sandbox-abc123"
+    add_host_index = cmd.index("--add-host")
+    assert cmd[add_host_index + 1] == "host.docker.internal:172.30.0.1"
+
+
+def test_bridge_mode_with_named_network_keeps_that_network(tmp_path: Path) -> None:
+    runner = ContainerRunner(SandboxConfig(network_mode="bridge", network="my-existing-net"))
+
+    cmd = runner._build_docker_command(working_dir=tmp_path, execution_id="abc123")
+
+    assert cmd[cmd.index("--network") + 1] == "my-existing-net"
+    assert not runner.config.wants_per_run_network()
+
+
+def test_network_none_wins_over_bridge_mode(tmp_path: Path) -> None:
+    runner = ContainerRunner(SandboxConfig(network_mode="bridge", network="none"))
+
+    cmd = runner._build_docker_command(working_dir=tmp_path, execution_id="abc123")
+
+    assert cmd[cmd.index("--network") + 1] == "none"
+
+
+@pytest.mark.asyncio
+async def test_broker_only_run_creates_no_network_and_uses_stdio(
+    monkeypatch, fake_docker_command_line
+) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="tcp"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    captured = {}
+
+    def fake_build(*_args, **kwargs):
+        captured.update(kwargs)
+        return ["docker"]
+
+    async def fake_run_container(*_args, **_kwargs):
+        return ExecutionResult.success(result={"ok": True})
+
+    monkeypatch.setattr(runner, "_build_docker_command", fake_build)
+    monkeypatch.setattr(runner, "_run_container", fake_run_container)
+
+    result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "success"
+    assert captured["extra_env"] == {"TACTUS_BROKER_SOCKET": STDIO_TRANSPORT_VALUE}
+    assert captured["network_name"] == "none"
+    assert fake_docker_command_line == []
+
+
+@pytest.mark.asyncio
+async def test_broker_only_rejects_tls_transport(monkeypatch) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="tls"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+
+    result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "error"
+    assert "network_mode" in result.error
+
+
+@pytest.mark.asyncio
+async def test_bridge_run_creates_isolated_network_then_removes_it(
+    monkeypatch, fake_docker_command_line
+) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network_mode="bridge"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    captured = {}
+
+    def fake_build(*_args, **kwargs):
+        captured.update(kwargs)
+        return ["docker"]
+
+    async def fake_run_container(*_args, **_kwargs):
+        assert len(_network_commands(fake_docker_command_line, "create")) == 1
+        assert _network_commands(fake_docker_command_line, "rm") == []
+        return ExecutionResult.success(result={"ok": True})
+
+    monkeypatch.setattr(runner, "_build_docker_command", fake_build)
+    monkeypatch.setattr(runner, "_run_container", fake_run_container)
+
+    result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "success"
+    create_call = _network_commands(fake_docker_command_line, "create")[0]
+    network_name = create_call[-1]
+    assert network_name.startswith("tactus-sandbox-")
+    assert "com.docker.network.bridge.enable_icc=false" in create_call
+    assert "--internal" not in create_call
+    assert captured["network_name"] == network_name
+    assert ["network", "rm", network_name] in fake_docker_command_line
+
+
+@pytest.mark.asyncio
+async def test_bridge_run_removes_network_when_the_container_fails(
+    monkeypatch, fake_docker_command_line
+) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network_mode="bridge"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    monkeypatch.setattr(runner, "_build_docker_command", lambda *_a, **_k: ["docker"])
+
+    async def exploding_run_container(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "_run_container", exploding_run_container)
+
+    result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "error"
+    assert len(_network_commands(fake_docker_command_line, "rm")) >= 1
+
+
+@pytest.mark.asyncio
+async def test_bridge_run_removes_network_when_cancelled(
+    monkeypatch, fake_docker_command_line
+) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network_mode="bridge"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    monkeypatch.setattr(runner, "_build_docker_command", lambda *_a, **_k: ["docker"])
+
+    async def cancelled_run_container(*_args, **_kwargs):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(runner, "_run_container", cancelled_run_container)
+
+    with pytest.raises(asyncio.CancelledError):
+        await runner.run(source="Procedure { function() end }")
+
+    assert len(_network_commands(fake_docker_command_line, "rm")) == 1
+
+
+@pytest.mark.asyncio
+async def test_network_creation_failure_is_reported_and_nothing_runs(monkeypatch) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network_mode="bridge"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    calls = []
+
+    async def failing_docker_cli(arguments):
+        calls.append(list(arguments))
+        return (1, "") if arguments[:2] == ["network", "create"] else (0, "")
+
+    monkeypatch.setattr(runner, "_docker_cli", failing_docker_cli)
+
+    result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "error"
+    assert "sandbox network" in result.error
+    assert not [call for call in calls if call[:2] == ["network", "rm"]]
+
+
+@pytest.mark.asyncio
+async def test_stale_networks_are_removed_only_when_old_and_well_named(monkeypatch) -> None:
+    import time
+
+    runner = ContainerRunner(SandboxConfig(network_mode="bridge"))
+    now = int(time.time())
+    calls = []
+
+    async def fake_docker_cli(arguments):
+        calls.append(list(arguments))
+        if arguments[:2] == ["network", "ls"]:
+            return 0, (
+                f"tactus-sandbox-0123abcd {now - 3600}\n"
+                f"tactus-sandbox-4567abcd {now - 5}\n"
+                f"other-network {now - 3600}\n"
+                f"tactus-sandbox-notahex1 {now - 3600}\n"
+            )
+        return 0, ""
+
+    monkeypatch.setattr(runner, "_docker_cli", fake_docker_cli)
+
+    await runner._remove_stale_run_networks()
+
+    removals = [call for call in calls if call[:2] == ["network", "rm"]]
+    assert removals == [["network", "rm", "tactus-sandbox-0123abcd"]]
+
+
+@pytest.mark.asyncio
+async def test_network_removal_retries_while_the_container_is_still_stopping(monkeypatch) -> None:
+    runner = ContainerRunner(SandboxConfig(network_mode="bridge"))
+    monkeypatch.setattr(container_runner_module, "NETWORK_REMOVAL_RETRY_SECONDS", 0)
+    outcomes = iter([(1, ""), (1, ""), (0, "")])
+    attempts = []
+
+    async def fake_docker_cli(arguments):
+        attempts.append(list(arguments))
+        return next(outcomes)
+
+    monkeypatch.setattr(runner, "_docker_cli", fake_docker_cli)
+
+    await runner._remove_run_network("tactus-sandbox-abc123")
+
+    assert len(attempts) == 3
+
+
+@pytest.mark.asyncio
+async def test_host_declared_mode_warns_and_behaves_like_bridge(
+    monkeypatch, caplog, fake_docker_command_line
+) -> None:
+    runner = ContainerRunner(SandboxConfig(broker_transport="stdio", network_mode="host_declared"))
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    monkeypatch.setattr(runner, "_build_docker_command", lambda *_a, **_k: ["docker"])
+
+    async def fake_run_container(*_args, **_kwargs):
+        return ExecutionResult.success(result={"ok": True})
+
+    monkeypatch.setattr(runner, "_run_container", fake_run_container)
+
+    with caplog.at_level(logging.WARNING):
+        result = await runner.run(source="Procedure { function() end }")
+
+    assert result.status.value == "success"
+    assert "host_declared" in caplog.text
+    assert len(_network_commands(fake_docker_command_line, "create")) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operator_requires_permit", [True, False])
+async def test_run_forwards_the_operator_command_permit_requirement_into_the_container(
+    monkeypatch, tmp_path: Path, operator_requires_permit: bool
+) -> None:
+    monkeypatch.delenv("TACTUS_REQUIRE_COMMAND_PERMIT", raising=False)
+    runner = ContainerRunner(SandboxConfig())
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    environment_given_to_container = {}
+
+    def capture_environment_then_stop(**keyword_arguments):
+        environment_given_to_container.update(keyword_arguments["extra_env"])
+        raise RuntimeError("stop before starting docker")
+
+    monkeypatch.setattr(runner, "_build_docker_command", capture_environment_then_stop)
+
+    await runner.run(
+        source="Procedure { function() end }",
+        working_dir=tmp_path,
+        require_command_permit=operator_requires_permit,
+    )
+
+    assert (
+        environment_given_to_container.get("TACTUS_REQUIRE_COMMAND_PERMIT") == "1"
+    ) is operator_requires_permit

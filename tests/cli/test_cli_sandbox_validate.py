@@ -114,5 +114,5 @@ def test_validate_lua_reports_warnings(monkeypatch, tmp_path, cli_runner):
     response = cli_runner.invoke(app, ["validate", str(file_path)])
 
     assert response.exit_code == 0
-    assert "DSL is valid" in response.stdout
-    assert "Warning" in response.stdout
+    assert "is valid with 1 warning" in response.stdout
+    assert "warning: watch out" in response.stdout

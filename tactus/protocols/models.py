@@ -80,6 +80,13 @@ class ProcedureMetadata(BaseModel):
     waiting_on_message_id: Optional[str] = Field(
         default=None, description="Message ID if procedure is waiting for human response"
     )
+    paused_procedure_source: Dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "For a paused short run whose host loads procedures itself: the procedure id, "
+            "version label and source hash the run started on"
+        ),
+    )
 
     model_config = {"arbitrary_types_allowed": True}
 
@@ -545,6 +552,30 @@ class ExecutionRun(BaseModel):
     final_state: Dict[str, Any] = Field(default_factory=dict, description="Final state dictionary")
     breakpoints: list[Breakpoint] = Field(
         default_factory=list, description="Breakpoints for this run"
+    )
+    procedure_id: Optional[str] = Field(
+        default=None,
+        description="Storage key of the procedure this run saved its steps under",
+    )
+    task_name: Optional[str] = Field(default=None, description="Task the run was started with")
+    inputs: Dict[str, Any] = Field(
+        default_factory=dict, description="Parsed input values the run was started with"
+    )
+    input_hash: Optional[str] = Field(
+        default=None, description="Hash of the task and inputs, compared before a run resumes"
+    )
+    source_hash: Optional[str] = Field(
+        default=None, description="Hash of the .tac source, compared before a run resumes"
+    )
+    run_options: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Mode flags the run was started with (such as sandbox), reused on resume",
+    )
+    result: Any = Field(default=None, description="Result the run returned, once it completed")
+    error: Optional[str] = Field(default=None, description="Why the run failed")
+    waiting_request: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="The Human request a paused run is waiting on (id, type, message)",
     )
 
     model_config = {"arbitrary_types_allowed": True}

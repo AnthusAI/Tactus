@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "165cf13d-bd0a-432d-aad7-9655749b4a9a",
+  "issue_id": "tcts-4cbedf3e-d856-4ea9-8290-32c8554d9e29",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:47:02.028Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Test the decision docs with blind agents",
+    "description": "Give limited-context agents only a docs pointer and challenges: basics first (ask a decision, branch on it, mock it), then a Dogwood policy that waits for a passed check. Record rough edges in features and docs and fix them.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

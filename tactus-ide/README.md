@@ -242,3 +242,19 @@ See LICENSE file in project root.
 
 
 
+
+## Security model
+
+The IDE backend is a single-user, local tool. The workspace and the chat
+assistant are process-global, so the server is bound to the user who launched it.
+
+- Every launch generates a random token (or uses `TACTUS_IDE_TOKEN` if the launcher
+  supplies one). Every `/api/*` route requires it as `Authorization: Bearer`,
+  `X-Tactus-IDE-Token`, a `token` query parameter (for EventSource), or the
+  HttpOnly SameSite=Strict cookie that the served page sets.
+- `tactus ide` and the desktop app open the page as `/?token=...`; the server
+  stores the cookie and redirects to a clean address. `/health` reveals nothing.
+- The workspace can be changed only to the launch folder or a subfolder, unless
+  the operator sets `TACTUS_IDE_ALLOW_WORKSPACE_ANYWHERE`.
+- Requests with `Sec-Fetch-Site: cross-site` or a non-local `Origin`/`Host` are refused.
+- Procedure and run identifiers used in storage paths are validated.

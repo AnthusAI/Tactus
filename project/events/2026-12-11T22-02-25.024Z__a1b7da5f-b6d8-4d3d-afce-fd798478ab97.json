@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "a1b7da5f-b6d8-4d3d-afce-fd798478ab97",
+  "issue_id": "tcts-42e5f532-d737-40e4-9287-6c208c8ec04f",
+  "event_type": "field_updated",
+  "occurred_at": "2026-12-11T22:02:25.024Z",
+  "actor_id": "home",
+  "payload": {
+    "changes": {
+      "priority": {
+        "from": 3,
+        "to": 4
+      },
+      "labels": {
+        "from": [],
+        "to": [
+          "deferred"
+        ]
+      }
+    }
+  }
+}

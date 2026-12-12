@@ -173,7 +173,7 @@ Feature: Model Primitive for ML Inference
       },
     state = {},
     function(input)
-      local result = Classifier.predict({text = input.text})
+      local result = classifier.predict({text = input.text})
       return {classification = "classified"}
     end
   }

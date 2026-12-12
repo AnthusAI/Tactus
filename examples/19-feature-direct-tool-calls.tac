@@ -117,7 +117,7 @@ Procedure {
         -- Get the summary
         local summary = "No summary provided"
         if done.called() then
-            summary = done.last_result() or "Task completed"
+            summary = (done.last_result() or {}).reason or "Task completed"
         end
 
         return {

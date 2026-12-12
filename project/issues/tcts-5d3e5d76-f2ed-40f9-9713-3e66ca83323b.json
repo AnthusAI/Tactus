@@ -1,0 +1,25 @@
+{
+  "id": "tcts-5d3e5d76-f2ed-40f9-9713-3e66ca83323b",
+  "title": "Docs: Tactus in a Nutshell reference entries for decisions",
+  "description": "Entries in 01-syntax-reference, 02-types-and-schemas, 04-primitives-reference, 05-configuration-reference, 08-sandboxing-and-security, 12-bdd-step-reference, 16-common-patterns. Repository: AnthusAI/Tactus-in-a-Nutshell.",
+  "type": "task",
+  "status": "in_progress",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:47:00.872171Z",
+  "updated_at": "2026-12-11T14:49:52.219478Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

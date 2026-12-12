@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "e95d5b5f-ac48-4573-b5b5-17160fa25ce1",
+  "issue_id": "tcts-2d52d412-5c1b-4cdc-a040-c6b1c34d1591",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T21:33:52.942Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Policy events recorded between steps keep their time across a pause",
+    "description": "tcts-7248fb, limitation 4: on durable Lambda, policy events recorded outside any checkpointed step re-fire on replay with the wall-clock time and are not persisted. A temporal rule can then count an action at the wrong time after a pause. The limitation is written only in a closed task's comment.\n\nAcceptance:\n- Confirm with a failing specification whether the limitation still exists on durable Lambda, and whether AgentCore resume and short-run sessions have the same gap.\n- Either fix it (save such events in a small step of their own, with their recorded time) or state it in docs/POLICY.md under 'Pausing and resuming' with an example of what an author must do.\n- The specification passes on every host that the conformance suite (tcts-6c7e3d) covers.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-60419979-4a51-407b-9618-130e46ad40d0",
+    "labels": []
+  }
+}

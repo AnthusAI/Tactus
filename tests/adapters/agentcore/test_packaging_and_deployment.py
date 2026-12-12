@@ -168,7 +168,14 @@ class FakeScheduler:
         self.deleted = []
 
     def list_schedules(self, **request):
-        return {"Schedules": [{"Name": name, "GroupName": "default"} for name in self.schedules]}
+        prefix = request.get("NamePrefix", "")
+        return {
+            "Schedules": [
+                {"Name": name, "GroupName": "default"}
+                for name in self.schedules
+                if name.startswith(prefix)
+            ]
+        }
 
     def get_schedule(self, Name, GroupName):
         return {"Target": {"Input": self.schedules[Name]}}
@@ -177,14 +184,42 @@ class FakeScheduler:
         self.deleted.append(Name)
         del self.schedules[Name]
 
+    created = None
 
-def make_deployer(control, storage, data=None, scheduler=None):
+    def create_schedule(self, **request):
+        self.created = request
+        self.schedules[request["Name"]] = request["Target"]["Input"]
+
+    def update_schedule(self, **request):
+        self.updated = request
+
+
+class FakeLogs:
+    def __init__(self, names=()):
+        self.names = list(names)
+        self.deleted = []
+        self.prefixes = []
+
+    def describe_log_groups(self, logGroupNamePrefix, nextToken=None):
+        self.prefixes.append(logGroupNamePrefix)
+        matching = [n for n in self.names if n.startswith(logGroupNamePrefix)]
+        if nextToken is None and len(matching) > 1:
+            return {"logGroups": [{"logGroupName": matching[0]}], "nextToken": "more"}
+        rest = matching[1:] if nextToken else matching
+        return {"logGroups": [{"logGroupName": n} for n in rest]}
+
+    def delete_log_group(self, logGroupName):
+        self.deleted.append(logGroupName)
+
+
+def make_deployer(control, storage, data=None, scheduler=None, logs=None):
     return AgentCoreDeployer(
         "us-east-2",
         control_client=control,
         data_client=data or FakeData(),
         storage_client=storage,
         scheduler_client=scheduler or FakeScheduler(),
+        logs_client=logs or FakeLogs(),
         sleep=lambda seconds: None,
     )
 
@@ -710,3 +745,223 @@ def test_newer_manylinux_accepts_older_wheels_too():
         ]
     else:
         assert "aarch64-manylinux_2_28" in command
+
+
+RUNTIME_LOG_GROUPS = [
+    "/aws/bedrock-agentcore/runtimes/runtime-1-DEFAULT",
+    "/aws/bedrock-agentcore/runtimes/runtime-1-OTHER",
+    "/aws/bedrock-agentcore/runtimes/runtime-2-DEFAULT",
+]
+
+
+def test_destroy_deletes_the_destroyed_runtimes_log_groups_across_pages():
+    logs = FakeLogs(RUNTIME_LOG_GROUPS)
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", runtime_id="runtime-1"
+    )
+    make_deployer(FakeControl(), FakeStorage(), logs=logs).destroy(record)
+    assert logs.deleted == RUNTIME_LOG_GROUPS[:2]
+    assert logs.prefixes[0] == "/aws/bedrock-agentcore/runtimes/runtime-1-"
+    assert record.log_groups_pending_deletion_for_runtime_id is None
+
+
+def test_destroy_tolerates_a_missing_log_group():
+    class AlreadyGone(FakeLogs):
+        def delete_log_group(self, logGroupName):
+            raise CodedError("ResourceNotFoundException")
+
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", runtime_id="runtime-1"
+    )
+    make_deployer(FakeControl(), FakeStorage(), logs=AlreadyGone(RUNTIME_LOG_GROUPS)).destroy(
+        record
+    )
+    assert record.log_groups_pending_deletion_for_runtime_id is None
+
+
+def test_a_log_group_failure_is_reported_and_retried_after_the_runtime_is_forgotten():
+    class Refusing(FakeLogs):
+        def delete_log_group(self, logGroupName):
+            raise RuntimeError("denied")
+
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", runtime_id="runtime-1"
+    )
+    with pytest.raises(DeploymentError, match="delete runtime log groups: denied"):
+        make_deployer(FakeControl(), FakeStorage(), logs=Refusing(RUNTIME_LOG_GROUPS)).destroy(
+            record
+        )
+    assert record.runtime_id is None
+    assert record.log_groups_pending_deletion_for_runtime_id == "runtime-1"
+
+    control, logs = FakeControl(), FakeLogs(RUNTIME_LOG_GROUPS)
+    make_deployer(control, FakeStorage(), logs=logs).destroy(record)
+    assert control.calls == []
+    assert logs.deleted == RUNTIME_LOG_GROUPS[:2]
+
+
+def test_log_groups_are_kept_when_the_runtime_could_not_be_deleted():
+    class Failing(FakeControl):
+        def delete_agent_runtime(self, **request):
+            raise RuntimeError("denied")
+
+    logs = FakeLogs(RUNTIME_LOG_GROUPS)
+    record = DeploymentRecord(
+        region="us-east-2", name="n", architecture="arm64", runtime_id="runtime-1"
+    )
+    with pytest.raises(DeploymentError):
+        make_deployer(Failing(), FakeStorage(), logs=logs).destroy(record)
+    assert logs.deleted == []
+
+
+def deploy_with_tick(tmp_path, scheduler, **overrides):
+    arguments = dict(
+        architecture="arm64",
+        runtime_role_arn="arn:role",
+        bucket="tactus-agentcore-code-1",
+        label="hello",
+        scheduler_role_arn="arn:scheduler",
+        tick_every_minutes=5,
+        tick_session_id="s" * 33,
+    )
+    arguments.update(overrides)
+    return make_deployer(FakeControl(), FakeStorage(), scheduler=scheduler).deploy(
+        tmp_path / "code.zip", "procs/hello.tac", **arguments
+    )
+
+
+def test_deploy_creates_a_recurring_tick_schedule_and_records_its_name(tmp_path):
+    scheduler = FakeScheduler()
+    record = deploy_with_tick(tmp_path, scheduler)
+    created = scheduler.created
+    assert created["Name"].startswith("tactus-tick-")
+    assert record.created_schedule_names == [created["Name"]]
+    assert created["ScheduleExpression"] == "rate(5 minutes)"
+    assert created["FlexibleTimeWindow"] == {"Mode": "OFF"}
+    target_input = json.loads(created["Target"]["Input"])
+    assert target_input["AgentRuntimeArn"] == "arn:runtime-1"
+    assert target_input["RuntimeSessionId"] == "s" * 33
+    assert json.loads(target_input["Payload"]) == {"input": {"kind": "tick"}}
+    assert created["Target"]["RoleArn"] == "arn:scheduler"
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"tick_session_id": "short"}, "at least 33 characters"),
+        ({"tick_every_minutes": 0}, "at least 1"),
+        ({"scheduler_role_arn": None}, "needs --scheduler-role"),
+        ({"tick_session_id": None}, "given together"),
+    ],
+)
+def test_deploy_refuses_bad_tick_settings_before_creating_anything(tmp_path, overrides, message):
+    control = FakeControl()
+    deployer = make_deployer(control, FakeStorage())
+    arguments = dict(
+        architecture="arm64",
+        runtime_role_arn="arn:role",
+        bucket="b",
+        scheduler_role_arn="arn:scheduler",
+        tick_every_minutes=5,
+        tick_session_id="s" * 33,
+    )
+    arguments.update(overrides)
+    with pytest.raises(DeploymentError, match=message):
+        deployer.deploy(tmp_path / "code.zip", "procs/hello.tac", **arguments)
+    assert control.calls == []
+
+
+def test_destroy_deletes_the_tick_schedule_before_the_runtime_and_not_resume_schedules(tmp_path):
+    order = []
+
+    class OrderedScheduler(FakeScheduler):
+        def delete_schedule(self, Name, GroupName):
+            order.append(("schedule", Name))
+            super().delete_schedule(Name, GroupName)
+
+    class OrderedControl(FakeControl):
+        def delete_agent_runtime(self, **request):
+            order.append(("runtime", request["agentRuntimeId"]))
+
+    scheduler = OrderedScheduler({"tactus-resume-a": '{"AgentRuntimeArn": "arn:other"}'})
+    record = deploy_with_tick(tmp_path, scheduler)
+    tick_name = record.created_schedule_names[0]
+    make_deployer(OrderedControl(), FakeStorage(), scheduler=scheduler).destroy(record)
+    assert order == [("schedule", tick_name), ("runtime", "runtime-1")]
+    assert "tactus-resume-a" in scheduler.schedules
+    assert record.created_schedule_names == []
+
+
+def test_a_failed_deploy_never_creates_the_tick_schedule(tmp_path):
+    class FailsOnUpdate(FakeControl):
+        def update_agent_runtime(self, **request):
+            raise RuntimeError("update refused")
+
+    scheduler = FakeScheduler()
+    deployer = make_deployer(FailsOnUpdate(), FakeStorage(), scheduler=scheduler)
+    with pytest.raises(RuntimeError):
+        deployer.deploy(
+            tmp_path / "code.zip",
+            "procs/hello.tac",
+            architecture="arm64",
+            runtime_role_arn="arn:role",
+            bucket="b",
+            scheduler_role_arn="arn:scheduler",
+            tick_every_minutes=5,
+            tick_session_id="s" * 33,
+        )
+    assert scheduler.created is None
+
+
+def test_pausing_and_resuming_updates_the_tick_schedule_state():
+    class DescribingScheduler(FakeScheduler):
+        def get_schedule(self, Name, GroupName):
+            return {
+                "Name": Name,
+                "GroupName": GroupName,
+                "ScheduleExpression": "rate(5 minutes)",
+                "FlexibleTimeWindow": {"Mode": "OFF"},
+                "Target": {"Arn": "arn:target"},
+                "State": "ENABLED",
+                "Arn": "arn:schedule",
+                "CreationDate": "x",
+            }
+
+    scheduler = DescribingScheduler()
+    record = DeploymentRecord(
+        region="us-east-2",
+        name="n",
+        architecture="arm64",
+        created_schedule_names=["tactus-tick-n", "tactus-resume-z"],
+    )
+    deployer = make_deployer(FakeControl(), FakeStorage(), scheduler=scheduler)
+    assert deployer.set_tick_schedules_state(record, "DISABLED") == ["tactus-tick-n"]
+    assert scheduler.updated["State"] == "DISABLED"
+    assert scheduler.updated["ScheduleExpression"] == "rate(5 minutes)"
+    assert "Arn" not in scheduler.updated and "CreationDate" not in scheduler.updated
+
+
+def test_default_requirement_follows_a_git_installed_tactus(monkeypatch):
+    from tactus.adapters.agentcore import packaging
+
+    monkeypatch.setattr(
+        packaging,
+        "installed_distribution_direct_url_document",
+        lambda: {
+            "url": "https://github.com/AnthusAI/Tactus.git",
+            "vcs_info": {"vcs": "git", "commit_id": "abc123"},
+        },
+    )
+    assert packaging.default_tactus_requirement() == (
+        "tactus[agentcore] @ git+https://github.com/AnthusAI/Tactus.git@abc123"
+    )
+
+
+def test_default_requirement_is_the_release_for_a_regular_install(monkeypatch):
+    from tactus.adapters.agentcore import packaging
+
+    monkeypatch.setattr(packaging, "installed_distribution_direct_url_document", lambda: None)
+    assert (
+        packaging.default_tactus_requirement()
+        == f"tactus[agentcore]=={packaging.tactus.__version__}"
+    )

@@ -34,7 +34,7 @@ Procedure {
         local completed = false
 
         if done.called() then
-            output = done.last_result() or "Task completed" or "No output"
+            output = (done.last_result() or {}).reason or "Task completed" or "No output"
             completed = true
         end
 

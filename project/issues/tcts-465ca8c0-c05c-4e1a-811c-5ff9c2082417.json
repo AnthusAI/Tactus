@@ -1,0 +1,25 @@
+{
+  "id": "tcts-465ca8c0-c05c-4e1a-811c-5ff9c2082417",
+  "title": "Classify and ClassifyProcedure on a decision model",
+  "description": "Follow-on. Let Classify and ClassifyProcedure take a decision model as `model`, so an existing classifier switches with one line and returns real probabilities.",
+  "type": "story",
+  "status": "open",
+  "priority": 3,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-11T13:47:02.824626Z",
+  "updated_at": "2026-12-11T13:47:02.824996Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-fable-5-2",
+    "name": "Claude"
+  }
+}

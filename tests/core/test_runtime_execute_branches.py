@@ -348,7 +348,8 @@ async def test_execute_output_validation_error(monkeypatch, tmp_path):
 
     result = await runtime.execute("return {}", context=None, format="lua")
 
-    assert result["success"] is True
+    assert result["success"] is False
+    assert "bad" in result["error"]
 
 
 @pytest.mark.asyncio

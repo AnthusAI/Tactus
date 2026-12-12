@@ -62,6 +62,7 @@ def _restore_logging_state():
 
 
 def test_load_tactus_config_sets_env(monkeypatch, tmp_path):
+    monkeypatch.setattr("tactus.core.procedure_config_trust._command_line_trust_override", True)
     (tmp_path / "system.yml").write_text("placeholder")
     (tmp_path / "user.yml").write_text("placeholder")
     project_dir = tmp_path / ".tactus"

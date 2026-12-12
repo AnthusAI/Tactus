@@ -191,6 +191,7 @@ async def execute_procedure(
             raise RuntimeError(
                 "The host decides this run's policy, but no broker is configured to ask it"
             )
+        os.environ["TACTUS_BROKER_REQUIRES_TICKETS"] = "1"
         runtime.host_policy_message_sender = policy_message_sender_through_broker(broker_client)
 
     # Execute procedure

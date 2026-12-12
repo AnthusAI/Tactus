@@ -148,6 +148,37 @@ if outcome.completed:
     print(outcome.result["reply_body"])
 ```
 
+#### Procedures your host stores as data
+
+A host that keeps procedures in its own store, and loads the published version when an event arrives, passes the source on each call. The host is then created without a file:
+
+```python
+from tactus.session import ProcedureSource, ShortRunHost
+
+host = ShortRunHost(None, storage, session_lock)
+
+published = ProcedureSource(
+    procedure_id="support.desk",
+    version_label="2026-12-11.3",
+    source_text=load_published_procedure("support.desk"),
+)
+outcome = host.handle("support-desk", event, procedure_source=published)
+```
+
+The session's State, conversation history and policy history belong to the session id, so the next event can run a newer version of the procedure and still remember everything.
+
+A paused run is the one exception. A run that is waiting (for a person, a timer or a child) records the procedure id, the version label and a hash of the source it started on, and it resumes only on that source. A call that brings different source gets a failed outcome whose error names both versions, and the paused run is left untouched. Either pass the version the run started on, or decide that the new version may finish the old run:
+
+```python
+outcome = host.handle(
+    "support-desk", event,
+    procedure_source=newer_version,
+    accept_changed_procedure_version=True,
+)
+```
+
+Accepting is only safe when the new source reaches the pause through the same steps, because the run replays its saved steps in order. A run that finished places no limit on the next one.
+
 `handle` returns a `ShortRunOutcome`: `completed`, `result` (the procedure's output), `status`, and `error` for a failure. A run that paused reports its waiting status, for example `WAITING_FOR_HUMAN`, in `status` and `waiting_status`.
 
 [`examples/short-run/local_host.py`](../examples/short-run/local_host.py) is a complete small host with three commands:
@@ -176,7 +207,7 @@ tactus agentcore deploy desk.zip --procedure procs/87-short-run-support-agent.ta
 tactus agentcore invoke '{"input": {"kind": "email", "id": "m-1", "from": "ada@example.org", "subject": "Refund please", "body": "Order A100 arrived broken.", "now_epoch": 1700000000}}' --session support-desk-0000000000000000000000000001
 ```
 
-The runtime session id is the agent's identity. AgentCore requires at least 33 characters, so give each agent a long, stable id. State, conversation history and policy history live in AgentCore Memory, and the runtime serializes invocations of one session. A tick is an invocation of the same session with `{"input": {"kind": "tick"}}`. The runtime adds `now_epoch` when it is missing, so any caller can send it: `tactus agentcore invoke '{"input": {"kind": "tick"}}' --session <the session id>`. A recurring schedule that makes the same invocation has not yet been run on real AWS. Before you deploy you need an execution role and a bucket (`deploy` does not create the bucket), and `pip install "tactus[agentcore]>=0.55.0"`. The full AgentCore guide, with the IAM roles, costs and limits, is [AGENTCORE.md](AGENTCORE.md), and its first sections are the ones to follow.
+The runtime session id is the agent's identity. AgentCore requires at least 33 characters, so give each agent a long, stable id. State, conversation history and policy history live in AgentCore Memory, and the runtime serializes invocations of one session. A tick is an invocation of the same session with `{"input": {"kind": "tick"}}`. The runtime adds `now_epoch` when it is missing, so any caller can send it: `tactus agentcore invoke '{"input": {"kind": "tick"}}' --session <the session id>`. To make that invocation on a timer, deploy with `--scheduler-role`, `--tick-every-minutes N` and `--tick-session-id <the session id>`: an EventBridge Scheduler schedule then invokes that session with the tick every N minutes, `tactus agentcore tick-schedule --pause` and `--resume` stop and restart it, and `destroy` deletes it. Verified on real AWS on 11 December 2026: the schedule invoked the runtime about 100 times in 50 minutes, a tick took under a second, pausing stopped invocations, resuming restarted them within a minute, and `destroy` removed the schedule, runtime, memory, code and log groups. Before you deploy you need an execution role and a bucket (`deploy` does not create the bucket), and `pip install "tactus[agentcore]>=0.55.0"`. The full AgentCore guide, with the IAM roles, costs and limits, is [AGENTCORE.md](AGENTCORE.md), and its first sections are the ones to follow.
 
 ### Plain Lambda
 

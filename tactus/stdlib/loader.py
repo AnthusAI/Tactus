@@ -17,6 +17,8 @@ from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
+REQUIRABLE_STDLIB_PYTHON_PACKAGE_NAMES = frozenset({"io", "web", "biblicus", "text", "core"})
+
 
 class StdlibModuleLoader:
     """
@@ -82,6 +84,10 @@ class StdlibModuleLoader:
             # Convert module path to file path
             # "tactus.io.json" -> "io/json.py"
             relative_path = module_name[7:].replace(".", "/")  # Remove "tactus." prefix
+            first_package_name = relative_path.split("/", 1)[0]
+            if first_package_name not in REQUIRABLE_STDLIB_PYTHON_PACKAGE_NAMES:
+                logger.warning(f"Blocked require of non-library stdlib module: {module_name}")
+                return None
             python_path = self.stdlib_path / f"{relative_path}.py"
 
             # Security: Verify path is within stdlib

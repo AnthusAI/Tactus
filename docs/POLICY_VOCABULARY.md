@@ -11,6 +11,7 @@ Everything lives in the Dogwood namespace `Tactus`.
 | `Tactus::Action::"Tool"` | one action per tool an agent can call, named after the tool | 1 |
 | `Tactus::Action::"McpTool"` | tools served by MCP servers | 3 |
 | `Tactus::Action::"Model"` | model calls | 3 |
+| `Tactus::Action::"Decision"` | one action per `Decision` block, named after it; each is also in `"Model"`. Its `response` records the answers under `output.<question>` (see [DECISIONS.md](DECISIONS.md#policy)) | decisions |
 | `Tactus::Action::"Procedure"` | sub-procedure calls | 3 |
 | `Tactus::Action::"Human"` | human interactions | 3 |
 | `Tactus::Action::"File"`, `"Web"`, `"Host"` | file, web and host access | later |
@@ -56,7 +57,7 @@ Whole seconds, assigned by Tactus as the later of the wall clock and the last ti
 | --- | --- | --- |
 | `string` | `String` | `""` |
 | `integer` | `Long` | `0` |
-| `number` | `decimal`, rounded half-even to 4 places | `0.0000` |
+| `number` | `decimal` with 4 places; a value with more places is refused, not rounded | `0.0000` |
 | `boolean` | `Bool` | `false` |
 | `array` with typed `items` | `Set` of that type | empty set |
 | `object` with `properties` | record of those fields | record of empty values |

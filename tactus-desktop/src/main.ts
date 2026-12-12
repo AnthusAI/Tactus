@@ -32,7 +32,7 @@ async function createWindow(url: string, backendUrl: string) {
   });
 
   mainWindow = window;
-  await window.loadURL(url);
+  await window.loadURL(`${url}/?token=${encodeURIComponent(backendManager.getLaunchToken())}`);
   window.once('ready-to-show', () => { window.show(); });
   window.on('closed', () => { mainWindow = null; });
   setupMenu(window);

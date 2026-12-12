@@ -136,7 +136,7 @@ Procedure {
         -- Get final result
         local answer
         if done.called() then
-            answer = done.last_result() or "Task completed"
+            answer = (done.last_result() or {}).reason or "Task completed"
         else
             answer = result and tostring(result.output) or ""
         end

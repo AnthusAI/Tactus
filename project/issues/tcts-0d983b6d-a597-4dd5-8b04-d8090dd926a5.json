@@ -3,17 +3,32 @@
   "title": "Declared contracts are enforced",
   "description": "Typed input and output are a selling point; today only a missing required field fails a run.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-f5d5ac63-1c6b-4cd4-a52f-3a5f9507682e",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "7b7f12a0-a6a8-4c3d-9180-19393a456e3e",
+      "author": "unknown",
+      "text": "All seven child items fixed in one PR; see docs/CONTRACTS.md.",
+      "created_at": "2026-12-11T12:53:17.779251Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "b170357a-aa05-40c4-acb3-482445210351",
+      "author": "unknown",
+      "text": "All seven child items fixed in one PR; see docs/CONTRACTS.md.",
+      "created_at": "2026-12-11T12:53:22.381364Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:06.809832Z",
-  "updated_at": "2026-12-10T19:45:06.810288Z",
-  "closed_at": null,
+  "updated_at": "2026-12-11T12:53:23.420435Z",
+  "closed_at": "2026-12-11T12:53:23.420108Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

@@ -101,7 +101,7 @@ Status words: **Controlled** means a default control stops it. **Partly** means 
 | # | Threat | Controls today | Status |
 | --- | --- | --- | --- |
 | D1 | Code in the container reads provider keys | Keys are not passed into the container; a block-list stops the common ones | Partly: a block-list, not an allow-list. See R3 |
-| D2 | Code in the container sends data out | Default network is `bridge`, so it can. `sandbox.network: none` removes it | Partly: not sealed by default. See R4 |
+| D2 | Code in the container sends data out | The container has no network by default (`sandbox.network_mode: broker_only`). The operator can opt in to a private per-run network | Mostly: sealed by default; not sealed when the operator chooses `bridge`. See R4 |
 | D3 | Code in the container damages the mounted workspace | The workspace is mounted read-write by design | Open by design. Use version control |
 | D4 | Container escape | Docker's own isolation. Capabilities are not dropped and the root filesystem is writable | Partly. See R4 |
 | D5 | Local services Tactus starts (broker, IDE backend, control socket) are reached by something other than their intended client | The IDE backend binds to the loopback address. The control socket is created with owner-only permissions | Under review. See R7 |
@@ -113,7 +113,7 @@ Status words: **Controlled** means a default control stops it. **Partly** means 
 | E1 | Checkpoints, history and state on disk are read by someone else | File storage writes plain JSON under the storage path with the operator's file permissions | Partly: no encryption, no redaction |
 | E2 | Logs contain prompts, tool arguments or personal data | Policy events never include tool arguments or typed answers. Debug logging (`PRIMUS_DEBUG_LLM`) prints full prompts | Partly |
 | E3 | Run data is sent to a model provider the operator did not intend | The model is named in the procedure or configuration. Policy decides every model call before the provider is contacted | Partly |
-| E4 | One tenant reads another's run | Per-invocation hosts start clean. Storage scoping is the embedding application's job | Partly: nothing enforces scoping. See R8 |
+| E4 | One tenant reads another's run | Per-invocation hosts start clean. Storage scoping is the embedding application's job | Partly: storage accepts a host-supplied tenant scope and can require one; default deployments are unscoped. See R8 |
 | E5 | A resumed run acts on stale or swapped state | Run identity from the CLI is the file name; inputs and source are not checked on resume | Open. See R10 |
 
 ### F. People and process
@@ -133,11 +133,11 @@ Likelihood and impact are each rated low, medium or high for a typical user who 
 | R1 | Procedure code reads or writes any file the operator can, through `File` with an absolute path, when no container is used | Low | High | Medium | **Done in the release after 0.55:** `File` is confined to the procedure's folder, the operator names any other folder, and the runtime's own files are refused. Remaining exposure is code that attacks the runtime, and permitted `cli.` and `plugin.` tools | tcts-4cef16 |
 | R2 | Procedure code reads secrets with `os.getenv` when no container is used | Low | High | Medium | **Done in the release after 0.55:** `os.getenv` returns only variables the operator allowed, and `env.read` is a policy action | tcts-c1a201 |
 | R3 | A secret reaches the container because the filter is a block-list of known names | Medium | High | **High** | Switch to an allow-list of environment variables that enter the sandbox | tcts-461f04 |
-| R4 | The container has network access, a writable root and default capabilities | Medium | Medium | Medium | Sealed egress by default with a gateway for declared destinations; least-privilege container | tcts-46a47e, tcts-66e353 |
+| R4 | The container has network access, a writable root and default capabilities | Medium | Medium | Medium | **Network part done:** no container network by default, broker over stdio; opt-in mode uses a private per-run network with inter-container traffic off. Remaining: destination allow-list for opt-in egress, writable root, capabilities. Sealed egress by default with a gateway for declared destinations; least-privilege container | tcts-46a47e, tcts-66e353 |
 | R5 | A sidecar `.tac.yml` from an untrusted source changes mounts, limits or sandbox settings | Low | High | **High** | Ignore security-relevant keys in sidecar files unless the operator opts in; warn when a sidecar is loaded | tcts-9b665a |
 | R6 | A procedure with no policy runs `cli.` and `plugin.` tools freely | Medium | High | **High** | Require an operator permit for these tools whether or not the procedure has a policy, with a deprecation period | tcts-f97b84 |
 | R7 | Local services (broker, IDE backend, control channel) accept a client they should not | Medium | High | **High** | Security review and hardening of every local listener; red-team exercise 4 | tcts-a76a19 |
-| R8 | Tenants of a shared deployment read each other's runs because storage is not scoped | Low | High | **High** | A storage interface that requires a tenant scope; a multi-tenant deployment guide that is tested | tcts-f8ea91 |
+| R8 | Tenants of a shared deployment read each other's runs because storage is not scoped | Low | High | **High** | Mitigated when configured: stores take a host-supplied tenant scope in every key and can refuse to start without one (multi-tenant deployment guide in docs/AGENTCORE.md). Unscoped remains the default for compatibility, with a warning | tcts-f8ea91 |
 | R9 | A compromised or vulnerable dependency, made more likely by a large install | Low | High | **High** | Slim the base install; keep vulnerability scanning green | tcts-3e56a8, tcts-306dcf |
 | R10 | A resumed run replays an old result for new inputs, or continues after its source changed | High | Medium | **High** | Run identifiers, input and source hashes recorded with the run, refusal on mismatch | tcts-752b83 |
 | R11 | Documentation promises more than the runtime enforces | High | Medium | **High** | This page and the trust model; execute published listings and claims in CI | tcts-8afefd |

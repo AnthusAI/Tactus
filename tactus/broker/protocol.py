@@ -27,7 +27,10 @@ LENGTH_PREFIX_SIZE = 11  # "0000000123\n"
 MAX_MESSAGE_SIZE = 100 * 1024 * 1024  # 100MB safety limit
 
 
-def _parse_length_prefix(length_prefix_bytes: bytes) -> int:
+PRE_AUTH_MAX_MESSAGE_SIZE = 64 * 1024
+
+
+def _parse_length_prefix(length_prefix_bytes: bytes, max_bytes: int | None = None) -> int:
     try:
         length_text = length_prefix_bytes[:10].decode("ascii")
         payload_length = int(length_text)
@@ -36,6 +39,9 @@ def _parse_length_prefix(length_prefix_bytes: bytes) -> int:
 
     if payload_length > MAX_MESSAGE_SIZE:
         raise ValueError(f"Message size {payload_length} exceeds maximum {MAX_MESSAGE_SIZE}")
+
+    if max_bytes is not None and payload_length > max_bytes:
+        raise ValueError(f"Message size {payload_length} exceeds limit {max_bytes}")
 
     if payload_length == 0:
         raise ValueError("Zero-length message not allowed")
@@ -74,7 +80,9 @@ async def write_message(writer: asyncio.StreamWriter, message: dict[str, Any]) -
     await writer.drain()
 
 
-async def read_message(reader: asyncio.StreamReader) -> dict[str, Any]:
+async def read_message(
+    reader: asyncio.StreamReader, max_bytes: int | None = None
+) -> dict[str, Any]:
     """
     Read a JSON message with length prefix.
 
@@ -94,7 +102,7 @@ async def read_message(reader: asyncio.StreamReader) -> dict[str, Any]:
     if not length_prefix_bytes:
         raise EOFError("Connection closed")
 
-    payload_length = _parse_length_prefix(length_prefix_bytes)
+    payload_length = _parse_length_prefix(length_prefix_bytes, max_bytes)
 
     # Read exactly that many bytes for the JSON payload
     json_payload_bytes = await reader.readexactly(payload_length)
@@ -150,7 +158,9 @@ async def write_message_anyio(stream: anyio.abc.ByteStream, message: dict[str, A
     await stream.send(json_payload_bytes)
 
 
-async def read_message_anyio(stream: BufferedByteReceiveStream) -> dict[str, Any]:
+async def read_message_anyio(
+    stream: BufferedByteReceiveStream, max_bytes: int | None = None
+) -> dict[str, Any]:
     """
     Read a JSON message with length prefix using AnyIO streams.
 
@@ -170,7 +180,7 @@ async def read_message_anyio(stream: BufferedByteReceiveStream) -> dict[str, Any
     if not length_prefix_bytes:
         raise EOFError("Connection closed")
 
-    payload_length = _parse_length_prefix(length_prefix_bytes)
+    payload_length = _parse_length_prefix(length_prefix_bytes, max_bytes)
 
     # Read exactly that many bytes for the JSON payload
     json_payload_bytes = await stream.receive_exactly(payload_length)

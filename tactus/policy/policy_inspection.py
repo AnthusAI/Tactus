@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
+from tactus.adapters.storage_identifiers import identifier_from_file_stem
 from tactus.policy.decision_point import RecordedPolicyEvent
 from tactus.policy.dogwood_trace_format import dogwood_trace_line
 from tactus.policy.durable_policy_history import (
@@ -61,7 +62,7 @@ class PolicyWarningCollector(logging.Handler):
 
 
 def default_procedure_identifier_for(procedure_file: Path) -> str:
-    return f"cli-{Path(procedure_file).stem}"
+    return f"cli-{identifier_from_file_stem(Path(procedure_file).stem)}"
 
 
 async def inspect_procedure_policy(

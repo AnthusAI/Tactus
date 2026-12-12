@@ -18,16 +18,15 @@ Tactus provides safe file I/O operations for reading and writing data files. All
 
 ```lua
 -- Read CSV file
-local data = Csv.read("data.csv")
+local csv = require("tactus.io.csv")
+local data = csv.read("data.csv")
 
--- Process data
-for i = 0, #data - 1 do  -- Python lists are 0-indexed
-    local row = data[i]
+for _, row in ipairs(data) do
     Log.info("Name: " .. row.name .. ", Score: " .. row.score)
 end
 
 -- Write results
-Csv.write("output.csv", processed_data)
+csv.write("output.csv", processed_data)
 
 -- Read/write raw text
 local content = File.read("config.txt")
@@ -73,10 +72,11 @@ Log.info(data.name)  -- "Bob"
 
 ```lua
 -- Read CSV file (returns array of {header=value} dictionaries)
-local data = Csv.read("data.csv")
+local csv = require("tactus.io.csv")
+local data = csv.read("data.csv")
 
--- Access rows (0-indexed Python list)
-local first_row = data[0]
+-- Access rows (1-indexed, like any Lua array)
+local first_row = data[1]
 Log.info(first_row.name)
 
 -- Write CSV from array of dictionaries
@@ -84,10 +84,10 @@ local results = {
     {name = "Alice", score = 95},
     {name = "Bob", score = 87}
 }
-Csv.write("output.csv", results)
+csv.write("output.csv", results)
 
 -- Write with explicit header order
-Csv.write("output.csv", results, {headers = {"score", "name"}})
+csv.write("output.csv", results, {headers = {"score", "name"}})
 ```
 
 ### Tsv
@@ -143,21 +143,19 @@ local sheets = Excel.sheets("data.xlsx")
 
 ## Important Notes
 
-### Python List Indexing
+### List Indexing
 
-When reading data (CSV, Parquet, etc.), the returned data is a Python list, which is **0-indexed** when accessed from Lua:
+Data returned by the `tactus.io` modules (CSV, Parquet, and so on) is indexed from 1, like any Lua array. Index 0 is nil:
 
 ```lua
-local data = Csv.read("data.csv")
+local csv = require("tactus.io.csv")
+local data = csv.read("data.csv")
 
--- Correct: 0-indexed access
-local first = data[0]
-local second = data[1]
+local first = data[1]
+local second = data[2]
 
--- Iterate with ipairs-style loop
-for i = 0, #data - 1 do
-    local row = data[i]
-    -- process row
+for _, row in ipairs(data) do
+    Log.info(row.name)
 end
 ```
 
@@ -168,7 +166,7 @@ File operations are non-deterministic because file contents can change between p
 ```lua
 -- Recommended for durable workflows
 local data = Step.checkpoint(function()
-    return Csv.read("data.csv")
+    return require("tactus.io.csv").read("data.csv")
 end)
 ```
 

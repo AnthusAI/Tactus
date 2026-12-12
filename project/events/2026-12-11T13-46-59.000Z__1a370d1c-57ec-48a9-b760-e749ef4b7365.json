@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "1a370d1c-57ec-48a9-b760-e749ef4b7365",
+  "issue_id": "tcts-32512974-07fc-492f-94a2-02fc1ae07185",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:46:59.000Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Docs: Tactus repository",
+    "description": "New docs/DECISIONS.md from the approved design page. SPECIFICATION.md section and primitive reference. Update docs/POLICY.md, docs/POLICY_VOCABULARY.md, docs/model-primitive.md (Decision or Model or Agent), docs/BDD_TESTING.md, docs/CONFIGURATION.md, docs/CHOOSING_A_HOST.md, docs/WHEN_TO_USE_TACTUS.md, README.md, llms.txt and AGENTS.md guidance.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "f9a5bb96-38ee-429f-b2b4-79bd88b13288",
+  "issue_id": "tcts-4a57e079-51d5-479c-9f03-390d9601e9bd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:47:01.642Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Publish a Tactus agent skill that teaches agents to write Tactus",
+    "description": "Tactus offers no agent skill today (only llms.txt and AGENTS.md; tactus/skills is the runtime skill loader). Create a SKILL.md based skill covering core Tactus and decisions, decide where it is published, and link it from the README and website. Typesafe's Jev skill is a model to follow.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}

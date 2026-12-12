@@ -33,7 +33,7 @@ Procedure {
 
         -- Get result
         if done.called() then
-            local output = done.last_result() or "Task completed" or ""
+            local output = (done.last_result() or {}).reason or "Task completed" or ""
             return {
                 result = output,
                 score = 85,  -- Mock score for testing

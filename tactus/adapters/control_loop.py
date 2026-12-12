@@ -74,6 +74,7 @@ class ControlLoopHandler:
         storage: Optional[StorageBackend] = None,
         immediate_response_timeout: float = 0.5,
         execution_context=None,
+        wait_for_human_in_place: bool = True,
     ):
         """
         Initialize control loop handler.
@@ -83,10 +84,14 @@ class ControlLoopHandler:
             storage: Storage backend for persisting pending requests (optional for sync-only)
             immediate_response_timeout: How long to wait for immediate responses (default 0.5s)
             execution_context: Optional execution context for deterministic request IDs
+            wait_for_human_in_place: False makes a request nobody answers right away pause the
+                run (ProcedureWaitingForHuman) instead of waiting for an answer indefinitely
         """
         self.channels = channels
         self.storage = storage
         self.immediate_response_timeout = immediate_response_timeout
+        self.wait_for_human_in_place = wait_for_human_in_place
+        self.last_pending_request: Optional[ControlRequest] = None
         self.execution_context = execution_context
         self._channels_initialized = False
 
@@ -265,7 +270,7 @@ class ControlLoopHandler:
                 delivery.error_message,
             )
 
-        if not successful:
+        if not successful and self.wait_for_human_in_place:
             raise RuntimeError("All channel deliveries failed")
 
         # Wait for responses from ALL eligible channels, even if delivery failed
@@ -293,6 +298,7 @@ class ControlLoopHandler:
             return response
 
         # No immediate response - save state and raise for exit-and-resume
+        self.last_pending_request = request
         if self.storage:
             self._store_pending(request, deliveries)
 
@@ -402,7 +408,11 @@ class ControlLoopHandler:
         # Async-only paths need a short wait so the loop can make progress. Host/CLI
         # channels block on stdin in a thread until the user submits — that may take
         # minutes; a fixed short timeout incorrectly fails interactive sessions.
-        timeout = None if has_sync_channel else self.immediate_response_timeout
+        timeout = (
+            None
+            if has_sync_channel and self.wait_for_human_in_place
+            else self.immediate_response_timeout
+        )
 
         # Create tasks for each channel's receive iterator
         receive_tasks: list[tuple[ControlChannel, asyncio.Task[Optional[ControlResponse]]]] = []

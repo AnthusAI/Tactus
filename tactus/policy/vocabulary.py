@@ -17,6 +17,7 @@ POLICY_NAMESPACE = "Tactus"
 TOOL_ACTION_GROUP = "Tool"
 MCP_TOOL_ACTION_GROUP = "McpTool"
 MODEL_ACTION_GROUP = "Model"
+DECISION_ACTION_GROUP = "Decision"
 PROCEDURE_ACTION_GROUP = "Procedure"
 HUMAN_ACTION_GROUP = "Human"
 FILE_ACTION_GROUP = "File"
@@ -32,6 +33,7 @@ RESERVED_ACTION_GROUPS = (
     TOOL_ACTION_GROUP,
     MCP_TOOL_ACTION_GROUP,
     MODEL_ACTION_GROUP,
+    DECISION_ACTION_GROUP,
     PROCEDURE_ACTION_GROUP,
     HUMAN_ACTION_GROUP,
     FILE_ACTION_GROUP,
@@ -151,7 +153,16 @@ class NumberPolicyFieldType(PolicyFieldType):
     def policy_value_for(self, value: Any) -> Any:
         if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
             raise ToolInputDoesNotMatchDeclaration(f"expected a number, got {value!r}")
-        return Decimal(str(value)).quantize(CEDAR_DECIMAL_PLACES, rounding=ROUND_HALF_EVEN)
+        exact_value = Decimal(str(value))
+        if not exact_value.is_finite():
+            raise ToolInputDoesNotMatchDeclaration(f"expected a finite number, got {value!r}")
+        policy_value = exact_value.quantize(CEDAR_DECIMAL_PLACES, rounding=ROUND_HALF_EVEN)
+        if policy_value != exact_value:
+            raise ToolInputDoesNotMatchDeclaration(
+                f"number {value!r} has more than 4 decimal places, so the policy engine "
+                "cannot compare it exactly; round it before calling the tool"
+            )
+        return policy_value
 
     def policy_value_when_absent(self) -> Any:
         return Decimal("0").quantize(CEDAR_DECIMAL_PLACES)

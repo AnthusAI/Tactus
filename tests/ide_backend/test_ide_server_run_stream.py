@@ -713,7 +713,7 @@ def test_run_stream_sandbox_openai_key(monkeypatch, tmp_path):
         lambda key, default=None: "key" if key == "OPENAI_API_KEY" else default,
     )
 
-    app = ide_server.create_app(initial_workspace=str(workspace))
+    app = ide_server.create_app(initial_workspace=str(workspace), auth_token="test-launch-token")
     client = app.test_client()
 
     response = client.get("/api/run/stream", query_string={"path": "demo.tac"})

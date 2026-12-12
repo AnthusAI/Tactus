@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "13f0dfbd-3135-4790-8f17-de4bd7e11e95",
+  "issue_id": "tcts-273ceb53-6f2b-430e-8311-1176ef7106d8",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-11T22:12:42.868Z",
+  "actor_id": "unknown",
+  "payload": {
+    "comment_id": "b35b2606-2c41-4897-93cb-39add86e032b",
+    "comment_author": "unknown",
+    "agent": {
+      "platform": "claude_code",
+      "model": "Claude Fable 5.2",
+      "name": "Cloud thread"
+    }
+  }
+}

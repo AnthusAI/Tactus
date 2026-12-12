@@ -6,8 +6,13 @@ canonical, current syntax (including the Model primitive call pattern), see:
 - `docs/model-primitive.md`
 - `llms.txt`
 
-To run a procedure as an AWS Lambda durable function, see
-[Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
+To resume a run from the command line and for the replay rule, see
+[Resuming a run](RESUMING_RUNS.md).
+
+To choose where a procedure runs, see [Choosing a host and a durability model](CHOOSING_A_HOST.md).
+On AWS the supported host is Amazon Bedrock AgentCore: see
+[Running a Procedure on Amazon Bedrock AgentCore](AGENTCORE.md). For a single run that pauses for
+days, see [Running a Procedure as an AWS Lambda Durable Function](DURABLE_LAMBDA.md).
 
 ## Overview
 
@@ -466,6 +471,10 @@ Position 2: escalation_approval       → Skip, return cached true
 Position 3: handle_escalation         → Skip, return cached {resolution: "..."}
 Position 4: (end)                     → Procedure complete
 ```
+
+### What a resume checks
+
+Each checkpoint file is signed with an operator key kept outside the project, and the policy history is a signed hash chain. A file edited outside Tactus is refused with an error naming the file; `--accept-unverified-state` loads it anyway and logs a warning. See [Upgrading](UPGRADING.md#saved-run-files-are-signed).
 
 ### Position-Based Checkpointing
 

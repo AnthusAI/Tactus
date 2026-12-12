@@ -68,6 +68,12 @@ examples:
   - 72-mocking-conditional.tac
   - 73-biblicus-text-redact.tac
 
+  # Decision models
+  - 74-decision-triage.tac
+  - 75-decision-guards-an-action.tac
+  - 76-decision-run-time-questions.tac
+  - 77-decision-across-a-pause.tac
+
   # Reactive procedures
   - 86-reactive-refund-desk.tac
 

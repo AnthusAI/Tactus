@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "event_id": "8e242bca-c3c6-47f0-9bdd-ff464415328c",
+  "issue_id": "tcts-3685bebf-1e31-47cd-bd5d-7e90327281a7",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-11T13:47:02.427Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Images in evidence and question.box",
+    "description": "Second release. An image value usable anywhere in evidence (typesafe assets with its opt-in header, openai input_image parts) and `question.box` on providers that answer it.",
+    "issue_type": "story",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-77510adf-dfc8-4ae2-9552-321584ee18dd",
+    "labels": [],
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-fable-5-2",
+      "name": "Claude"
+    }
+  }
+}
