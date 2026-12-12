@@ -31,6 +31,9 @@ def _split_provider_model(model: str) -> tuple[str, str]:
     return provider, model_id
 
 
+DEFAULT_BROKERED_MAX_TOKENS = 4000
+
+
 class BrokeredLM(dspy.BaseLM):
     """
     A DSPy-compatible LM that delegates completion calls to the broker.
@@ -59,7 +62,7 @@ class BrokeredLM(dspy.BaseLM):
             model=model,
             model_type=model_type,
             temperature=temperature,
-            max_tokens=max_tokens if max_tokens is not None else 1000,
+            max_tokens=max_tokens if max_tokens is not None else DEFAULT_BROKERED_MAX_TOKENS,
             cache=False,
             **kwargs,
         )
