@@ -126,6 +126,7 @@ class BrokeredLM(dspy.BaseLM):
         if send_stream is not None:
             chunks: list[ModelResponseStream] = []
             tool_calls_data = None
+            streamed_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
             async for event in self._client.llm_chat(
                 provider="openai",
                 model=model_id,
@@ -156,6 +157,7 @@ class BrokeredLM(dspy.BaseLM):
                     # Capture tool calls from done event
                     data = event.get("data") or {}
                     tool_calls_data = data.get("tool_calls")
+                    streamed_usage = data.get("usage") or streamed_usage
                     logger.debug(
                         f"[BROKER_LM] Stream complete with {len(tool_calls_data) if tool_calls_data else 0} tool calls"
                     )
@@ -200,7 +202,7 @@ class BrokeredLM(dspy.BaseLM):
                         "message": message_data,
                     }
                 ],
-                usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                usage=streamed_usage,
             )
 
         # Non-streaming path

@@ -78,6 +78,8 @@ export const EventRenderer: React.FC<EventRendererProps> = ({ event, isAlternate
       return <ContainerStatusEventComponent event={event as any} isAlternate={isAlternate} />;
     case 'hitl.request':
       return <HITLEventComponent event={event} isAlternate={isAlternate} onRespond={onHITLRespond} />;
+    case 'agent_lifecycle' as any:
+      return null;
     case 'hitl.cancel':
       // Cancel events are informational only - the UI clears the pending request
       return (
