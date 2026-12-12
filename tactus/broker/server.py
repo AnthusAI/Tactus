@@ -161,6 +161,8 @@ class OpenAIChatBackend:
             )
 
         kwargs: dict[str, Any] = {"model": model, "messages": messages, "stream": stream}
+        if stream:
+            kwargs["stream_options"] = {"include_usage": True}
         if temperature is not None:
             kwargs["temperature"] = temperature
         if max_tokens is not None:
@@ -262,7 +264,8 @@ async def _one_chunk_stream(completion: Any):
                     tool_calls=tool_call_deltas or None,
                 )
             )
-        ]
+        ],
+        usage=getattr(completion, "usage", None),
     )
 
 
@@ -913,7 +916,10 @@ class _BaseBrokerServer:
 
                 accumulated_text = ""
                 tool_calls_accumulator: list[dict[str, Any]] = []
+                streamed_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
                 async for chunk in stream_iterator:
+                    if getattr(chunk, "usage", None):
+                        streamed_usage = _usage_from_completion(chunk)
                     try:
                         delta = chunk.choices[0].delta
                         delta_text = getattr(delta, "content", None)
@@ -977,11 +983,7 @@ class _BaseBrokerServer:
                 )
                 done_data = {
                     "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
+                    "usage": streamed_usage,
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
@@ -1315,7 +1317,10 @@ class _BaseBrokerServer:
 
                 accumulated_text = ""
                 tool_calls_accumulator: list[dict[str, Any]] = []
+                streamed_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
                 async for chunk in stream_iterator:
+                    if getattr(chunk, "usage", None):
+                        streamed_usage = _usage_from_completion(chunk)
                     try:
                         delta = chunk.choices[0].delta
                         delta_text = getattr(delta, "content", None)
@@ -1379,11 +1384,7 @@ class _BaseBrokerServer:
                 )
                 done_data = {
                     "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
+                    "usage": streamed_usage,
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
@@ -2090,7 +2091,10 @@ class BrokerServer(_BaseBrokerServer):
 
                 accumulated_text = ""
                 tool_calls_accumulator: list[dict[str, Any]] = []
+                streamed_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
                 async for chunk in stream_iterator:
+                    if getattr(chunk, "usage", None):
+                        streamed_usage = _usage_from_completion(chunk)
                     try:
                         delta = chunk.choices[0].delta
                         delta_text = getattr(delta, "content", None)
@@ -2153,11 +2157,7 @@ class BrokerServer(_BaseBrokerServer):
                 )
                 done_data = {
                     "text": accumulated_text,
-                    "usage": {
-                        "prompt_tokens": 0,
-                        "completion_tokens": 0,
-                        "total_tokens": 0,
-                    },
+                    "usage": streamed_usage,
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
