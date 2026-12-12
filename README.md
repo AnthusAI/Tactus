@@ -1069,7 +1069,7 @@ aws_default_region: us-east-1
 
 # Optional defaults
 default_provider: openai
-default_model: gpt-4o
+default_model: gpt-6-luna
 ```
 
 ### DSPy Integration
