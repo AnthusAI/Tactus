@@ -22,10 +22,22 @@
         "model": "Claude Fable 5.2",
         "name": "Cloud thread"
       }
+    },
+    {
+      "id": "bb3a0911-2c47-4585-9b09-eb72a51a8762",
+      "author": "unknown",
+      "text": "Run on real AWS on 12 December 2026 (us-east-2, deployer role, code from PR 187): a background run was ACCEPTED at 15:04:46 UTC, answered RUNNING to seven status queries five minutes apart, and ended COMPLETED after 2,256 s (37.6 min) with 80 saved steps. Scratch runtime, memory, log group and bucket deleted. Limits of the proof: the status queries are requests and may have kept the session from idling out, so a run with no queries until the end is still needed. Also seen: the procedure's Log.info lines did not reach CloudWatch. Still open here: recorded outcome naming the service limit, acceptance suite entry. docs/AGENTCORE.md updated with the result.",
+      "created_at": "2026-12-12T15:49:16.659491Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
     }
   ],
   "created_at": "2026-12-11T21:33:48.734650Z",
-  "updated_at": "2026-12-11T22:14:57.305558Z",
+  "updated_at": "2026-12-12T15:49:16.670956Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
