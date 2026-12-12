@@ -363,20 +363,39 @@ class ToolHandle:
                 return asyncio.run(self.implementation_function(args))
 
     def _lua_table_to_dict(self, lua_table: Any) -> Any:
-        """Convert a Lua table to Python dict recursively."""
+        """
+        Convert a Lua table to a Python dict, converting nested tables recursively.
+
+        The outer table always becomes a dict, because it holds the tool's named
+        arguments. Nested tables become plain Python data: a table whose keys are
+        exactly 1..n becomes a list (so an array a procedure got from an agent's
+        structured output reaches the tool as a list again), an empty nested table
+        becomes an empty list, and any other table becomes a dict.
+        """
         if lua_table is None:
             return {}
 
         if not hasattr(lua_table, "items"):
             return lua_table
 
-        result = {}
-        for key, value in lua_table.items():
-            if hasattr(value, "items"):
-                result[key] = self._lua_table_to_dict(value)
-            else:
-                result[key] = value
-        return result
+        return {key: self._lua_value_to_python(value) for key, value in list(lua_table.items())}
+
+    def _lua_value_to_python(self, value: Any) -> Any:
+        """Convert a nested Lua value to plain Python data (sequence tables become lists)."""
+        if not hasattr(value, "items"):
+            return value
+
+        if isinstance(value, dict):
+            return {key: self._lua_value_to_python(element) for key, element in value.items()}
+
+        entries = list(value.items())
+        keys = [key for key, _ in entries]
+        is_sequence = all(isinstance(key, int) and not isinstance(key, bool) for key in keys)
+        if is_sequence and sorted(keys) == list(range(1, len(keys) + 1)):
+            by_index = dict(entries)
+            return [self._lua_value_to_python(by_index[index]) for index in range(1, len(keys) + 1)]
+
+        return {key: self._lua_value_to_python(element) for key, element in entries}
 
     def _run_async_in_thread(self, args: dict[str, Any]) -> Any:
         import threading
