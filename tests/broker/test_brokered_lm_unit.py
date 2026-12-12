@@ -96,3 +96,20 @@ async def test_brokered_lm_streaming_sends_model_response_stream_chunks():
     chunks = [i for i in send_stream.items if isinstance(i, ModelResponseStream)]
     assert "".join(c.choices[0].delta.content for c in chunks) == "hello"
     assert resp.choices[0].message.content == "hello"
+
+
+def test_host_prices_a_call_in_the_cost_it_sends_to_the_sandbox():
+    from tactus.broker.server import _host_priced_cost_of_usage
+
+    cost = _host_priced_cost_of_usage(
+        "gpt-4o", {"prompt_tokens": 1000, "completion_tokens": 1000, "total_tokens": 2000}
+    )
+
+    assert cost is not None and cost > 0
+
+
+def test_host_sends_no_cost_when_it_cannot_price_the_model():
+    from tactus.broker.server import _host_priced_cost_of_usage
+
+    assert _host_priced_cost_of_usage("no-such-model-anywhere", {"prompt_tokens": 5}) is None
+    assert _host_priced_cost_of_usage(None, {"prompt_tokens": 5}) is None
