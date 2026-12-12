@@ -63,12 +63,30 @@ def procedure_identifier_for_session(procedure_name: str, runtime_session_id: st
     return f"{procedure_name}-{runtime_session_id}"
 
 
-def build_storage_backend(memory_id: Optional[str], region_name: Optional[str]) -> Any:
+def build_storage_backend(
+    memory_id: Optional[str],
+    region_name: Optional[str],
+    tenant_scope: Optional[str] = None,
+    require_tenant_scope: bool = False,
+) -> Any:
     if memory_id is None:
         return MemoryStorage()
     from tactus.adapters.agentcore.memory_storage import AgentCoreMemoryStorage
 
-    return AgentCoreMemoryStorage(memory_id, region_name=region_name)
+    return AgentCoreMemoryStorage(
+        memory_id,
+        region_name=region_name,
+        tenant_scope=tenant_scope,
+        require_tenant_scope=require_tenant_scope,
+    )
+
+
+def tenant_scope_from_session_identifier(runtime_session_id: str, delimiter: str) -> Optional[str]:
+    """The part of a runtime session id before the operator's delimiter, if it has one."""
+    scope, found_delimiter, remainder = runtime_session_id.partition(delimiter)
+    if not found_delimiter or not scope or not remainder:
+        return None
+    return scope
 
 
 def record_resume_events(
@@ -112,7 +130,13 @@ class ProcedureInvocationHandler:
         human_request_notifiers: Optional[List[HumanRequestNotifier]] = None,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
         clock_input_name: Optional[str] = None,
+        tenant_scope: Optional[str] = None,
+        tenant_scope_session_delimiter: Optional[str] = None,
+        require_tenant_scope: bool = False,
     ):
+        self._tenant_scope = tenant_scope
+        self._tenant_scope_session_delimiter = tenant_scope_session_delimiter
+        self._require_tenant_scope = require_tenant_scope
         self._procedure_path = procedure_path
         self._source = procedure_path.read_text()
         self._procedure_name = procedure_path.stem
@@ -132,8 +156,18 @@ class ProcedureInvocationHandler:
 
     def _storage_for(self, runtime_session_id: str) -> Any:
         if runtime_session_id not in self._storage_backend_by_session:
+            scope = self._tenant_scope
+            if scope is None and self._tenant_scope_session_delimiter:
+                scope = tenant_scope_from_session_identifier(
+                    runtime_session_id, self._tenant_scope_session_delimiter
+                )
+                if scope is None and self._memory_id is not None:
+                    raise ValueError(
+                        "the runtime session id does not start with a tenant scope and the "
+                        "configured delimiter"
+                    )
             self._storage_backend_by_session[runtime_session_id] = build_storage_backend(
-                self._memory_id, self._region_name
+                self._memory_id, self._region_name, scope, self._require_tenant_scope
             )
         return self._storage_backend_by_session[runtime_session_id]
 

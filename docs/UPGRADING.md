@@ -2,6 +2,35 @@
 
 Changes that can break a procedure that worked before, newest first. Each entry says what changed, how to tell if it affects you, and what to do.
 
+## The Docker sandbox container has no network by default
+
+**Before:** the container ran on Docker's default bridge network. It could reach the internet, your local network, services on the host through `host.docker.internal`, and other containers.
+
+**Now:** `sandbox.network_mode` defaults to `broker_only`. The container runs with `--network none` and talks to the host broker over standard input and output, so model calls and brokered tools work as before. `broker_transport` is treated as `stdio` in this mode, and `tls` is refused. No `host.docker.internal` alias is added.
+
+**Are you affected?** Yes, if code inside the container needs the network itself, such as a procedure that fetches web pages or calls an HTTP API from the container, or a setup that relies on `broker_transport: tcp` or `tls`.
+
+**What to do.** Set the operator-only setting `sandbox.network_mode: bridge` in `~/.tactus/config.yml` (or pass `--sandbox-network bridge`). Each run then gets its own private Docker network, `tactus-sandbox-<execution id>`, with traffic between containers disabled, removed when the run ends. `host_declared` is accepted for future destination allow-lists and behaves like `bridge` for now. Procedure-supplied files cannot set it. See [SANDBOXING.md](SANDBOXING.md).
+
+## Saved run files are signed
+
+Checkpoint files and policy history files are signed with a key that lives outside the project, in `~/.tactus/integrity.key` (created with mode 0600 on first use; set `TACTUS_INTEGRITY_KEY_FILE` to use another file). A file that does not match its signature, for example a recorded answer edited by hand or a line deleted from a policy history, is refused with an error that names the file and `--accept-unverified-state`. That flag loads the file anyway and logs a warning.
+
+Files written by an older version have no signature. They load with a warning and are signed the next time they are saved. A host with no writable home folder and no `TACTUS_INTEGRITY_KEY_FILE` (a Lambda function, an AgentCore runtime) runs without signing and logs one warning. Moving saved state to a machine with a different key makes it fail the check; copy the key file along with it.
+
+## Programs and Python functions without a policy: a warning now, a denial later
+
+**Before:** with a policy, a `cli.` or `plugin.` tool runs only if the operator's policy permits it. With no policy at all, nothing asked, so these tools ran.
+
+**Now (this release warns):** a run with no policy still runs them, but logs one warning per run that lists the `cli.` and `plugin.` tools in use and says how to permit them. **A later release will deny them** unless an operator policy permits them, the same as runs that have a policy.
+
+**Are you affected?** Yes, if a procedure declares `Tool { use = "cli.<program>" }` or `Tool { use = "plugin.<module>.<function>" }` and you run it without `--policy` or an operator policy in your configuration.
+
+**What to do.** Write an operator policy that permits each tool by name (see [POLICY.md](POLICY.md#programs-and-python-functions-need-the-operators-permit)). To get the future behavior today, run with `--require-command-permit`, set `procedure_access.require_command_permit: true` in `~/.tactus/config.yml`, or set `TACTUS_REQUIRE_COMMAND_PERMIT=1`. Runs that already have a policy behave exactly as before.
+
+## The Docker sandbox broker listens on loopback or the docker bridge, and decides policy
+
+`sandbox.broker_bind_host` used to default to `0.0.0.0`. It now defaults to `127.0.0.1` on macOS and Windows and to the docker bridge gateway on Linux. If you set it yourself, nothing changes. If your containers reach the broker through another address, set `sandbox.broker_bind_host` to it. Code that spoke to the broker directly now needs a policy ticket for model, tool and MCP calls when the host decides policy (see [SANDBOXING.md](SANDBOXING.md)); the bundled runtime does this for you.
 ## Declared inputs and outputs are enforced
 
 **Before:** `tactus run --param` accepted any text for any field (a bad enum, `count=abc` for an integer, an unknown name), an output that did not match `output` printed an error and the run still exited 0 with "completed successfully", direct tool calls skipped the tool's `input` check, and `Mocks { tool = { returns = ... } }` was ignored for direct calls to a Lua tool.

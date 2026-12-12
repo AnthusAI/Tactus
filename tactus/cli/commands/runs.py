@@ -76,7 +76,12 @@ def list_saved_runs(
         table.add_row(
             run.run_id,
             Path(run.file_path).name,
-            f"[{style}]{run.status}[/{style}]",
+            f"[{style}]{run.status}[/{style}]"
+            + (
+                f"\nwaiting: {run.waiting_request.get('message')}"
+                if run.status == "PAUSED" and run.waiting_request
+                else ""
+            ),
             run.start_time.strftime("%Y-%m-%d %H:%M"),
             json.dumps(run.inputs, default=str) if run.inputs else "-",
             str(len(run.execution_log)),
@@ -88,11 +93,63 @@ def list_saved_runs(
     )
 
 
+def parse_answer_for_request(request_type: str, answer_text: str) -> Any:
+    """Turn the text given to --answer into the value the waiting Human request expects."""
+    lowered = answer_text.strip().lower()
+    if request_type == "approval":
+        if lowered in {"yes", "y", "true", "1", "approve", "approved"}:
+            return True
+        if lowered in {"no", "n", "false", "0", "reject", "rejected", "deny"}:
+            return False
+        raise ValueError("an approval request is answered with yes or no")
+    try:
+        return json.loads(answer_text)
+    except json.JSONDecodeError:
+        return answer_text
+
+
+def record_answer_for_waiting_request(
+    storage_backend: Any, saved_run: Any, answer_text: str
+) -> dict[str, Any]:
+    """Store the answer so the resumed run finds it instead of asking again."""
+    from tactus.adapters.control_loop import ControlLoopHandler
+    from tactus.protocols.control import ControlResponse
+
+    waiting_request = saved_run.waiting_request
+    if saved_run.status == STATUS_COMPLETED or not waiting_request:
+        raise ValueError(f"Run {saved_run.run_id} is not waiting on a Human request.")
+    answer_value = parse_answer_for_request(str(waiting_request.get("request_type")), answer_text)
+    response = ControlResponse(
+        request_id=waiting_request["request_id"],
+        value=answer_value,
+        channel_id="resume",
+        responder_id="tactus-resume",
+    )
+    procedure_id = saved_run.procedure_id or ""
+    state = storage_backend.get_state(procedure_id) or {}
+    key = f"{ControlLoopHandler.PENDING_KEY_PREFIX}{waiting_request['request_id']}"
+    state[key] = {
+        "request": dict(waiting_request),
+        "response": response.model_dump(mode="json"),
+        "responded_at": response.responded_at.isoformat(),
+    }
+    storage_backend.set_state(procedure_id, state)
+    return waiting_request
+
+
 def resume_saved_run(
     context: typer.Context,
     run_id: str = typer.Argument(..., help="Run id (or its unique beginning) from `tactus runs`"),
     storage_path: Optional[Path] = typer.Option(
         None, "--storage-path", help="Directory the runs were saved in (default: .tac/storage)"
+    ),
+    answer: Optional[str] = typer.Option(
+        None,
+        "--answer",
+        help=(
+            "Answer for the Human request the run is waiting on (yes/no for an approval, "
+            "text or JSON otherwise); the run then continues without asking again."
+        ),
     ),
 ):
     """Resume an unfinished run: same file, same inputs, finished steps replayed.
@@ -129,6 +186,14 @@ def resume_saved_run(
             f"{latest_run.run_id} of the same file started after it and replaced its saved steps."
         )
         raise typer.Exit(1)
+
+    if answer is not None:
+        try:
+            answered_request = record_answer_for_waiting_request(storage_backend, saved_run, answer)
+        except ValueError as answer_error:
+            console.print(f"[red]Error:[/red] {answer_error}")
+            raise typer.Exit(1)
+        console.print(f"Recorded the answer to: {answered_request['message']}")
 
     procedure_file = Path(saved_run.file_path)
     if not procedure_file.exists():

@@ -10,6 +10,11 @@ invocation starts with fresh checkpoints (see docs/REACTIVE_AGENTS.md). In that 
 fills the procedure input named by TACTUS_CLOCK_INPUT_NAME (default now_epoch) with the current time
 in seconds when the invocation does not carry one; set it to an empty string to turn that off. The HTTP contract is the runtime's own: POST /invocations and GET /ping.
 
+Set TACTUS_TENANT_SCOPE to a fixed tenant for this runtime, or TACTUS_TENANT_SCOPE_SESSION_DELIMITER
+to take the tenant from the part of the runtime session id before that delimiter (use this only
+when the operator's front door builds session ids from the authenticated tenant). Set
+TACTUS_REQUIRE_TENANT_SCOPE=1 to refuse to start without a scope source.
+
 Set TACTUS_OPERATOR_POLICY_PATH to a Dogwood policy file in the package (`package
 --operator-policy` does this) to give every run an operator policy.
 
@@ -34,6 +39,10 @@ from tactus.adapters.agentcore.child_waits import (
     ParentNotifier,
 )
 from tactus.adapters.agentcore.resume_scheduler import EventBridgeResumeScheduler
+from tactus.adapters.tenant_scope import (
+    TENANT_SCOPE_ENVIRONMENT_VARIABLE,
+    tenant_scope_is_required,
+)
 
 PROCEDURE_PATH_ENVIRONMENT_VARIABLE = "TACTUS_PROCEDURE_PATH"
 MEMORY_ID_ENVIRONMENT_VARIABLE = "TACTUS_AGENTCORE_MEMORY_ID"
@@ -44,6 +53,7 @@ SHORT_RUN_SESSION_ENVIRONMENT_VARIABLE = "TACTUS_SHORT_RUN_SESSION"
 SAVED_HISTORY_LIMIT_ENVIRONMENT_VARIABLE = "TACTUS_SAVED_HISTORY_MESSAGE_LIMIT"
 CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
 DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
+TENANT_SCOPE_SESSION_DELIMITER_ENVIRONMENT_VARIABLE = "TACTUS_TENANT_SCOPE_SESSION_DELIMITER"
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +95,27 @@ def build_runtime_app(
     saved_history_message_limit: int = 100,
     environment: Optional[Mapping[str, str]] = None,
     clock_input_name: Optional[str] = None,
+    tenant_scope: Optional[str] = None,
+    tenant_scope_session_delimiter: Optional[str] = None,
+    require_tenant_scope: bool = False,
 ) -> BedrockAgentCoreApp:
-    handler_options: dict = {"memory_id": memory_id, "region_name": region_name}
+    if (
+        memory_id
+        and require_tenant_scope
+        and not tenant_scope
+        and not tenant_scope_session_delimiter
+    ):
+        raise RuntimeAppConfigurationError(
+            f"A tenant scope is required: set {TENANT_SCOPE_ENVIRONMENT_VARIABLE} or "
+            f"{TENANT_SCOPE_SESSION_DELIMITER_ENVIRONMENT_VARIABLE}."
+        )
+    handler_options: dict = {
+        "memory_id": memory_id,
+        "region_name": region_name,
+        "tenant_scope": tenant_scope,
+        "tenant_scope_session_delimiter": tenant_scope_session_delimiter,
+        "require_tenant_scope": require_tenant_scope,
+    }
     if short_run_session:
         handler_options["runtime_options"] = {
             "short_run_session": True,
@@ -155,6 +184,12 @@ def build_runtime_app_from_environment(environment: Optional[Mapping[str, str]] 
         environment=environment,
         clock_input_name=environment.get(CLOCK_INPUT_ENVIRONMENT_VARIABLE, DEFAULT_CLOCK_INPUT_NAME)
         or None,
+        tenant_scope=environment.get(TENANT_SCOPE_ENVIRONMENT_VARIABLE) or None,
+        tenant_scope_session_delimiter=environment.get(
+            TENANT_SCOPE_SESSION_DELIMITER_ENVIRONMENT_VARIABLE
+        )
+        or None,
+        require_tenant_scope=tenant_scope_is_required(environment=environment),
     )
 
 

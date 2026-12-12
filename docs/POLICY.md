@@ -356,7 +356,7 @@ The operator allows one by naming it, or allows a whole group:
 permit (principal, action == Tactus::Action::"convert_pdf", resource);
 ```
 
-A procedure with no policy at all runs these tools as before.
+A procedure with no policy at all still runs these tools for now, with one warning per run that lists them. A later release will deny them without an operator permit; `tactus run --require-command-permit`, `procedure_access.require_command_permit: true` in the user configuration, or `TACTUS_REQUIRE_COMMAND_PERMIT=1` turns that on today. See [UPGRADING.md](UPGRADING.md).
 
 An operator policy that begins with the baseline `permit (principal, action, resource);` permits every action, and that includes every `cli.` and `plugin.` tool the procedure declares, which means any program the procedure names. If you run procedures you did not write, do not start the operator policy with the baseline permit: use an allow-list (see [Two ways to write an operator policy](#two-ways-to-write-an-operator-policy)), or add a rule that forbids the `"Command"` and `"PythonFunction"` groups and then permit the tools you have read.
 
@@ -522,6 +522,8 @@ Policy warning: author: send_email was recorded as allow but the policy now says
 ```
 
 Decisions already made are not undone. The new rules apply from the point of resuming.
+
+A paused run also refuses to resume when the saved files were changed outside Tactus. The policy history file is signed as a hash chain, with the head kept beside it, so deleting, editing or reordering lines (for example to reset a rate limit's count) is refused with an error that names the file and `--accept-unverified-state`. The signing key lives outside the project (`~/.tactus/integrity.key`, or the file named by `TACTUS_INTEGRITY_KEY_FILE`). History written by an older version loads with a warning and is signed from the next event on. See [Upgrading](UPGRADING.md#a-resumed-run-is-checked-against-its-source-inputs-and-saved-files).
 
 ### Storage backends
 

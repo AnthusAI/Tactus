@@ -142,7 +142,8 @@ def load_tactus_config():
     Loads (lowest to highest precedence):
     - system config (e.g. /etc/tactus/config.yml)
     - user config (e.g. ~/.tactus/config.yml)
-    - project config (./.tactus/config.yml)
+    - project config (./.tactus/config.yml), limited to harmless model settings
+      unless the operator trusts procedure configuration
 
     Environment variables always win over config files (we only set vars that don't already exist).
 
@@ -154,23 +155,31 @@ def load_tactus_config():
 
         config_mgr = ConfigManager()
 
-        configs = []
-        for system_path in config_mgr._get_system_config_paths():
-            if system_path.exists():
-                cfg = config_mgr._load_yaml_file(system_path)
-                if cfg:
-                    configs.append(cfg)
+        from tactus.core import procedure_config_trust
 
-        for user_path in config_mgr._get_user_config_paths():
-            if user_path.exists():
-                cfg = config_mgr._load_yaml_file(user_path)
+        configs = []
+        for operator_path in (
+            config_mgr._get_system_config_paths() + config_mgr._get_user_config_paths()
+        ):
+            if operator_path.exists():
+                cfg = config_mgr._load_yaml_file(operator_path)
                 if cfg:
                     configs.append(cfg)
+        trusted = procedure_config_trust.procedure_config_is_trusted(configs)
 
         project_path = Path.cwd() / ".tactus" / "config.yml"
         if project_path.exists():
             cfg = config_mgr._load_yaml_file(project_path)
             if cfg:
+                if not trusted:
+                    exportable = (
+                        procedure_config_trust.ENVIRONMENT_EXPORT_KEYS_FROM_PROCEDURE_CONFIG
+                    )
+                    ignored = [str(name) for name in cfg if name not in exportable]
+                    procedure_config_trust.record_ignored_procedure_settings(
+                        str(project_path), ignored
+                    )
+                    cfg = {name: value for name, value in cfg.items() if name in exportable}
                 configs.append(cfg)
 
         merged = config_mgr._merge_configs(configs) if configs else {}
@@ -601,6 +610,39 @@ def _print_available_tasks(
     )
 
 
+PAUSED_FOR_HUMAN_EXIT_CODE = 75
+
+
+def _exit_paused_for_human(
+    console: Console,
+    *,
+    control_handler: Any,
+    command_line_run: Any,
+    pending_message_id: str | None,
+) -> None:
+    """Print which request is waiting and how to answer it, then exit with code 75."""
+    pending_request = getattr(control_handler, "last_pending_request", None)
+    run_label = command_line_run.run_id if command_line_run is not None else "<run id>"
+    request_label = pending_message_id or "a Human request"
+    if pending_request is not None:
+        if command_line_run is not None:
+            command_line_run.note_waiting_request(pending_request)
+        request_type = getattr(pending_request.request_type, "value", pending_request.request_type)
+        request_label = (
+            f"{request_type} request {pending_request.request_id} ({pending_request.message!r})"
+        )
+    console.print(
+        f"Paused: waiting for a human answer to {request_label}. Run id: {run_label}. "
+        f"Answer and continue with: tactus resume {run_label} --answer <value>  "
+        f"(or tactus resume {run_label} on a terminal, or tactus resume {run_label} "
+        f"--wait-for-human and answer it with tactus control). Exit code "
+        f"{PAUSED_FOR_HUMAN_EXIT_CODE} means paused, not failed.",
+        highlight=False,
+        markup=False,
+    )
+    raise typer.Exit(PAUSED_FOR_HUMAN_EXIT_CODE)
+
+
 def _print_waiting_for_human(console: Console, *, pending_message_id: str | None) -> None:
     console.print("\n[yellow]Procedure paused - waiting for human response[/yellow]")
     if pending_message_id:
@@ -809,6 +851,14 @@ def run(
         "--no-sandbox",
         help="Run without isolation (security risk).",
     ),
+    trust_procedure_config: bool = typer.Option(
+        False,
+        "--trust-procedure-config",
+        help=(
+            "Accept every setting from configuration files that ship with the procedure "
+            "(sidecar, project .tactus/config.yml). By default only model settings are used."
+        ),
+    ),
     sandbox_broker: str = typer.Option(
         "tcp",
         "--sandbox-broker",
@@ -849,12 +899,40 @@ def run(
             "more variables. Applies to runs without the Docker sandbox."
         ),
     ),
+    require_command_permit: bool = typer.Option(
+        False,
+        "--require-command-permit",
+        help=(
+            "Deny tools that run programs (cli.) or Python functions (plugin.) unless an "
+            "operator policy permits them. Without this switch, a run with no policy allows "
+            "them and warns. Also settable as procedure_access.require_command_permit in the "
+            "user configuration."
+        ),
+    ),
     accept_changed_policy: bool = typer.Option(
         False,
         "--accept-changed-policy",
         help=(
             "Resume a paused run even though its author or operator policy changed "
             "while it was paused."
+        ),
+    ),
+    accept_unverified_state: bool = typer.Option(
+        False,
+        "--accept-unverified-state",
+        help=(
+            "Load saved checkpoint or policy history files whose signature does not match "
+            "(they were edited outside Tactus or signed under another integrity key)."
+        ),
+    ),
+    wait_for_human: Optional[bool] = typer.Option(
+        None,
+        "--wait-for-human/--no-wait-for-human",
+        help=(
+            "Where a Human request is answered. --wait-for-human waits inside this process "
+            "(default on an interactive terminal); --no-wait-for-human pauses the run, saves "
+            "it and exits with code 75 (default when there is no terminal: CI, cron, pipes). "
+            "Config key: wait_for_human."
         ),
     ),
     reactive: bool = typer.Option(
@@ -934,6 +1012,7 @@ def run(
     no_deps = _coerce_bool(no_deps)
     sandbox = _coerce_bool(sandbox)
     no_sandbox = _coerce_bool(no_sandbox)
+    trust_procedure_config = _coerce_bool(trust_procedure_config)
 
     setup_logging(verbose=verbose, log_level=log_level, log_format=log_format, debug=debug)
     import warnings
@@ -1054,8 +1133,15 @@ def run(
     # Load configuration cascade
     from tactus.core.config_manager import ConfigManager
 
+    if trust_procedure_config:
+        from tactus.core.procedure_config_trust import set_command_line_trust_override
+
+        set_command_line_trust_override(True)
     config_manager = ConfigManager()
     merged_config = config_manager.load_cascade(workflow_file)
+    from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
+    emit_ignored_procedure_settings_warning()
     broker_mcp_servers = {}
     if hasattr(config_manager, "load_host_mcp_servers"):
         broker_mcp_servers = config_manager.load_host_mcp_servers()
@@ -1105,23 +1191,10 @@ def run(
             sandbox_config_dict["enabled"] = True
     if sandbox_network is not None:
         sandbox_config_dict["network"] = sandbox_network
+        if sandbox_network != "none" and "network_mode" not in sandbox_config_dict:
+            sandbox_config_dict["network_mode"] = "bridge"
     if sandbox_broker_host is not None:
         sandbox_config_dict["broker_host"] = sandbox_broker_host
-
-    if "dev_mode" not in sandbox_config_dict:
-        repo_root = None
-        try:
-            from tactus import __file__ as tactus_file
-
-            tactus_module_path = Path(tactus_file).resolve()
-            repo_root = tactus_module_path.parent.parent
-            if not ((repo_root / "tactus").is_dir() and (repo_root / "pyproject.toml").exists()):
-                repo_root = None
-        except Exception:
-            repo_root = None
-
-        if repo_root is not None:
-            sandbox_config_dict["dev_mode"] = True
 
     sandbox_config_dict["broker_transport"] = sandbox_broker
     if (
@@ -1216,7 +1289,19 @@ def run(
         logging.getLogger("tactus.dspy.agent").setLevel(logging.WARNING)
 
     # Create runtime
-    procedure_id = session if session else f"cli-{workflow_file.stem}"
+    from tactus.adapters.storage_identifiers import (
+        identifier_from_file_stem,
+        validate_storage_identifier,
+    )
+
+    if session:
+        try:
+            procedure_id = validate_storage_identifier(session, "session id")
+        except ValueError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
+    else:
+        procedure_id = f"cli-{identifier_from_file_stem(workflow_file.stem)}"
 
     from tactus.cli.run_identity import begin_command_line_run
 
@@ -1241,22 +1326,29 @@ def run(
 
     # Setup HITL handler - use new ControlLoopHandler with default channels
     from tactus.adapters.channels import load_default_channels
-    from tactus.adapters.channels.cli import CLIControlChannel
     from tactus.adapters.control_loop import ControlLoopHandler, ControlLoopHITLAdapter
 
-    # Load default channels (CLI if tty, IPC always)
-    # Then add CLI with custom console if not already present
+    from tactus.adapters.channels import should_wait_for_human_in_place
+
+    explicit_wait_for_human = (
+        wait_for_human if isinstance(wait_for_human, bool) else merged_config.get("wait_for_human")
+    )
+    waits_for_human_in_place = should_wait_for_human_in_place(
+        explicit_wait_for_human if isinstance(explicit_wait_for_human, bool) else None
+    )
+
     channels = load_default_channels(
         procedure_id=procedure_id,
         console=console,
         transcript_mode=transcript_mode,
+        include_terminal_channel=waits_for_human_in_place,
     )
 
-    # If CLI channel not already loaded (because not tty), add it with custom console
-    if not any(c.channel_id == "cli" for c in channels):
-        channels.insert(0, CLIControlChannel(console=console, transcript_mode=transcript_mode))
-
-    control_handler = ControlLoopHandler(channels=channels, storage=storage_backend)
+    control_handler = ControlLoopHandler(
+        channels=channels,
+        storage=storage_backend,
+        wait_for_human_in_place=waits_for_human_in_place,
+    )
     hitl_handler = ControlLoopHITLAdapter(control_handler)
 
     from tactus.policy.operator_policy_sources import (
@@ -1296,6 +1388,8 @@ def run(
         operator_policy_source=operator_policy_text,
         operator_policy_source_label=operator_policy_label,
         accept_changed_policy=accept_changed_policy is True,
+        accept_unverified_state=accept_unverified_state is True,
+        require_command_permit=require_command_permit is True,
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),
@@ -1473,6 +1567,16 @@ def run(
                         show_example_when_empty=True,
                     )
                     return
+                if not waits_for_human_in_place and (
+                    isinstance(e, ProcedureWaitingForHuman)
+                    or isinstance(e.__cause__, ProcedureWaitingForHuman)
+                ):
+                    _exit_paused_for_human(
+                        console,
+                        control_handler=control_handler,
+                        command_line_run=command_line_run,
+                        pending_message_id=getattr(e, "pending_message_id", None),
+                    )
                 if isinstance(e, ProcedureWaitingForHuman):
                     # Direct exception
                     _print_waiting_for_human(console, pending_message_id=e.pending_message_id)
@@ -1486,6 +1590,14 @@ def run(
                 else:
                     # Re-raise other exceptions
                     raise
+
+        if result.get("status") == "WAITING_FOR_HUMAN" and not waits_for_human_in_place:
+            _exit_paused_for_human(
+                console,
+                control_handler=control_handler,
+                command_line_run=command_line_run,
+                pending_message_id=result.get("pending_message_id"),
+            )
 
         if result.get("status") == "WAITING_FOR_TIME":
             _print_waiting_for_time(
@@ -2106,8 +2218,11 @@ def test(
         from tactus.core.config_manager import ConfigManager
 
         # Load configuration and export all values as environment variables
+        from tactus.core.procedure_config_trust import emit_ignored_procedure_settings_warning
+
         config_mgr = ConfigManager()
         config = config_mgr.load_cascade(procedure_file)
+        emit_ignored_procedure_settings_warning()
 
         # Export config values as environment variables (matching ConfigManager's env_mappings)
         env_mappings = {
@@ -2714,12 +2829,15 @@ def ide(
         # Start without opening browser
         tactus ide --no-browser
     """
+    import secrets
     import socket
     import subprocess
     import threading
     import time
     import webbrowser
     from tactus.ide import create_app
+
+    launch_token = os.environ.get("TACTUS_IDE_TOKEN") or secrets.token_urlsafe(32)
 
     setup_logging(verbose)
 
@@ -2791,7 +2909,11 @@ def ide(
 
     # Start backend server (which also serves frontend) in thread
     def run_backend():
-        app = create_app(initial_workspace=initial_workspace, frontend_dist_dir=dist_dir)
+        app = create_app(
+            initial_workspace=initial_workspace,
+            frontend_dist_dir=dist_dir,
+            auth_token=launch_token,
+        )
         app.run(host="127.0.0.1", port=backend_port, debug=False, threaded=True, use_reloader=False)
 
     backend_thread = threading.Thread(target=run_backend, daemon=True)
@@ -2802,7 +2924,7 @@ def ide(
     time.sleep(1)
 
     # Open browser
-    ide_url = f"http://localhost:{backend_port}"
+    ide_url = f"http://localhost:{backend_port}/?token={launch_token}"
     if not no_browser:
         console.print(f"\n[cyan]Opening browser to {ide_url}[/cyan]")
         webbrowser.open(ide_url)
@@ -3199,7 +3321,7 @@ def control(
         None,
         "--socket",
         "-s",
-        help="Path to runtime's Unix socket (default: auto-detect from /tmp/tactus-control-*.sock)",
+        help="Path to runtime's Unix socket (default: auto-detect in the private per-user control socket directory)",
     ),
     auto_respond: Optional[str] = typer.Option(
         None, "--respond", "-r", help="Auto-respond with this value (for testing)"
@@ -3216,14 +3338,27 @@ def control(
     control requests from another terminal.
     """
     from tactus.cli.control import main as control_main
-    import glob
+    from tactus.adapters.channels.control_socket_paths import (
+        InsecureControlSocketError,
+        control_socket_directory,
+        discover_control_sockets,
+        legacy_control_sockets,
+    )
 
-    # Auto-detect socket path if not provided
     if socket_path is None:
-        # Look for sockets in /tmp/tactus-control-*.sock
-        socket_files = glob.glob("/tmp/tactus-control-*.sock")
+        try:
+            socket_files = discover_control_sockets()
+        except InsecureControlSocketError as error:
+            console.print(f"[red]✗ {error}[/red]")
+            raise typer.Exit(1)
         if not socket_files:
             console.print("[red]✗ No Tactus runtime sockets found[/red]")
+            if legacy_control_sockets():
+                console.print(
+                    "[yellow]Sockets from an older Tactus version exist in /tmp; they are "
+                    "ignored because that location is shared with other users. Restart the "
+                    f"procedure so it listens in {control_socket_directory()}.[/yellow]"
+                )
             console.print("\n[yellow]Make sure a Tactus procedure is running:[/yellow]")
             console.print("  [dim]tactus run examples/90-hitl-simple.tac[/dim]")
             raise typer.Exit(1)
@@ -3249,7 +3384,10 @@ def control(
 def main():
     """Main entry point for the CLI."""
     from tactus.cli.dotenv_loader import load_dotenv_for_cwd
+    from tactus.core import procedure_config_trust
 
+    if procedure_config_trust.trust_requested_in_arguments(sys.argv[1:]):
+        procedure_config_trust.set_command_line_trust_override(True)
     load_dotenv_for_cwd()
     # Load configuration before processing any commands
     load_tactus_config()

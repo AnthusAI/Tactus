@@ -1,11 +1,13 @@
 import { spawn, ChildProcess } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
+import { randomBytes } from 'crypto';
 import log from 'electron-log';
 
 export class BackendManager {
   private process: ChildProcess | null = null;
   private serverPort: number = 0;
+  private launchToken: string = randomBytes(32).toString('hex');
 
   async start(): Promise<{ backendPort: number; frontendPort: number }> {
     log.info('Starting Tactus IDE backend...');
@@ -23,6 +25,7 @@ export class BackendManager {
       env: {
         ...process.env,
         PYTHONUNBUFFERED: '1',
+        TACTUS_IDE_TOKEN: this.launchToken,
       },
     });
 
@@ -139,6 +142,10 @@ export class BackendManager {
       this.process.kill();
       this.process = null;
     }
+  }
+
+  getLaunchToken(): string {
+    return this.launchToken;
   }
 
   getBackendUrl(): string {

@@ -12,6 +12,14 @@ from typing import Any, Callable, Optional
 from datetime import datetime
 
 from tactus.adapters.memory import _detach_lua_value
+from tactus.adapters.storage_identifiers import (
+    PRIVATE_DIRECTORY_MODE,
+    open_private_file,
+    resolve_path_inside_directory,
+    validate_storage_identifier,
+)
+from tactus.adapters.tenant_scope import resolve_tenant_scope, tenant_scope_is_required
+from tactus.core import state_integrity
 from tactus.protocols.models import (
     ProcedureMetadata,
     CheckpointEntry,
@@ -29,20 +37,33 @@ class FileStorage:
     {storage_dir}/{procedure_id}.json
     """
 
-    def __init__(self, storage_dir: str = "~/.tactus/storage"):
+    def __init__(
+        self,
+        storage_dir: str = "~/.tactus/storage",
+        accept_unverified_state: bool = False,
+        tenant_scope: Optional[str] = None,
+        require_tenant_scope: bool = False,
+    ):
         """
         Initialize file storage.
 
         Args:
             storage_dir: Directory to store procedure files
+            tenant_scope: Optional host-supplied tenant; files go under tenants/<scope>
+            require_tenant_scope: Refuse to construct without a tenant scope
         """
         self.storage_dir = Path(storage_dir).expanduser()
+        if tenant_scope or require_tenant_scope or tenant_scope_is_required():
+            resolved_scope = resolve_tenant_scope(tenant_scope, "FileStorage", require_tenant_scope)
+            if resolved_scope is not None:
+                self.storage_dir = self.storage_dir / "tenants" / resolved_scope
         self._policy_event_file_lock = threading.Lock()
+        self.accept_unverified_state = accept_unverified_state
 
         # Try to create directories, but don't fail if we can't
         # This allows read-only testing and defers errors to write operations
         try:
-            self.storage_dir.mkdir(parents=True, exist_ok=True)
+            self.storage_dir.mkdir(mode=PRIVATE_DIRECTORY_MODE, parents=True, exist_ok=True)
         except (PermissionError, OSError):
             pass  # Defer error to actual write operations
 
@@ -54,15 +75,18 @@ class FileStorage:
 
         # Try to create subdirectories, but defer errors to write operations
         try:
-            self.traces_dir.mkdir(parents=True, exist_ok=True)
-            self.runs_dir.mkdir(parents=True, exist_ok=True)
-            self.breakpoints_dir.mkdir(parents=True, exist_ok=True)
+            for private_directory in (self.traces_dir, self.runs_dir, self.breakpoints_dir):
+                private_directory.mkdir(mode=PRIVATE_DIRECTORY_MODE, parents=True, exist_ok=True)
         except (PermissionError, OSError):
             pass  # Defer error to actual write operations
 
     def _get_file_path(self, procedure_id: str) -> Path:
         """Get the file path for a procedure."""
-        return self.storage_dir / f"{procedure_id}.json"
+        return self._safe_path(self.storage_dir, procedure_id, ".json", "procedure id")
+
+    def _safe_path(self, directory: Path, identifier: str, suffix: str, description: str) -> Path:
+        validate_storage_identifier(identifier, description)
+        return resolve_path_inside_directory(directory, f"{identifier}{suffix}")
 
     def _read_file(self, procedure_id: str) -> dict:
         """Read procedure file, return empty dict if not found."""
@@ -72,17 +96,26 @@ class FileStorage:
 
         try:
             with open(file_path, "r") as file_handle:
-                return json.load(file_handle)
+                stored_document = json.load(file_handle)
         except (json.JSONDecodeError, IOError) as error:
             raise RuntimeError(f"Failed to read procedure file {file_path}: {error}")
+        if not isinstance(stored_document, dict):
+            return stored_document
+        return state_integrity.verify_state_document(
+            stored_document,
+            file_path.name,
+            str(file_path),
+            accept_unverified_state=self.accept_unverified_state,
+        )
 
     def _write_file(self, procedure_id: str, data: dict) -> None:
         """Write procedure data to file."""
         file_path = self._get_file_path(procedure_id)
 
+        signed_data = state_integrity.sign_state_document(data, file_path.name)
         try:
-            with open(file_path, "w") as file_handle:
-                json.dump(data, file_handle, indent=2, default=str)
+            with open_private_file(file_path, "w") as file_handle:
+                json.dump(signed_data, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to write procedure file {file_path}: {error}")
 
@@ -218,55 +251,27 @@ class FileStorage:
         self.save_procedure_metadata(procedure_id, procedure_metadata)
 
     def _policy_event_file_path(self, procedure_id: str) -> Path:
-        return self.storage_dir / f"{procedure_id}.policy-events.jsonl"
+        return self._safe_path(
+            self.storage_dir, procedure_id, ".policy-events.jsonl", "procedure id"
+        )
 
-    def append_policy_event(self, procedure_id: str, policy_event: dict[str, Any]) -> None:
-        policy_event_file_path = self._policy_event_file_path(procedure_id)
+    def _policy_event_head_path(self, procedure_id: str) -> Path:
+        return self.storage_dir / f"{procedure_id}.policy-events.head"
+
+    def _read_policy_event_head(self, procedure_id: str) -> Optional[dict[str, Any]]:
+        head_path = self._policy_event_head_path(procedure_id)
         try:
-            with self._policy_event_file_lock:
-                with open(policy_event_file_path, "a") as file_handle:
-                    file_handle.write(json.dumps(policy_event, default=str) + "\n")
-                    file_handle.flush()
-                    os.fsync(file_handle.fileno())
-        except (IOError, OSError) as error:
-            raise RuntimeError(
-                f"Failed to write policy event file {policy_event_file_path}: {error}"
-            )
+            return json.loads(head_path.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
 
-    def compact_policy_events(
-        self, procedure_id: str, keep_policy_event: Callable[[dict[str, Any]], bool]
-    ) -> int:
-        """Atomically rewrite the policy event file keeping only the records the predicate keeps."""
-        policy_event_file_path = self._policy_event_file_path(procedure_id)
-        with self._policy_event_file_lock:
-            if not policy_event_file_path.exists():
-                return 0
-            all_policy_events = self.load_policy_events(procedure_id)
-            kept_policy_events = [
-                policy_event
-                for policy_event in all_policy_events
-                if keep_policy_event(policy_event)
-            ]
-            removed_count = len(all_policy_events) - len(kept_policy_events)
-            if removed_count == 0:
-                return 0
-            compacted_file_path = policy_event_file_path.with_name(
-                policy_event_file_path.name + ".compacting"
-            )
-            try:
-                with open(compacted_file_path, "w") as file_handle:
-                    for policy_event in kept_policy_events:
-                        file_handle.write(json.dumps(policy_event, default=str) + "\n")
-                    file_handle.flush()
-                    os.fsync(file_handle.fileno())
-                os.replace(compacted_file_path, policy_event_file_path)
-            except (IOError, OSError) as error:
-                raise RuntimeError(
-                    f"Failed to compact policy event file {policy_event_file_path}: {error}"
-                )
-            return removed_count
+    def _write_policy_event_head(self, procedure_id: str, head_digest: str, count: int) -> None:
+        head_path = self._policy_event_head_path(procedure_id)
+        temporary_path = head_path.with_name(head_path.name + ".writing")
+        temporary_path.write_text(json.dumps({"mac": head_digest, "count": count}))
+        os.replace(temporary_path, head_path)
 
-    def load_policy_events(self, procedure_id: str) -> list[dict[str, Any]]:
+    def _read_raw_policy_event_lines(self, procedure_id: str) -> list[dict[str, Any]]:
         policy_event_file_path = self._policy_event_file_path(procedure_id)
         if not policy_event_file_path.exists():
             return []
@@ -292,6 +297,96 @@ class FileStorage:
                 )
         return policy_events
 
+    def _chained_line_for(
+        self, procedure_id: str, policy_event: dict[str, Any]
+    ) -> tuple[str, Optional[str]]:
+        key = state_integrity.integrity_key()
+        if key is None:
+            return json.dumps(policy_event, default=str), None
+        head = self._read_policy_event_head(procedure_id)
+        previous_digest = head.get("mac", "") if isinstance(head, dict) else ""
+        chained_event = state_integrity.chain_entry(policy_event, previous_digest, key)
+        return (
+            json.dumps(chained_event),
+            chained_event[state_integrity.CHAIN_DIGEST_FIELD_NAME],
+        )
+
+    def append_policy_event(self, procedure_id: str, policy_event: dict[str, Any]) -> None:
+        policy_event_file_path = self._policy_event_file_path(procedure_id)
+        try:
+            with self._policy_event_file_lock:
+                line_to_write, new_head_digest = self._chained_line_for(procedure_id, policy_event)
+                with open_private_file(policy_event_file_path, "a") as file_handle:
+                    file_handle.write(line_to_write + "\n")
+                    file_handle.flush()
+                    os.fsync(file_handle.fileno())
+                if new_head_digest is not None:
+                    head = self._read_policy_event_head(procedure_id)
+                    previous_count = head.get("count", 0) if isinstance(head, dict) else 0
+                    self._write_policy_event_head(procedure_id, new_head_digest, previous_count + 1)
+        except (IOError, OSError) as error:
+            raise RuntimeError(
+                f"Failed to write policy event file {policy_event_file_path}: {error}"
+            )
+
+    def compact_policy_events(
+        self, procedure_id: str, keep_policy_event: Callable[[dict[str, Any]], bool]
+    ) -> int:
+        """Atomically rewrite the policy event file keeping only the records the predicate keeps."""
+        policy_event_file_path = self._policy_event_file_path(procedure_id)
+        with self._policy_event_file_lock:
+            if not policy_event_file_path.exists():
+                return 0
+            all_policy_events = self.load_policy_events(procedure_id)
+            kept_policy_events = [
+                policy_event
+                for policy_event in all_policy_events
+                if keep_policy_event(policy_event)
+            ]
+            removed_count = len(all_policy_events) - len(kept_policy_events)
+            if removed_count == 0:
+                return 0
+            compacted_file_path = policy_event_file_path.with_name(
+                policy_event_file_path.name + ".compacting"
+            )
+            key = state_integrity.integrity_key()
+            try:
+                previous_digest = ""
+                with open_private_file(compacted_file_path, "w") as file_handle:
+                    for policy_event in kept_policy_events:
+                        if key is None:
+                            file_handle.write(json.dumps(policy_event, default=str) + "\n")
+                            continue
+                        chained_event = state_integrity.chain_entry(
+                            policy_event, previous_digest, key
+                        )
+                        previous_digest = chained_event[state_integrity.CHAIN_DIGEST_FIELD_NAME]
+                        file_handle.write(json.dumps(chained_event) + "\n")
+                    file_handle.flush()
+                    os.fsync(file_handle.fileno())
+                os.replace(compacted_file_path, policy_event_file_path)
+                if key is not None:
+                    if kept_policy_events:
+                        self._write_policy_event_head(
+                            procedure_id, previous_digest, len(kept_policy_events)
+                        )
+                    else:
+                        self._policy_event_head_path(procedure_id).unlink(missing_ok=True)
+            except (IOError, OSError) as error:
+                raise RuntimeError(
+                    f"Failed to compact policy event file {policy_event_file_path}: {error}"
+                )
+            return removed_count
+
+    def load_policy_events(self, procedure_id: str) -> list[dict[str, Any]]:
+        raw_policy_events = self._read_raw_policy_event_lines(procedure_id)
+        return state_integrity.verified_chain_records(
+            raw_policy_events,
+            self._read_policy_event_head(procedure_id),
+            str(self._policy_event_file_path(procedure_id)),
+            accept_unverified_state=self.accept_unverified_state,
+        )
+
     # Tracing & Debugging Methods
 
     def _load_index(self) -> dict[str, Any]:
@@ -308,7 +403,7 @@ class FileStorage:
     def _save_index(self, index: dict[str, Any]) -> None:
         """Save the run index."""
         try:
-            with open(self.index_file, "w") as file_handle:
+            with open_private_file(self.index_file, "w") as file_handle:
                 json.dump(index, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to write index file: {error}")
@@ -333,7 +428,7 @@ class FileStorage:
         Args:
             run: Execution run to save
         """
-        run_path = self.runs_dir / f"{run.run_id}.json"
+        run_path = self._safe_path(self.runs_dir, run.run_id, ".json", "run id")
 
         # Convert to dict with proper serialization
         data = run.model_dump()
@@ -350,7 +445,7 @@ class FileStorage:
                 checkpoint["timestamp"] = checkpoint["timestamp"].isoformat()
 
         try:
-            with open(run_path, "w") as file_handle:
+            with open_private_file(run_path, "w") as file_handle:
                 json.dump(data, file_handle, indent=2, default=str)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to save run {run.run_id}: {error}")
@@ -371,7 +466,7 @@ class FileStorage:
         Raises:
             FileNotFoundError: If run not found
         """
-        run_path = self.runs_dir / f"{run_id}.json"
+        run_path = self._safe_path(self.runs_dir, run_id, ".json", "run id")
 
         if not run_path.exists():
             raise FileNotFoundError(f"Run {run_id} not found")
@@ -457,12 +552,12 @@ class FileStorage:
             procedure_name: Procedure name
             breakpoints: List of breakpoints
         """
-        bp_path = self.breakpoints_dir / f"{procedure_name}.json"
+        bp_path = self._safe_path(self.breakpoints_dir, procedure_name, ".json", "procedure name")
 
         data = [bp.model_dump() for bp in breakpoints]
 
         try:
-            with open(bp_path, "w") as file_handle:
+            with open_private_file(bp_path, "w") as file_handle:
                 json.dump(data, file_handle, indent=2)
         except (IOError, OSError) as error:
             raise RuntimeError(f"Failed to save breakpoints for {procedure_name}: {error}")
@@ -477,7 +572,7 @@ class FileStorage:
         Returns:
             List of breakpoints
         """
-        bp_path = self.breakpoints_dir / f"{procedure_name}.json"
+        bp_path = self._safe_path(self.breakpoints_dir, procedure_name, ".json", "procedure name")
 
         if not bp_path.exists():
             return []

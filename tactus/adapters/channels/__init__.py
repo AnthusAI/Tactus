@@ -118,11 +118,33 @@ def load_channels_from_config(
     return channels
 
 
+def is_interactive_terminal() -> bool:
+    """True when both stdin and stdout are terminals, so a person can answer a prompt."""
+    try:
+        return bool(sys.stdin.isatty() and sys.stdout.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def should_wait_for_human_in_place(wait_for_human: Optional[bool] = None) -> bool:
+    """
+    Decide whether a run waits in the process for a human answer or pauses and exits.
+
+    An explicit choice (``--wait-for-human`` / ``--no-wait-for-human`` or the
+    ``wait_for_human`` config key) wins. Without one, only an interactive terminal waits;
+    CI, cron, pipes and subprocesses pause so the request is not lost when the process dies.
+    """
+    if wait_for_human is not None:
+        return wait_for_human
+    return is_interactive_terminal()
+
+
 def load_default_channels(
     procedure_id: Optional[str] = None,
     *,
     console: Optional[Console] = None,
     transcript_mode: Literal["chat", "full"] = "full",
+    include_terminal_channel: Optional[bool] = None,
 ) -> list[ControlChannel]:
     """
     Load default control channels based on context.
@@ -135,14 +157,16 @@ def load_default_channels(
         procedure_id: Optional procedure ID for IPC socket path
         console: Optional Rich console for the CLI channel (default: new Console())
         transcript_mode: CLI transcript layout (``chat`` or ``full``)
+        include_terminal_channel: Force the CLI channel on or off (None = auto-detect tty)
 
     Returns:
         List of enabled ControlChannel instances
     """
     channels: list[ControlChannel] = []
 
-    # CLI channel - auto-detect based on tty
-    if sys.stdin.isatty():
+    if include_terminal_channel is None:
+        include_terminal_channel = sys.stdin.isatty()
+    if include_terminal_channel:
         from tactus.adapters.channels.cli import CLIControlChannel
 
         cli_console = console if console is not None else Console()
@@ -152,13 +176,20 @@ def load_default_channels(
     # IPC channel - always enabled for control CLI connectivity
     from tactus.adapters.channels.ipc import IPCControlChannel
 
-    channels.append(IPCControlChannel(procedure_id=procedure_id))
-    logger.debug("Loaded IPC control channel")
+    from tactus.adapters.channels.control_socket_paths import InsecureControlSocketError
+
+    try:
+        channels.append(IPCControlChannel(procedure_id=procedure_id))
+        logger.debug("Loaded IPC control channel")
+    except (ValueError, InsecureControlSocketError, OSError) as error:
+        logger.warning("IPC control channel disabled: %s", error)
 
     return channels
 
 
 __all__ = [
+    "is_interactive_terminal",
+    "should_wait_for_human_in_place",
     "load_channel",
     "load_channels_from_config",
     "load_default_channels",

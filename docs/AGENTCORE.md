@@ -275,6 +275,22 @@ An illustration, not a measured bill: a ten-minute run with 30 seconds of CPU, t
 
 Choose AgentCore when runs spend most of their time waiting on models or tools, when you want a managed per-session sandbox, a Gateway with AgentCore Policy in front of your tools, or Memory and identity from the same service. Choose Lambda when runs are short and CPU-bound, when you want the service to own durability and replay, or when your tools already run as Lambda functions. A run that waits a day for a person costs close to nothing on either.
 
+## Multi-tenant deployments
+
+By default every caller of a deployment shares one key space, so two tenants that use the same session id read and overwrite the same state. To serve several tenants from one table or Memory resource, give each store a tenant scope that the host chooses from its own authenticated context.
+
+How to set it:
+
+- Constructors: `DynamoDbSessionStorage(table, tenant_scope=...)`, `AgentCoreMemoryStorage(memory_id, tenant_scope=...)`, `DynamoDbReactiveStore(table, inbox_id, tenant_scope=...)`, `DynamoDbSessionLock(table, tenant_scope=...)` and `FileStorage(storage_dir, tenant_scope=...)`. A scope is a plain identifier (letters, digits, `.`, `_`, `-`); AgentCore scopes may not contain `.`.
+- Lambda short-run handler: set `TACTUS_TENANT_SCOPE` for a function that serves one tenant, or set `TACTUS_TENANT_SCOPE_EVENT_FIELD` to the name of a message field that a trusted upstream (an authorizer, or the producer that owns the queue) fills in. Name a field only when the end caller cannot write it.
+- Reactive Lambda handler: set `TACTUS_TENANT_SCOPE`.
+- AgentCore runtime: set `TACTUS_TENANT_SCOPE` for a runtime that serves one tenant, or set `TACTUS_TENANT_SCOPE_SESSION_DELIMITER` so the tenant is the part of the runtime session id before that delimiter. Use the delimiter only when your front door builds session ids from the authenticated tenant and callers cannot invoke the runtime directly with their own session ids.
+- Set `TACTUS_REQUIRE_TENANT_SCOPE=1` (or pass `require_tenant_scope=True`) so a store or handler refuses to start without a scope.
+
+Keys are `tenant#<scope>#session#<id>` in DynamoDB, a per-scope actor id in AgentCore Memory, and a `tenants/<scope>` subdirectory for files. Keys are built from separately validated parts, so an id a caller supplies cannot name another scope. A store without a scope keeps the old keys and logs a one-time warning.
+
+What this guarantees: stores built with different scopes never read or write each other's records, even when session ids collide. What it does not: it does not authenticate anyone (the host must choose the scope from verified identity), does not encrypt or separate data at the AWS level (use separate tables, Memory resources or IAM conditions on the key prefix when tenants must be isolated from the operator's own roles), and does not scope anything outside these stores, such as logs, queues and model provider accounts. Existing unscoped data is not migrated.
+
 ## Limits
 
 | Limit | Value |

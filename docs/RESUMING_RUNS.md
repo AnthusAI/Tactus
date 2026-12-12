@@ -122,6 +122,25 @@ This runs the same file with the same task and inputs the run started with, and 
 - Discarded: refuses, because its steps are gone.
 - Source file edited since: refuses, and tells you to restore the file or start over with `--fresh`.
 
+## Pausing for a human answer
+
+`Human.approve`, `Human.input` and the other Human requests need an answer from a person. Where that happens depends on whether the run has a terminal:
+
+- On an interactive terminal (stdin and stdout are both terminals), `tactus run` prompts and waits in the process, as always.
+- With no terminal (CI, cron, a pipe, a subprocess), it does not wait forever. It saves the run as `PAUSED` (the procedure is `WAITING_FOR_HUMAN`), prints one line naming the waiting request, the run id and the commands to answer it, and exits with code **75** (`EX_TEMPFAIL`). 75 means paused, not failed: a scheduler can treat it as "come back later".
+
+```bash
+$ tactus run ship.tac < /dev/null; echo $?
+Paused: waiting for a human answer to approval request ... ('Ship it?'). Run id: ship-20261211-130001-4619bc. ...
+75
+$ tactus runs                       # the PAUSED run shows the request it waits on
+$ tactus resume ship-20261211-130001-4619bc --answer yes
+```
+
+`--answer` records the answer (`yes`/`no` for an approval, text or JSON for an input) and resumes the run, which replays its finished steps and continues without asking again. Without `--answer`, `tactus resume <id>` on a terminal asks the question in place.
+
+Choose explicitly with `--wait-for-human` (wait in the process even without a terminal; answer it with `tactus control` from another shell) or `--no-wait-for-human` (pause and exit even on a terminal). The same choice can be set with `wait_for_human: true|false` in the Tactus config. An explicit flag overrides the config, and the config overrides terminal detection.
+
 ## Start over on purpose
 
 ```bash

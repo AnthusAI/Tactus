@@ -472,6 +472,10 @@ Position 3: handle_escalation         → Skip, return cached {resolution: "..."
 Position 4: (end)                     → Procedure complete
 ```
 
+### What a resume checks
+
+Each checkpoint file is signed with an operator key kept outside the project, and the policy history is a signed hash chain. A file edited outside Tactus is refused with an error naming the file; `--accept-unverified-state` loads it anyway and logs a warning. See [Upgrading](UPGRADING.md#saved-run-files-are-signed).
+
 ### Position-Based Checkpointing
 
 Checkpoints are keyed by execution position, not name. This handles loops naturally:

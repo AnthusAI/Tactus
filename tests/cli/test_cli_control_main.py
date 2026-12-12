@@ -27,7 +27,9 @@ def test_main_inserts_run_for_file_argument(monkeypatch, tmp_path):
 
 def test_control_command_multiple_sockets(monkeypatch):
     sockets = ["/tmp/t1.sock", "/tmp/t2.sock"]
-    monkeypatch.setattr("glob.glob", lambda pattern: sockets)
+    monkeypatch.setattr(
+        "tactus.adapters.channels.control_socket_paths.discover_control_sockets", lambda: sockets
+    )
     monkeypatch.setattr(cli_app.Prompt, "ask", lambda *args, **kwargs: "2")
 
     called = {}
@@ -56,7 +58,9 @@ def test_control_command_multiple_sockets(monkeypatch):
 
 def test_control_command_single_socket(monkeypatch):
     sockets = ["/tmp/only.sock"]
-    monkeypatch.setattr("glob.glob", lambda pattern: sockets)
+    monkeypatch.setattr(
+        "tactus.adapters.channels.control_socket_paths.discover_control_sockets", lambda: sockets
+    )
 
     called = {}
 
@@ -82,7 +86,9 @@ def test_control_command_single_socket(monkeypatch):
 
 
 def test_control_command_no_sockets(monkeypatch):
-    monkeypatch.setattr("glob.glob", lambda pattern: [])
+    monkeypatch.setattr(
+        "tactus.adapters.channels.control_socket_paths.discover_control_sockets", lambda: []
+    )
     runner = CliRunner()
     result = runner.invoke(cli_app.app, ["control"])
     assert result.exit_code == 1

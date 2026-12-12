@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 PROCEDURE_ACCESS_CONFIGURATION_KEY = "procedure_access"
 FILE_DIRECTORIES_CONFIGURATION_KEY = "file_directories"
 ENVIRONMENT_VARIABLES_CONFIGURATION_KEY = "environment_variables"
+REQUIRE_COMMAND_PERMIT_CONFIGURATION_KEY = "require_command_permit"
+REQUIRE_COMMAND_PERMIT_ENVIRONMENT_VARIABLE = "TACTUS_REQUIRE_COMMAND_PERMIT"
 ALLOWED_FILE_DIRECTORIES_ENVIRONMENT_VARIABLE = "TACTUS_ALLOW_FILE_DIRECTORIES"
 ALLOWED_ENVIRONMENT_VARIABLES_ENVIRONMENT_VARIABLE = "TACTUS_ALLOW_ENVIRONMENT_VARIABLES"
 ENVIRONMENT_VARIABLES_EVERY_PROCEDURE_MAY_READ = frozenset({"TACTUS_MOCK_MODE"})
@@ -166,6 +168,34 @@ def procedure_access_named_in_operator_configuration() -> tuple[list[str], list[
             names_listed_in(procedure_access_settings.get(ENVIRONMENT_VARIABLES_CONFIGURATION_KEY))
         )
     return file_directories, environment_variables
+
+
+def command_permit_required_by_operator(required_on_command_line: bool = False) -> bool:
+    if required_on_command_line:
+        return True
+    if os.environ.get(REQUIRE_COMMAND_PERMIT_ENVIRONMENT_VARIABLE, "").lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return True
+    from tactus.policy.operator_policy_sources import (
+        configuration_file_contents,
+        operator_policy_configuration_paths_most_specific_first,
+    )
+
+    for configuration_path in operator_policy_configuration_paths_most_specific_first():
+        if not configuration_path.is_file():
+            continue
+        procedure_access_settings = configuration_file_contents(configuration_path).get(
+            PROCEDURE_ACCESS_CONFIGURATION_KEY
+        )
+        if (
+            isinstance(procedure_access_settings, dict)
+            and procedure_access_settings.get(REQUIRE_COMMAND_PERMIT_CONFIGURATION_KEY) is True
+        ):
+            return True
+    return False
 
 
 def procedure_access_named_in_operator_environment() -> tuple[list[str], list[str]]:
