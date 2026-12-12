@@ -7,11 +7,17 @@ from tactus.adapters.channels import control_socket_paths as paths
 
 
 @pytest.fixture
-def runtime_directory(tmp_path, monkeypatch):
-    base = tmp_path / "runtime"
+def runtime_directory(monkeypatch):
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    short_base = Path(tempfile.mkdtemp(prefix="tcs", dir="/tmp"))
+    base = short_base / "r"
     base.mkdir(mode=0o700)
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(base))
-    return base
+    yield base
+    shutil.rmtree(short_base, ignore_errors=True)
 
 
 def test_socket_directory_is_created_private(runtime_directory):

@@ -127,7 +127,8 @@ This runs the same file with the same task and inputs the run started with, and 
 `Human.approve`, `Human.input` and the other Human requests need an answer from a person. Where that happens depends on whether the run has a terminal:
 
 - On an interactive terminal (stdin and stdout are both terminals), `tactus run` prompts and waits in the process, as always.
-- With no terminal (CI, cron, a pipe, a subprocess), it does not wait forever. It saves the run as `PAUSED` (the procedure is `WAITING_FOR_HUMAN`), prints one line naming the waiting request, the run id and the commands to answer it, and exits with code **75** (`EX_TEMPFAIL`). 75 means paused, not failed: a scheduler can treat it as "come back later".
+- A run in the Docker sandbox cannot pause and resume. With no terminal it stops with an error that says so, instead of treating the question as refused. Use `--no-sandbox` for runs that must pause.
+- With no terminal (CI, cron, a pipe, a subprocess) and no sandbox, it does not wait forever. It saves the run as `PAUSED` (the procedure is `WAITING_FOR_HUMAN`), prints one line naming the waiting request, the run id and the commands to answer it, and exits with code **75** (`EX_TEMPFAIL`). 75 means paused, not failed: a scheduler can treat it as "come back later".
 
 ```bash
 $ tactus run ship.tac < /dev/null; echo $?

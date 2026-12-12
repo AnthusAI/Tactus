@@ -1488,6 +1488,7 @@ def run(
                     operator_policy_source_label=operator_policy_label,
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                     control_handler=terminal_control_handler_for_sandbox(console),
+                    require_command_permit=require_command_permit is True,
                 )
             )
 
@@ -2356,6 +2357,15 @@ def terminal_control_handler_for_sandbox(console_for_prompts):
         return {"value": answer, "timed_out": False, "channel_id": "cli"}
 
     async def handle_control_request(request_data: dict) -> dict:
+        from tactus.adapters.channels import is_interactive_terminal
+
+        if not is_interactive_terminal():
+            raise RuntimeError(
+                "This procedure asked a person a question, but this run has no terminal to "
+                "ask at. A run in the Docker sandbox cannot pause and resume. Run it from a "
+                "terminal, or pass --no-sandbox so it can pause (exit code 75) and be answered "
+                "with `tactus resume <run id> --answer ...`."
+            )
         request = ControlRequest.model_validate(request_data)
         return await asyncio.to_thread(ask_at_the_terminal, request)
 

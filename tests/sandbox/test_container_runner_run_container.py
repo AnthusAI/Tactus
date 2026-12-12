@@ -1,5 +1,6 @@
 import asyncio
 import json
+import types
 
 import pytest
 
@@ -122,7 +123,16 @@ class FakeBadChunk:
 
 
 class FakeChatBackend:
-    async def chat(self, model, messages, temperature=None, max_tokens=None, stream=False):
+    async def chat(
+        self,
+        model,
+        messages,
+        temperature=None,
+        max_tokens=None,
+        stream=False,
+        **extra_arguments,
+    ):
+        self.extra_arguments_seen = extra_arguments
         if model == "boom":
             raise RuntimeError("boom")
         if model == "no-choices":
@@ -981,3 +991,63 @@ async def test_run_container_close_stdin_after_loop_errors(monkeypatch):
     result = await runner._run_container(["docker"], request, timeout=1)
 
     assert result.status == ExecutionStatus.SUCCESS
+
+
+class ToolCallingChatBackend:
+    def __init__(self):
+        self.tools_received = None
+        self.tool_choice_received = None
+
+    async def chat(self, model, messages, stream=False, tools=None, tool_choice=None, **_ignored):
+        self.tools_received = tools
+        self.tool_choice_received = tool_choice
+        function = types.SimpleNamespace(name="done", arguments='{"reason": "finished"}')
+        tool_call = types.SimpleNamespace(id="call_1", type="function", function=function)
+        message = types.SimpleNamespace(content=None, tool_calls=[tool_call])
+        return types.SimpleNamespace(choices=[types.SimpleNamespace(message=message)])
+
+
+@pytest.mark.asyncio
+async def test_stdio_broker_passes_tools_to_the_model_and_returns_its_tool_calls(monkeypatch):
+    config = SandboxConfig(mount_current_dir=False, broker_transport="stdio")
+    runner = ContainerRunner(config)
+    backend = ToolCallingChatBackend()
+    monkeypatch.setattr(
+        "tactus.broker.server.HostToolRegistry.default", lambda: FakeToolRegistry({})
+    )
+    monkeypatch.setattr("tactus.broker.server.OpenAIChatBackend", lambda api_key=None: backend)
+
+    result_payload = ExecutionResult.success(result={"ok": True}).to_json()
+    stdout_lines = [
+        f"{RESULT_START_MARKER}\n".encode("utf-8"),
+        f"{result_payload}\n".encode("utf-8"),
+        f"{RESULT_END_MARKER}\n".encode("utf-8"),
+        b"",
+    ]
+    tool_definitions = [{"type": "function", "function": {"name": "done", "parameters": {}}}]
+    broker_request = {
+        "id": "tools",
+        "method": "llm.chat",
+        "params": {
+            "model": "gpt",
+            "messages": [],
+            "tools": tool_definitions,
+            "tool_choice": "auto",
+        },
+    }
+    stderr_lines = [f"{STDIO_REQUEST_PREFIX}{json.dumps(broker_request)}\n".encode("utf-8"), b""]
+    process = DummyProcess(stdout_lines, stderr_lines, returncode=0)
+
+    async def fake_create_subprocess_exec(*_args, **_kwargs):
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+    request = ExecutionRequest(source="return {}", working_dir="/workspace")
+    await runner._run_container(["docker"], request, timeout=1)
+
+    payload_lines = [line for line in process.stdin.buffer.split(b"\n") if line.strip()]
+    responses = [json.loads(line.decode("utf-8")) for line in payload_lines[1:]]
+    answer = next(response for response in responses if response.get("id") == "tools")
+    assert backend.tools_received == tool_definitions
+    assert backend.tool_choice_received == "auto"
+    assert answer["data"]["tool_calls"][0]["function"]["name"] == "done"

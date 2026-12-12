@@ -683,6 +683,7 @@ class ContainerRunner:
         operator_policy_source_label: Optional[str] = None,
         accept_changed_policy: bool = False,
         lua_sandbox_limits: Optional[Dict[str, Any]] = None,
+        require_command_permit: bool = False,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -846,6 +847,10 @@ class ContainerRunner:
                 raise SandboxError(
                     f"Unsupported sandbox.broker_transport: {self.config.broker_transport!r}"
                 )
+            from tactus.core.procedure_code_access import command_permit_required_by_operator
+
+            if command_permit_required_by_operator(require_command_permit):
+                broker_env["TACTUS_REQUIRE_COMMAND_PERMIT"] = "1"
             docker_cmd = self._build_docker_command(
                 working_dir=working_dir,
                 mcp_servers_path=mcp_path if mcp_path.exists() else None,
@@ -1019,8 +1024,18 @@ class ContainerRunner:
                 emitted_event_problem,
                 sandboxed_control_request,
             )
-            from tactus.broker.server import _ObservedStreamWriter, _TerminalEventObserver
+            from tactus.broker.server import (
+                BrokerServer,
+                _ObservedStreamWriter,
+                _TerminalEventObserver,
+            )
             from tactus.broker.tickets import HostPolicyTicketGate
+
+            shared_llm_dispatcher = BrokerServer(
+                Path("/unused-stdio-dispatch"),
+                openai_backend=openai_backend,
+                broker_mcp_servers={},
+            )
 
             ticket_gate = (
                 HostPolicyTicketGate(policy_handler) if policy_handler is not None else None
@@ -1393,151 +1408,14 @@ class ContainerRunner:
                     )
                     return
 
-                provider = (
-                    request_params.get("provider") if isinstance(request_params, dict) else None
-                ) or "openai"
-                if provider != "openai":
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "UnsupportedProvider",
-                                "message": f"Unsupported provider: {provider}",
-                            },
-                        },
-                    )
-                    return
+                async def write_event_to_container(event: dict[str, Any]) -> None:
+                    await send_event(writer, event)
 
-                model = request_params.get("model") if isinstance(request_params, dict) else None
-                messages = (
-                    request_params.get("messages") if isinstance(request_params, dict) else None
+                await shared_llm_dispatcher._handle_llm_chat_asyncio(
+                    request_id,
+                    request_params if isinstance(request_params, dict) else {},
+                    write_event_to_container,
                 )
-                stream = (
-                    bool(request_params.get("stream", False))
-                    if isinstance(request_params, dict)
-                    else False
-                )
-                temperature = (
-                    request_params.get("temperature") if isinstance(request_params, dict) else None
-                )
-                max_tokens = (
-                    request_params.get("max_tokens") if isinstance(request_params, dict) else None
-                )
-
-                if not isinstance(model, str) or not model:
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "BadRequest",
-                                "message": "params.model must be a string",
-                            },
-                        },
-                    )
-                    return
-                if not isinstance(messages, list):
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {
-                                "type": "BadRequest",
-                                "message": "params.messages must be a list",
-                            },
-                        },
-                    )
-                    return
-
-                try:
-                    if stream:
-                        stream_iter = await openai_backend.chat(
-                            model=model,
-                            messages=messages,
-                            temperature=temperature,
-                            max_tokens=max_tokens,
-                            stream=True,
-                        )
-                        accumulated_text = ""
-                        async for chunk in stream_iter:
-                            try:
-                                delta = chunk.choices[0].delta
-                                text = getattr(delta, "content", None)
-                            except Exception:
-                                text = None
-
-                            if not text:
-                                continue
-
-                            accumulated_text += text
-                            await send_event(
-                                writer,
-                                {
-                                    "id": request_id,
-                                    "event": "delta",
-                                    "data": {"text": text},
-                                },
-                            )
-
-                        await send_event(
-                            writer,
-                            {
-                                "id": request_id,
-                                "event": "done",
-                                "data": {
-                                    "text": accumulated_text,
-                                    "usage": {
-                                        "prompt_tokens": 0,
-                                        "completion_tokens": 0,
-                                        "total_tokens": 0,
-                                    },
-                                },
-                            },
-                        )
-                        return
-
-                    resp = await openai_backend.chat(
-                        model=model,
-                        messages=messages,
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        stream=False,
-                    )
-                    text = ""
-                    try:
-                        text = resp.choices[0].message.content or ""
-                    except Exception:
-                        text = ""
-
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "done",
-                            "data": {
-                                "text": text,
-                                "usage": {
-                                    "prompt_tokens": 0,
-                                    "completion_tokens": 0,
-                                    "total_tokens": 0,
-                                },
-                            },
-                        },
-                    )
-                except Exception as e:
-                    logger.debug("[BROKER] llm.chat error", exc_info=True)
-                    await send_event(
-                        writer,
-                        {
-                            "id": request_id,
-                            "event": "error",
-                            "error": {"type": type(e).__name__, "message": str(e)},
-                        },
-                    )
 
         else:
 

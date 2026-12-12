@@ -1132,3 +1132,30 @@ async def test_host_declared_mode_warns_and_behaves_like_bridge(
     assert result.status.value == "success"
     assert "host_declared" in caplog.text
     assert len(_network_commands(fake_docker_command_line, "create")) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("operator_requires_permit", [True, False])
+async def test_run_forwards_the_operator_command_permit_requirement_into_the_container(
+    monkeypatch, tmp_path: Path, operator_requires_permit: bool
+) -> None:
+    monkeypatch.delenv("TACTUS_REQUIRE_COMMAND_PERMIT", raising=False)
+    runner = ContainerRunner(SandboxConfig())
+    monkeypatch.setattr(runner, "_ensure_sandbox_up_to_date", lambda **_kwargs: None)
+    environment_given_to_container = {}
+
+    def capture_environment_then_stop(**keyword_arguments):
+        environment_given_to_container.update(keyword_arguments["extra_env"])
+        raise RuntimeError("stop before starting docker")
+
+    monkeypatch.setattr(runner, "_build_docker_command", capture_environment_then_stop)
+
+    await runner.run(
+        source="Procedure { function() end }",
+        working_dir=tmp_path,
+        require_command_permit=operator_requires_permit,
+    )
+
+    assert (
+        environment_given_to_container.get("TACTUS_REQUIRE_COMMAND_PERMIT") == "1"
+    ) is operator_requires_permit
