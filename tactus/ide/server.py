@@ -996,8 +996,10 @@ def create_app(
                     from tactus.sandbox import is_docker_available, SandboxConfig, ContainerRunner
 
                     docker_available, docker_reason = is_docker_available()
-                    # Enable dev_mode by default in IDE for live code mounting
-                    sandbox_config = SandboxConfig(dev_mode=True)
+                    sandbox_config = SandboxConfig(
+                        dev_mode=os.environ.get("TACTUS_SANDBOX_DEV_MODE", "").lower()
+                        in ("1", "true", "yes")
+                    )
                     use_sandbox = docker_available and not sandbox_config.is_explicitly_disabled()
 
                     if use_sandbox:
