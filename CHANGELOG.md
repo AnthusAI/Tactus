@@ -2,6 +2,137 @@
 
 <!-- version list -->
 
+## v0.57.0 (2026-12-12)
+
+### Bug Fixes
+
+- IDE frontend builds on Node 22, hides lifecycle events, sandbox runs report token usage (#189)
+  ([#189](https://github.com/AnthusAI/Tactus/pull/189),
+  [`424984c`](https://github.com/AnthusAI/Tactus/commit/424984c0f482c4b1808bdf70a19129b5a7c18473))
+
+- Report every bad input together, including enum violations
+  ([`3c9a80a`](https://github.com/AnthusAI/Tactus/commit/3c9a80acd171158006c43099525d4e30789b1ec1))
+
+- **ci**: Build desktop apps on Windows despite colon-named Kanbus event files
+  ([`9eead2b`](https://github.com/AnthusAI/Tactus/commit/9eead2bc54d05d6dee730bbb520fe01431c84bc1))
+
+- **cli**: --real <name> overrides a mock the procedure declares
+  ([`97f87a0`](https://github.com/AnthusAI/Tactus/commit/97f87a03374a0b0b5a94b502831c22533bac7350))
+
+- **decisions**: Act on the blind docs test
+  ([`e1d9046`](https://github.com/AnthusAI/Tactus/commit/e1d9046fb1bdd82870e7dcecc97303ef113c9d9b))
+
+- **sandbox**: Stdio broker model calls with tools; token budget; IDE dev mode (#188)
+  ([#188](https://github.com/AnthusAI/Tactus/pull/188),
+  [`9f99e58`](https://github.com/AnthusAI/Tactus/commit/9f99e58d8bcb97dc0c60966b8c2a47cc240717b2))
+
+- **security**: Harden IDE, procedure-shipped config, storage, resume state and broker (#182)
+  ([#182](https://github.com/AnthusAI/Tactus/pull/182),
+  [`e88da60`](https://github.com/AnthusAI/Tactus/commit/e88da60e06a3356820fe8dd182077e89862c5587))
+
+- **security**: Tighten require, policy numbers, broker and IDE local listeners (#172)
+  ([#172](https://github.com/AnthusAI/Tactus/pull/172),
+  [`7249393`](https://github.com/AnthusAI/Tactus/commit/72493936c97915cc04773d5bb348e7fac30190e0))
+
+- **tools**: Pass Lua arrays to tools as lists again
+  ([`7136ec9`](https://github.com/AnthusAI/Tactus/commit/7136ec95c02233cd130c0ad9d0140e81bfba0988))
+
+### Chores
+
+- Close durability and validate epics
+  ([`26204b2`](https://github.com/AnthusAI/Tactus/commit/26204b2f4dc07efc107f4de588ec78b8a3c6f29c))
+
+- Close trace docs flag bug
+  ([`c35fab7`](https://github.com/AnthusAI/Tactus/commit/c35fab7c6640529c4d6643f78a51278a54b71e07))
+
+- Record Ryan's 2026-12-11 decisions (at-least-once default, defer durable Lambda, session adoption)
+  ([`7d771a9`](https://github.com/AnthusAI/Tactus/commit/7d771a9ea8a7abf0fba124e548852ad121f88529))
+
+- **board**: Close built decision stories
+  ([`fac7b73`](https://github.com/AnthusAI/Tactus/commit/fac7b73507ccebe18b2533ff5d6c21b043ad46cb))
+
+- **board**: Close built decision stories
+  ([`c53788b`](https://github.com/AnthusAI/Tactus/commit/c53788b6e44ccad1e8bb73a5231218306c1cb037))
+
+- **board**: Decision docs tasks in review; file blind-test rough edges
+  ([`35c20d8`](https://github.com/AnthusAI/Tactus/commit/35c20d82157e8ee6e124e5e0bba803d50513d6bd))
+
+- **board**: File decision models epic tcts-77510a
+  ([`99861ba`](https://github.com/AnthusAI/Tactus/commit/99861ba70442f2ba8a0b3defc4da30d17b565eb3))
+
+- **project**: Close coverage badge bug
+  ([`ce84cd5`](https://github.com/AnthusAI/Tactus/commit/ce84cd51f1802b8cfdd65088f70050c2d188c062))
+
+- **project**: Drop stray lock file
+  ([`97d11fb`](https://github.com/AnthusAI/Tactus/commit/97d11fb1317b3dc419ca5134b3b8beaa05b1970c))
+
+### Continuous Integration
+
+- Add coverage workflow and badge script
+  ([`fbba9f1`](https://github.com/AnthusAI/Tactus/commit/fbba9f111ec5b29f5990a2665203d91367315f63))
+
+- Measure real coverage and publish the badge from it
+  ([`4a0af7b`](https://github.com/AnthusAI/Tactus/commit/4a0af7b244a240fae4cb5b11a58a69b32eae0c9c))
+
+- Probe Windows sparse checkout
+  ([`2f4a6d8`](https://github.com/AnthusAI/Tactus/commit/2f4a6d8cb4ebf682a4446a1b774792ba9088241f))
+
+- Remove Windows desktop probe
+  ([`ee47790`](https://github.com/AnthusAI/Tactus/commit/ee47790923aedc5eee1ac14bab92705a761bb312))
+
+- Temporary Windows desktop probe
+  ([`4be12ce`](https://github.com/AnthusAI/Tactus/commit/4be12ceb24163a99accb6bc68a9ba0c9f1666c9c))
+
+### Documentation
+
+- AgentCore short runs are the supported AWS path; correct the durable pause quota
+  ([`d161c56`](https://github.com/AnthusAI/Tactus/commit/d161c562d540aa2808dc265a36cd1375464d4f29))
+
+- **decisions**: Say when tactus run uses a declared mock
+  ([`a5862dd`](https://github.com/AnthusAI/Tactus/commit/a5862dd7e90837bd5df8b56638711c157145ccf1))
+
+- **decisions**: Usage guide and references across the repo docs
+  ([`a7ca642`](https://github.com/AnthusAI/Tactus/commit/a7ca6421a200138a1a01b4ac5f1b7dc3621d3727))
+
+### Features
+
+- Tactus validate reports unknown blocks, field types, keys and undefined names; add tactus doctor
+  ([`f7e45cf`](https://github.com/AnthusAI/Tactus/commit/f7e45cf80e7f2ebb47672b5d25e35fa1806a2aa9))
+
+- **agentcore**: Hosts load procedure source themselves, and runs can go on in the background
+  (tcts-273ceb, tcts-f9fd8b) (#187) ([#187](https://github.com/AnthusAI/Tactus/pull/187),
+  [`8ab47a0`](https://github.com/AnthusAI/Tactus/commit/8ab47a0efd3da5199a5d1cfa28d505ae3affa893))
+
+- **decisions**: Decision block, question builders and provider adapters for Jev and OpenAI
+  ([`0c81b42`](https://github.com/AnthusAI/Tactus/commit/0c81b42c4b1329fde380d85a843f0a2f14a69d75))
+
+- **decisions**: Each Decision is a policy action whose answers are recorded
+  ([`2c2411c`](https://github.com/AnthusAI/Tactus/commit/2c2411ca27c6e2e7fb818ececcddd8ba475d1dae))
+
+- **decisions**: Scenario steps, sandbox broker path and configuration keys
+  ([`adde5d2`](https://github.com/AnthusAI/Tactus/commit/adde5d2845b7fa6408d6e76215b36d2634b173ec))
+
+- **hosts**: A Typesafe key secret for decisions on AWS hosts
+  ([`36aa380`](https://github.com/AnthusAI/Tactus/commit/36aa38078d45bae98ef7f5060bec957bf15442dd))
+
+- **skills**: A writing-tactus agent skill with a tested example
+  ([`492104f`](https://github.com/AnthusAI/Tactus/commit/492104f6bd0d1c4f60f9d359103e5c88e9c63e28))
+
+### Testing
+
+- Align run error assertion with name=value wording
+  ([`69bb0b0`](https://github.com/AnthusAI/Tactus/commit/69bb0b0a6c9930d5bd21a220c3234a70b45b6f0a))
+
+- Fix stale feature fixtures flagged by undefined-name check
+  ([`45c9ead`](https://github.com/AnthusAI/Tactus/commit/45c9ead4ec021cfaec3aceba1c1e584d9c311b9d))
+
+- **decisions**: Real-provider integration tests; every answer carries refused
+  ([`e77061a`](https://github.com/AnthusAI/Tactus/commit/e77061aee91444660d6a2627050c96f6cd08ec87))
+
+- **decisions**: Unit tests, four runnable examples and formatting
+  ([`85b0060`](https://github.com/AnthusAI/Tactus/commit/85b0060e5ec5964081dc9f8135a8fe8ba0e00409))
+
+
 ## v0.56.0 (2026-12-11)
 
 
