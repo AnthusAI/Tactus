@@ -18,7 +18,8 @@ This page is written for procedure authors and operators. The adapter is optiona
 | `tactus agentcore package`, `deploy`, `invoke`, `destroy` for Arm64 and x86_64 | Built and run on real AWS for both architectures. |
 | A Policy block that forbids `File.write`, in a deployed runtime, with a real model call | Run on real AWS (OpenAI `gpt-6-luna`). |
 | Least-privilege IAM roles | Built, and every permission tested by removing it. Policies are in [`docs/agentcore-iam/`](agentcore-iam/README.md). |
-| Built, not yet verified on AWS | Background runs that keep a session busy past 15 minutes (`"background": true`), and procedures a host resolves as data. Unit tests only. |
+| Background runs that outlast one request (`"background": true`) | Built and run on real AWS (us-east-2, 12 December 2026): one run worked for 37.6 minutes and completed. |
+| Built, not yet verified on AWS | Procedures a host resolves as data. Unit tests only. |
 | Not built | A recorded outcome for a run the service cut off at its session lifetime, decision logs from AgentCore Policy, what a runtime session receives as an IAM agent identity, a repeatable acceptance suite, and the provider-neutral host contract in core. |
 
 ## The same procedure runs everywhere
@@ -204,7 +205,7 @@ A second background invocation of a session that is still working answers `{"sta
 
 If the session ends while a run is working (the service's lifetime, or a restart), the run records no outcome and a status query keeps answering `RUNNING` with the steps saved so far. Invoke the session again to resume it: saved agent turns and tool calls are replayed, not repeated. Recording an outcome that names the limit is not built yet.
 
-Not verified on real AWS yet: a run that stays busy for more than 15 minutes.
+Verified on real AWS on 12 December 2026 in us-east-2: a background run worked for 37.6 minutes (2,256 seconds), with status queries every 5 minutes answering `RUNNING`, and ended `COMPLETED` with 80 saved steps. Those status queries are themselves requests to the session, so that run does not show that the busy ping alone keeps a session alive past the 15-minute idle timeout when nobody asks.
 
 ## Continuing a waiting run
 
@@ -285,7 +286,7 @@ Limits you plan for: the memory resource expires events after the `eventExpiryDu
 
 ## What was verified on real AWS
 
-All runs were on 9 and 10 December 2026 in one account in us-east-2, through the least-privilege deployer role, and everything created was deleted afterwards.
+All runs were on 9, 10 and 12 December 2026 in one account in us-east-2, through the least-privilege deployer role, and everything created was deleted afterwards.
 
 | Behavior | Result |
 | --- | --- |
@@ -300,10 +301,11 @@ All runs were on 9 and 10 December 2026 in one account in us-east-2, through the
 | `Policy` forbidding `File.write` in the runtime | Denied with `Denied by policy`. The same procedure without the policy wrote the file. |
 | Lua `io`, `os.execute` and `require("socket")` | Not available, with or without a policy. |
 | Runtime role reading another memory | Denied by IAM. |
+| A background run longer than one request (12 December) | `ACCEPTED` at once; seven status queries, one every 5 minutes, answered `RUNNING`; the run completed after 37.6 minutes with 80 saved steps (40 `gpt-6-luna` turns and 40 tool calls of 55 seconds each). Memory held 131 events for it. The procedure's own `Log.info` lines did not reach CloudWatch. |
 
 Problems found by these runs and fixed: a resume that carried no input lost it (the first invocation's input is now stored and reused); a child's accepted response was blocked by its own work (children now run in a worker thread); a procedure that started itself recursively created hundreds of sessions (children are now limited to a depth of 3 and 20 children per wait); and `destroy` failed when two deployments shared a bucket and could not be repeated.
 
-Not verified: a session that stays busy for more than 15 minutes (the background run above is built and unit tested, and waits for a 40-minute run on AWS), what AgentCore Policy's decision log contains, what a runtime session receives under the IAM agent identity preview, and a real bill.
+Not verified: a background run that nobody queries until it ends (the 37.6-minute run was queried every 5 minutes, which may itself have kept the session from idling out), a run the service cuts off at its session lifetime, what AgentCore Policy's decision log contains, what a runtime session receives under the IAM agent identity preview, and a real bill.
 
 ## Choosing between Lambda and AgentCore
 
