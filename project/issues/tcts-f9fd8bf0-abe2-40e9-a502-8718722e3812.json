@@ -34,10 +34,22 @@
         "model": "Claude Fable 5.2",
         "name": "Cloud thread"
       }
+    },
+    {
+      "id": "1bab1669-d746-4142-9598-fec6c6a99df1",
+      "author": "unknown",
+      "text": "Second run on real AWS, 12 December 2026 (us-east-2, develop at ae52c60c): ACCEPTED at 17:36:59 UTC, then nothing was sent to the session. Log: async task completed after 2,255 s (37.6 min), past the runtime's 900 s idle timeout. The first and only status query at 18:22:07 answered COMPLETED with 80 saved steps. So the HealthyBusy ping alone keeps the session alive. Scratch resources deleted. docs/AGENTCORE.md updated. Still open: recorded outcome naming the service limit, acceptance suite entry, and procedure Log.info lines not reaching CloudWatch.",
+      "created_at": "2026-12-12T18:26:12.424028Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
     }
   ],
   "created_at": "2026-12-11T21:33:48.734650Z",
-  "updated_at": "2026-12-12T15:49:16.670956Z",
+  "updated_at": "2026-12-12T18:26:12.435826Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
