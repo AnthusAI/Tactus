@@ -1488,6 +1488,7 @@ def run(
                     operator_policy_source_label=operator_policy_label,
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                     control_handler=terminal_control_handler_for_sandbox(console),
+                    require_command_permit=require_command_permit is True,
                 )
             )
 

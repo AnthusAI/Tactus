@@ -683,6 +683,7 @@ class ContainerRunner:
         operator_policy_source_label: Optional[str] = None,
         accept_changed_policy: bool = False,
         lua_sandbox_limits: Optional[Dict[str, Any]] = None,
+        require_command_permit: bool = False,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -846,6 +847,10 @@ class ContainerRunner:
                 raise SandboxError(
                     f"Unsupported sandbox.broker_transport: {self.config.broker_transport!r}"
                 )
+            from tactus.core.procedure_code_access import command_permit_required_by_operator
+
+            if command_permit_required_by_operator(require_command_permit):
+                broker_env["TACTUS_REQUIRE_COMMAND_PERMIT"] = "1"
             docker_cmd = self._build_docker_command(
                 working_dir=working_dir,
                 mcp_servers_path=mcp_path if mcp_path.exists() else None,
