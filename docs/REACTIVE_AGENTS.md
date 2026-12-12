@@ -148,6 +148,37 @@ if outcome.completed:
     print(outcome.result["reply_body"])
 ```
 
+#### Procedures your host stores as data
+
+A host that keeps procedures in its own store, and loads the published version when an event arrives, passes the source on each call. The host is then created without a file:
+
+```python
+from tactus.session import ProcedureSource, ShortRunHost
+
+host = ShortRunHost(None, storage, session_lock)
+
+published = ProcedureSource(
+    procedure_id="support.desk",
+    version_label="2026-12-11.3",
+    source_text=load_published_procedure("support.desk"),
+)
+outcome = host.handle("support-desk", event, procedure_source=published)
+```
+
+The session's State, conversation history and policy history belong to the session id, so the next event can run a newer version of the procedure and still remember everything.
+
+A paused run is the one exception. A run that is waiting (for a person, a timer or a child) records the procedure id, the version label and a hash of the source it started on, and it resumes only on that source. A call that brings different source gets a failed outcome whose error names both versions, and the paused run is left untouched. Either pass the version the run started on, or decide that the new version may finish the old run:
+
+```python
+outcome = host.handle(
+    "support-desk", event,
+    procedure_source=newer_version,
+    accept_changed_procedure_version=True,
+)
+```
+
+Accepting is only safe when the new source reaches the pause through the same steps, because the run replays its saved steps in order. A run that finished places no limit on the next one.
+
 `handle` returns a `ShortRunOutcome`: `completed`, `result` (the procedure's output), `status`, and `error` for a failure. A run that paused reports its waiting status, for example `WAITING_FOR_HUMAN`, in `status` and `waiting_status`.
 
 [`examples/short-run/local_host.py`](../examples/short-run/local_host.py) is a complete small host with three commands:

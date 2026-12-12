@@ -3,7 +3,7 @@
   "title": "A host can run a short-run session from procedure source it loads itself",
   "description": "As a host that stores procedures as data and loads the published version at run time (Papyrus does), I want ShortRunHost and the AgentCore runtime app to take procedure source and a version label, not only a file path packaged with the code, so that I can use Tactus sessions without baking each procedure into an image.\n\nToday ShortRunHost.__init__ takes procedure_path and reads the file once (tactus/session/short_run_host.py).\n\nAcceptance:\n- ShortRunHost accepts source text with a procedure id and a version label, per call, as well as a path.\n- A paused run records the version label and a hash of the source it started on. Resuming it with different source fails closed with an error naming both versions, unless the host passes an explicit accept option. A finished run places no such limit on the next run of the session.\n- The session's State, agent history and policy history are keyed by session id, not by file name, so one session can run successive versions of a procedure.\n- Specifications cover: same session across two versions; a pause followed by a version change; the accept option.\n- docs/REACTIVE_AGENTS.md shows the call.",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
@@ -17,10 +17,41 @@
       "text": "Ryan agreed 11 December 2026 that Papyrus should adopt tactus.session for State and policy history across wakes once this story lands. That makes this story a prerequisite for the Papyrus adoption, which is filed in Papyrus.",
       "created_at": "2026-12-11T22:02:26.351448Z",
       "comment_type": "default"
+    },
+    {
+      "id": "27550ad9-f014-4145-bf4e-231b1a5d6a0f",
+      "author": "unknown",
+      "text": "ShortRunHost part done on a branch: ProcedureSource (procedure id, version label, source text) per call, host may be created without a path; a paused run records the id, label and source hash in ProcedureMetadata.paused_procedure_source (file, DynamoDB and AgentCore Memory storages) and refuses different source with an error naming both versions unless accept_changed_procedure_version=True; a finished run clears it. Tests: tests/session/test_short_run_procedure_source.py (12). Docs: REACTIVE_AGENTS.md. Still to do for this story: the AgentCore runtime app and ProcedureInvocationHandler take a resolver for source instead of TACTUS_PROCEDURE_PATH.",
+      "created_at": "2026-12-11T22:02:37.848468Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "fd6d7ba7-75bd-4905-bb36-d12a723e2ca2",
+      "author": "unknown",
+      "text": "ShortRunHost part done on a branch: ProcedureSource (procedure id, version label, source text) per call; the host may be created without a path. A paused run records the id, label and source hash in ProcedureMetadata.paused_procedure_source (file, DynamoDB and AgentCore Memory storages) and refuses different source with an error naming both versions unless accept_changed_procedure_version=True; a finished run clears it. Tests: tests/session/test_short_run_procedure_source.py (12). Docs: REACTIVE_AGENTS.md. Still to do for this story: the AgentCore runtime app and ProcedureInvocationHandler take a resolver for source instead of TACTUS_PROCEDURE_PATH.",
+      "created_at": "2026-12-11T22:02:45.491850Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
+    },
+    {
+      "id": "b35b2606-2c41-4897-93cb-39add86e032b",
+      "author": "unknown",
+      "text": "AgentCore part done on the same branch: ProcedureInvocationHandler and build_runtime_app take procedure_source_resolver(payload, runtime_session_id) -> ProcedureSource instead of a packaged path; the run is keyed by the runtime session id; the paused-version guard is shared with ShortRunHost; payload key accept_changed_procedure_version. Tests: tests/adapters/agentcore/test_procedure_source_resolver.py (7). docs/AGENTCORE.md has the section. Not verified on real AWS.",
+      "created_at": "2026-12-11T22:12:42.868159Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude_code",
+        "model": "Claude Fable 5.2",
+        "name": "Cloud thread"
+      }
     }
   ],
   "created_at": "2026-12-11T21:33:49.671766Z",
-  "updated_at": "2026-12-11T22:02:26.363757Z",
+  "updated_at": "2026-12-11T22:12:42.880079Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

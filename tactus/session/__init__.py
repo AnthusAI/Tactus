@@ -6,13 +6,20 @@ from tactus.session.locks import (
     FileSessionLock,
     SessionLockTimeout,
 )
-from tactus.session.short_run_host import ShortRunHost, ShortRunOutcome
+from tactus.session.short_run_host import (
+    ProcedureSource,
+    ShortRunHost,
+    ShortRunHostConfigurationError,
+    ShortRunOutcome,
+)
 
 __all__ = [
     "DynamoDbSessionLock",
     "DynamoDbSessionStorage",
     "FileSessionLock",
+    "ProcedureSource",
     "SessionLockTimeout",
     "ShortRunHost",
+    "ShortRunHostConfigurationError",
     "ShortRunOutcome",
 ]

@@ -19,6 +19,19 @@ Set TACTUS_OPERATOR_POLICY_PATH to a Dogwood policy file in the package (`packag
 --operator-policy` does this) to give every run an operator policy.
 
 Run it as the runtime entry point with: python -m tactus.adapters.agentcore.runtime_app
+
+A run that may work for longer than one request allows (15 minutes) is started in the
+background: send "background": true in the payload. The invocation answers
+{"status": "ACCEPTED"} at once, the run goes on in a worker thread, and the app reports itself
+busy on GET /ping for as long as it runs, so the service keeps the session alive (up to the
+service's session lifetime). The run's outcome is stored with its checkpoints; read it by
+invoking the same session with "status_query": true, or have build_runtime_app call your
+background_outcome_listener with it.
+
+A host application that stores procedures as data builds the app itself: it calls
+build_runtime_app(None, procedure_source_resolver=...) with a function that returns the
+ProcedureSource for each invocation, and packages its own entry point around the result
+(`tactus agentcore package --entry-point`). See docs/AGENTCORE.md.
 """
 
 import asyncio
@@ -26,12 +39,13 @@ import logging
 import os
 from pathlib import Path
 from collections.abc import MutableMapping
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
 from tactus.adapters.agentcore.invocation_handler import (
     ProcedureInvocationHandler,
+    ProcedureSourceResolver,
     create_invocation_handler,
 )
 from tactus.adapters.agentcore.child_waits import (
@@ -55,6 +69,14 @@ CLOCK_INPUT_ENVIRONMENT_VARIABLE = "TACTUS_CLOCK_INPUT_NAME"
 DEFAULT_CLOCK_INPUT_NAME = "now_epoch"
 TENANT_SCOPE_SESSION_DELIMITER_ENVIRONMENT_VARIABLE = "TACTUS_TENANT_SCOPE_SESSION_DELIMITER"
 
+BACKGROUND_KEY = "background"
+STATUS_QUERY_KEY = "status_query"
+STATUS_ACCEPTED = "ACCEPTED"
+STATUS_RUNNING = "RUNNING"
+STATUS_FAILED = "FAILED"
+
+BackgroundOutcomeListener = Callable[[str, Dict[str, Any]], None]
+
 logger = logging.getLogger(__name__)
 
 
@@ -62,31 +84,62 @@ class RuntimeAppConfigurationError(RuntimeError):
     pass
 
 
-def accept_child_invocation(
-    app: BedrockAgentCoreApp,
-    invocation_handler: ProcedureInvocationHandler,
-    payload: dict,
-    runtime_session_id: str,
-) -> dict:
-    # The child runs in a worker thread so this runtime's event loop stays free to answer
-    # the parent's invocation and pings while the child's blocking work goes on.
-    task_identifier = app.add_async_task(f"child-{runtime_session_id}")
+class BackgroundRuns:
+    """Runs invocations in worker threads while the app reports itself busy.
 
-    def run_to_completion() -> None:
+    The runtime's event loop stays free to answer the invocation and the service's pings while
+    a run's blocking work goes on. Every run is registered with the app as an async task, which
+    is what makes GET /ping answer HealthyBusy, and that is what keeps a session alive past the
+    limit of one request.
+    """
+
+    def __init__(
+        self,
+        app: BedrockAgentCoreApp,
+        invocation_handler: ProcedureInvocationHandler,
+        outcome_listener: Optional[BackgroundOutcomeListener] = None,
+    ):
+        self._app = app
+        self._invocation_handler = invocation_handler
+        self._outcome_listener = outcome_listener
+        self._sessions_running: set = set()
+
+    def is_running(self, runtime_session_id: str) -> bool:
+        return runtime_session_id in self._sessions_running
+
+    def accept(self, payload: dict, runtime_session_id: str, task_name: str) -> dict:
+        if self.is_running(runtime_session_id):
+            return {"status": STATUS_RUNNING}
+        task_identifier = self._app.add_async_task(f"{task_name}-{runtime_session_id}")
+        self._sessions_running.add(runtime_session_id)
+
+        def run_to_completion() -> None:
+            try:
+                outcome = self._invocation_handler.invoke(payload, runtime_session_id)
+            except Exception as run_error:
+                logger.exception("background run failed")
+                outcome = {"status": STATUS_FAILED, "error": str(run_error)}
+            finally:
+                self._sessions_running.discard(runtime_session_id)
+                self._app.complete_async_task(task_identifier)
+            self._tell_listener(runtime_session_id, outcome)
+
+        asyncio.get_running_loop().run_in_executor(None, run_to_completion)
+        return {"status": STATUS_ACCEPTED}
+
+    def _tell_listener(self, runtime_session_id: str, outcome: Dict[str, Any]) -> None:
+        if self._outcome_listener is None:
+            return
         try:
-            invocation_handler.invoke(payload, runtime_session_id)
+            self._outcome_listener(runtime_session_id, outcome)
         except Exception:
-            logger.exception("child run failed")
-        finally:
-            app.complete_async_task(task_identifier)
-
-    asyncio.get_running_loop().run_in_executor(None, run_to_completion)
-    return {"status": "ACCEPTED"}
+            logger.exception("the background outcome listener failed")
 
 
 def build_runtime_app(
-    procedure_path: Path,
+    procedure_path: Optional[Path],
     *,
+    procedure_source_resolver: Optional[ProcedureSourceResolver] = None,
     memory_id: Optional[str] = None,
     region_name: Optional[str] = None,
     runtime_arn: Optional[str] = None,
@@ -95,6 +148,7 @@ def build_runtime_app(
     saved_history_message_limit: int = 100,
     environment: Optional[Mapping[str, str]] = None,
     clock_input_name: Optional[str] = None,
+    background_outcome_listener: Optional[BackgroundOutcomeListener] = None,
     tenant_scope: Optional[str] = None,
     tenant_scope_session_delimiter: Optional[str] = None,
     require_tenant_scope: bool = False,
@@ -136,16 +190,27 @@ def build_runtime_app(
     handler_options["runtime_options"] = with_hosted_operator_policy(
         handler_options.get("runtime_options"),
         os.environ if environment is None else environment,
-        base_directory=procedure_path.resolve().parent.parent,
+        base_directory=(
+            procedure_path.resolve().parent.parent if procedure_path is not None else Path.cwd()
+        ),
     )
+    if procedure_source_resolver is not None:
+        handler_options["procedure_source_resolver"] = procedure_source_resolver
     invocation_handler = create_invocation_handler(procedure_path, **handler_options)
     app = BedrockAgentCoreApp()
+    background_runs = BackgroundRuns(app, invocation_handler, background_outcome_listener)
 
     @app.entrypoint
     async def entrypoint(payload: Any, context: Any) -> Any:
         payload = payload or {}
+        if payload.get(STATUS_QUERY_KEY):
+            if background_runs.is_running(context.session_id):
+                return {"status": STATUS_RUNNING}
+            return await asyncio.to_thread(invocation_handler.recorded_status, context.session_id)
         if payload.get("parent") and not payload.get("resume"):
-            return accept_child_invocation(app, invocation_handler, payload, context.session_id)
+            return background_runs.accept(payload, context.session_id, task_name="child")
+        if payload.get(BACKGROUND_KEY):
+            return background_runs.accept(payload, context.session_id, task_name="run")
         return await invocation_handler.invoke_async(payload, context.session_id)
 
     return app
