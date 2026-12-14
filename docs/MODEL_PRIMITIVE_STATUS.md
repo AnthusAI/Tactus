@@ -108,7 +108,7 @@ Model "classifier" {
 ```lua
 Model "sentiment" {
     type = "llm",
-    model = "openai/gpt-4o-mini",
+    model = "openai/gpt-6-luna",
     system_prompt = "Classify sentiment as positive or negative",
     input = { text = "string" },
     output = { label = "string" }

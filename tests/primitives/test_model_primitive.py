@@ -163,7 +163,7 @@ def test_create_backend_llm():
             "m",
             {
                 "type": "llm",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "system_prompt": "Classify sentiment",
             },
         )

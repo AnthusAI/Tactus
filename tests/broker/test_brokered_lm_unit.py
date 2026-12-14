@@ -65,7 +65,7 @@ class _RecordingBrokerClient(_FakeBrokerClient):
 
 @pytest.mark.asyncio
 async def test_brokered_lm_non_streaming_uses_broker_events():
-    lm = BrokeredLM("openai/gpt-4o-mini", socket_path="unused.sock")
+    lm = BrokeredLM("openai/gpt-6-luna", socket_path="unused.sock")
     lm._client = _FakeBrokerClient()  # type: ignore[assignment]
 
     resp = await lm.aforward(messages=[{"role": "user", "content": "hi"}])
@@ -74,7 +74,7 @@ async def test_brokered_lm_non_streaming_uses_broker_events():
 
 @pytest.mark.asyncio
 async def test_brokered_lm_forwards_num_retries_to_broker():
-    lm = BrokeredLM("openai/gpt-4o-mini", socket_path="unused.sock", num_retries=0)
+    lm = BrokeredLM("openai/gpt-6-luna", socket_path="unused.sock", num_retries=0)
     client = _RecordingBrokerClient()
     lm._client = client  # type: ignore[assignment]
 
@@ -86,7 +86,7 @@ async def test_brokered_lm_forwards_num_retries_to_broker():
 
 @pytest.mark.asyncio
 async def test_brokered_lm_streaming_sends_model_response_stream_chunks():
-    lm = BrokeredLM("openai/gpt-4o-mini", socket_path="unused.sock")
+    lm = BrokeredLM("openai/gpt-6-luna", socket_path="unused.sock")
     lm._client = _FakeBrokerClient()  # type: ignore[assignment]
 
     send_stream = _FakeSendStream()

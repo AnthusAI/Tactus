@@ -2681,7 +2681,7 @@ class TactusRuntime:
 
             if not provider_name:
                 raise ValueError(
-                    f"Agent '{agent_name}' must specify a 'provider' (either on the agent or as 'default_provider' in the procedure, or by using a provider-prefixed model like 'openai/gpt-4o-mini')"
+                    f"Agent '{agent_name}' must specify a 'provider' (either on the agent or as 'default_provider' in the procedure, or by using a provider-prefixed model like 'openai/gpt-6-luna')"
                 )
 
             # Construct the full model string for DSPy/LiteLLM.

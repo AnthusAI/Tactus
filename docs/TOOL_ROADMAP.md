@@ -395,7 +395,7 @@ Cascading configuration system that supports sidecar config files, directory-lev
 # Procedure-specific configuration
 tool_paths:
   - "./examples/tools"
-default_model: "gpt-4o-mini"
+default_model: "gpt-6-luna"
 ```
 
 **Implementation**:

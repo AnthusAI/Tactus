@@ -22,7 +22,7 @@ send_reply = Tool {
 
 writer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Write a short, polite reply to the customer's message. Call done with the reply as the reason.",
     initial_message = "{input.message}",
     tools = {done},

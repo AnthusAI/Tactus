@@ -24,7 +24,7 @@ class TestModuleParameterConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
         )
         assert agent.module == "Raw"
 
@@ -33,7 +33,7 @@ class TestModuleParameterConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             module="ChainOfThought",
         )
         assert agent.module == "ChainOfThought"
@@ -43,7 +43,7 @@ class TestModuleParameterConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             module="Predict",
         )
         assert agent._module_to_strategy("Predict") == "predict"
@@ -53,7 +53,7 @@ class TestModuleParameterConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             module="ChainOfThought",
         )
         assert agent._module_to_strategy("ChainOfThought") == "chain_of_thought"
@@ -63,7 +63,7 @@ class TestModuleParameterConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
         )
         with pytest.raises(ValueError, match="Unknown module"):
             agent._module_to_strategy("UnknownModule")
@@ -82,7 +82,7 @@ class TestCreateDspyAgentModule:
             name="test_agent",
             config={
                 "system_prompt": "Test prompt",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
             },
         )
         assert agent.module == "Raw"
@@ -93,7 +93,7 @@ class TestCreateDspyAgentModule:
             name="test_agent",
             config={
                 "system_prompt": "Test prompt",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "module": "ChainOfThought",
             },
         )
@@ -105,7 +105,7 @@ class TestCreateDspyAgentModule:
             name="test_agent",
             config={
                 "system_prompt": "Test prompt",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "module": "Predict",
             },
         )
@@ -124,7 +124,7 @@ class TestModuleBuildsCorrectly:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             module="Predict",
         )
         # The internal module should have the correct strategy
@@ -135,7 +135,7 @@ class TestModuleBuildsCorrectly:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             module="ChainOfThought",
         )
         # The internal module should have the correct strategy

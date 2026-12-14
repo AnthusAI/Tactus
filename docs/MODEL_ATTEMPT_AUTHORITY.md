@@ -36,7 +36,7 @@ The corresponding Agent configuration remains host/application configuration:
 
 ```lua
 worker = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   max_input_tokens = 12000,
   max_tokens = 800,
   model_attempt_max_attempts = 3,

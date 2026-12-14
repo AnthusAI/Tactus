@@ -412,7 +412,7 @@ def test_the_runtime_app_applies_an_operator_policy_named_in_its_environment(tmp
 
 MOCKED_AGENT_PROCEDURE = """
 greeter = Agent {
-    model = "openai/gpt-4o-mini",
+    model = "openai/gpt-6-luna",
     system_prompt = "Greet the user."
 }
 

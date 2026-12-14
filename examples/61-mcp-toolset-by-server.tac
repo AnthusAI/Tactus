@@ -18,7 +18,7 @@ Toolset "search_tools" {
 -- Agent that uses MCP toolsets by server name
 researcher = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a research assistant with access to filesystem and search tools.
 
 Available MCP toolsets:
@@ -34,7 +34,7 @@ When done, call the done tool.]],
 -- A second agent that only uses filesystem tools
 file_manager = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a file management assistant.
 
 Use filesystem tools to manage files.

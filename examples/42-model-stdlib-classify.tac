@@ -15,7 +15,7 @@ Procedure {
             name = "sentiment",
             classes = {"positive", "negative", "neutral"},
             prompt = "Classify sentiment as positive, negative, or neutral.",
-            model = "openai/gpt-4o-mini",
+            model = "openai/gpt-6-luna",
             temperature = 0.0,
             max_retries = 2,
         }

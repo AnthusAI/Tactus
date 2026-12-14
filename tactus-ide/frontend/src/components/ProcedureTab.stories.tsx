@@ -195,7 +195,7 @@ export const MultipleAgents: Story = {
         },
         editor: {
           name: 'editor',
-          model: 'gpt-4o-mini',
+          model: 'gpt-6-luna',
           provider: 'openai',
           system_prompt: 'You are an editor that reviews and improves content.',
           tools: ['edit_file', 'done'],

@@ -636,14 +636,14 @@ Agents wrap an LLM runtime and support conversation history, tools, and structur
 ```lua
 researcher = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "You are a research assistant...",
   tools = {web_search, read_file}
 }
 
 reviewer = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "You review research reports for accuracy..."
 }
 ```

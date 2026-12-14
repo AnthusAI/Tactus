@@ -143,7 +143,7 @@ def _agent(authority, *, attempts=1, execution_context=None, call_id=None, name=
     agent = DSPyAgentHandle(
         name=name,
         system_prompt="Use the supplied evidence.",
-        model="openai/gpt-4o-mini-2024-07-18",
+        model="openai/gpt-6-luna",
         max_tokens=32,
         max_input_tokens=128,
         model_attempt_max_attempts=attempts,
@@ -189,7 +189,7 @@ def test_authority_receives_exact_plan_and_real_usage_before_provider_call():
     assert len(authority.plans) == 1
     plan = authority.plans[0]
     assert plan.provider == "openai"
-    assert plan.model == "gpt-4o-mini-2024-07-18"
+    assert plan.model == "gpt-6-luna"
     assert plan.max_input_tokens == 128
     assert plan.max_output_tokens == 32
     assert plan.max_attempts == 1
@@ -840,7 +840,7 @@ async def test_runtime_threads_authority_and_attempt_bounds_to_agents(monkeypatc
             "gate": {
                 "system_prompt": "system",
                 "provider": "openai",
-                "model": "gpt-4o-mini-2024-07-18",
+                "model": "gpt-6-luna",
                 "max_tokens": 32,
                 "max_input_tokens": 128,
                 "model_attempt_max_attempts": 2,

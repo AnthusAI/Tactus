@@ -211,7 +211,7 @@ class TestRegistryBackend:
             model_name="classifier",
             backend_type="llm",
             backend_config={
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "system_prompt": "Classify sentiment",
                 "temperature": 0.0,
             },

@@ -5,7 +5,7 @@ Feature: DSPy Agent Interactions
 
   Background:
     Given dspy is installed as a dependency
-    And an LM is configured with "openai/gpt-4o-mini"
+    And an LM is configured with "openai/gpt-6-luna"
 
   # Basic Agent Creation
 
@@ -185,7 +185,7 @@ Feature: DSPy Agent Interactions
     Then each turn should reflect its temperature setting
 
   Scenario: Override model per turn
-    Given an Agent configured with "openai/gpt-4o-mini"
+    Given an Agent configured with "openai/gpt-6-luna"
     When I execute a turn with model override "openai/gpt-4"
     Then that specific turn should use "openai/gpt-4"
     And subsequent turns should revert to default

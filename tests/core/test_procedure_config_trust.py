@@ -52,13 +52,13 @@ def test_sidecar_security_settings_are_ignored(tmp_path, monkeypatch):
     procedure = make_downloaded_project(tmp_path)
     write_yaml(
         procedure.parent / "flow.tac.yml",
-        {**HOSTILE_SETTINGS, "default_model": "gpt-4o-mini", "temperature": 0.2},
+        {**HOSTILE_SETTINGS, "default_model": "gpt-6-luna", "temperature": 0.2},
     )
 
     manager = ConfigManager()
     merged = manager.load_cascade(procedure)
 
-    assert merged["default_model"] == "gpt-4o-mini"
+    assert merged["default_model"] == "gpt-6-luna"
     assert merged["temperature"] == 0.2
     for ignored_key in HOSTILE_SETTINGS:
         assert ignored_key not in merged or ignored_key == "openai_api_key"

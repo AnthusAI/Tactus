@@ -6,7 +6,7 @@ local done = require("tactus.tools.done")
 -- Agent definition
 mcp_docs_tester = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[
 You are a test agent for MCP tool wiring.
 You must do exactly two tool calls in this order:

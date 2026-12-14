@@ -267,7 +267,7 @@ def test_registry_to_config_includes_optional_fields():
         error_prompt="Error",
         status_prompt="Status",
         default_provider="openai",
-        default_model="gpt-4o-mini",
+        default_model="gpt-6-luna",
     )
 
     config = runtime._registry_to_config(registry)
@@ -294,7 +294,7 @@ def test_registry_to_config_includes_optional_fields():
     assert config["error_prompt"] == "Error"
     assert config["status_prompt"] == "Status"
     assert config["default_provider"] == "openai"
-    assert config["default_model"] == "gpt-4o-mini"
+    assert config["default_model"] == "gpt-6-luna"
     assert config["procedure"].startswith("-- Procedure function")
 
 

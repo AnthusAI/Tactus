@@ -45,7 +45,7 @@ log = Tool {
 -- Agent that uses various tools
 tool_demo = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a helpful assistant that demonstrates using various tools.
 
 Available tools:

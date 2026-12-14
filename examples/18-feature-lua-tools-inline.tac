@@ -14,7 +14,7 @@ local done = require("tactus.tools.done")
 -- Agent with inline Lua function tools
 text_processor = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     tool_choice = "required",
     system_prompt = [[You are a text processing assistant.
 

@@ -224,9 +224,9 @@ def _normalize_model_for_litellm(model: Optional[str], provider: Optional[str]) 
     Normalize Agent model/provider configuration to LiteLLM's expected format.
 
     Supported inputs:
-    - model="openai/gpt-4o-mini" (already normalized)
-    - model="openai:gpt-4o-mini" (colon provider separator -> slash)
-    - provider="openai", model="gpt-4o-mini" (combine to "openai/gpt-4o-mini")
+    - model="openai/gpt-6-luna" (already normalized)
+    - model="openai:gpt-6-luna" (colon provider separator -> slash)
+    - provider="openai", model="gpt-6-luna" (combine to "openai/gpt-6-luna")
 
     Note: Some provider model IDs (e.g., Bedrock) may contain ':' as part of the model ID
     (version suffix). If provider is provided and the model does not start with

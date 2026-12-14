@@ -106,7 +106,7 @@ tool_paths:
   - "./examples/tools"
 
 # Override model for this specific procedure
-default_model: "gpt-4o-mini"
+default_model: "gpt-6-luna"
 
 # Optional: procedure-specific MCP servers
 # mcp_servers:
@@ -132,7 +132,7 @@ In an `Agent { ... }` block you can add:
 ```lua
 agent = Agent {
   name = "agent",
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "…",
   retry = {
     enabled = true,
@@ -447,10 +447,10 @@ default_model: "gpt-4o"
 
 **Sidecar** (`quick_task.tac.yml`):
 ```yaml
-default_model: "gpt-4o-mini"
+default_model: "gpt-6-luna"
 ```
 
-**Result**: This specific procedure uses `gpt-4o-mini` instead of the default `gpt-4o`.
+**Result**: This specific procedure uses `gpt-6-luna` instead of the default `gpt-4o`.
 
 ### Example 3: Extend Tool Paths
 
@@ -481,7 +481,7 @@ tool_paths:
 
 ```bash
 # Root config has default_model: "gpt-4o"
-# Sidecar has default_model: "gpt-4o-mini"
+# Sidecar has default_model: "gpt-6-luna"
 
 # CLI argument overrides everything:
 tactus run procedure.tac --param model="gpt-3.5-turbo"
@@ -572,7 +572,7 @@ Environment variables have the **lowest priority** and are overridden by any con
 # mortgage_calculator.tac.yml
 tool_paths:
   - "./financial_tools"
-default_model: "gpt-4o-mini"  # Cheaper model for simple math
+default_model: "gpt-6-luna"  # Cheaper model for simple math
 ```
 
 ### 3. Use Directory Configs for Shared Settings

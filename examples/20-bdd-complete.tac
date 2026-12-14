@@ -6,7 +6,7 @@ local done = require("tactus.tools.done")
 -- Agent
 processor = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "Process the task: {input.task}. Call done when finished.",
   initial_message = "Start processing",
   tools = {done},

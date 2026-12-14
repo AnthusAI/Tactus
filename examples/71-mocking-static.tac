@@ -56,7 +56,7 @@ Mocks {
 -- Agent that uses mocked tools
 info_gatherer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are an information gathering assistant.
 
 You have access to these tools:

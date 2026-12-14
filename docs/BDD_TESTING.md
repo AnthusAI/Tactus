@@ -295,7 +295,7 @@ Mocks {
 -- Agent using mocked tools
 assistant = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "You help with weather queries.",
     tools = {weather, done}
 }
@@ -337,7 +337,7 @@ DSPy modules are mocked using the same `Mocks {}` primitive as tools. Simply spe
 
 ```lua
 -- Configure the real LM for production
-LM("openai/gpt-4o-mini")
+LM("openai/gpt-6-luna")
 
 -- Create your module
 qa = Module {
@@ -408,7 +408,7 @@ search = mcp.brave_search.search
 
 researcher = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "Research: {input.topic}",
   tools = {search, done}
 }

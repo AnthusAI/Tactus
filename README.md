@@ -465,7 +465,7 @@ local done = require("tactus.tools.done")
 
 greeter = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = [[
     You are a friendly greeter. Greet the user by name: {input.name}
     When done, call the done tool.
@@ -775,7 +775,7 @@ Score 1.0 if the agent:
 - Called the done tool appropriately
 Score 0.0 otherwise.
       ]],
-      model = "openai/gpt-4o-mini"
+      model = "openai/gpt-6-luna"
     }
   }
 }
@@ -1002,7 +1002,7 @@ researcher = Agent {
 
 summarizer = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",  -- Use GPT-4o-mini for simple summarization
+  model = "gpt-6-luna",  -- Use GPT-4o-mini for simple summarization
   system_prompt = "Summarize the findings concisely...",
   tools = {done}
 }
@@ -1380,7 +1380,7 @@ Tactus provides **comprehensive cost and performance tracking** for all LLM call
 **Real-time cost reporting:**
 
 ```
-💰 Cost researcher: $0.000375 (250 tokens, gpt-4o-mini, 1.2s)
+💰 Cost researcher: $0.000375 (250 tokens, gpt-6-luna, 1.2s)
 💰 Cost summarizer: $0.000750 (500 tokens, gpt-4o, 2.1s)
 
 ✓ Procedure completed: 2 iterations, 3 tools used

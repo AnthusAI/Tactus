@@ -71,7 +71,7 @@ Without this check the misspelled key is silently ignored and the procedure runs
 
 ```lua
 local search_web = Tool { description = "Search", input = {}, function(args) return {} end }
-helper = Agent { provider = "openai", model = "gpt-4o-mini", system_prompt = "Help",
+helper = Agent { provider = "openai", model = "gpt-6-luna", system_prompt = "Help",
                  tools = {serch_web} }
 Procedure { function(input) return Stat.get("x") end }
 ```

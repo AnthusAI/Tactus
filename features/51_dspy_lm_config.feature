@@ -9,7 +9,7 @@ Feature: DSPy Language Model Configuration
   # Basic Configuration Tests
 
   Scenario: Configure OpenAI model
-    When I configure an LM with "openai/gpt-4o-mini"
+    When I configure an LM with "openai/gpt-6-luna"
     Then the LM should be available for use
     And the current LM should be set
 
@@ -19,24 +19,24 @@ Feature: DSPy Language Model Configuration
     And the current LM should be set
 
   Scenario: Configure with custom parameters
-    When I configure an LM with model "openai/gpt-4o-mini" and temperature 0.3
+    When I configure an LM with model "openai/gpt-6-luna" and temperature 0.3
     Then the LM should be available for use
     And the LM temperature should be 0.3
 
   Scenario: Configure with max_tokens parameter
-    When I configure an LM with model "openai/gpt-4o-mini" and max_tokens 500
+    When I configure an LM with model "openai/gpt-6-luna" and max_tokens 500
     Then the LM should be available for use
     And the LM max_tokens should be 500
 
   # Global State Management
 
   Scenario: Get current LM after configuration
-    When I configure an LM with "openai/gpt-4o-mini"
+    When I configure an LM with "openai/gpt-6-luna"
     Then I can retrieve the current LM
-    And the current LM model should be "openai/gpt-4o-mini"
+    And the current LM model should be "openai/gpt-6-luna"
 
   Scenario: Switch between multiple LMs
-    When I configure an LM with "openai/gpt-4o-mini"
+    When I configure an LM with "openai/gpt-6-luna"
     And I configure another LM with "anthropic/claude-3-5-sonnet-20241022"
     Then the current LM model should be "anthropic/claude-3-5-sonnet-20241022"
 
@@ -50,7 +50,7 @@ Feature: DSPy Language Model Configuration
           lm_configured = field.boolean{required = true}
         },
         function(input)
-          LM("openai/gpt-4o-mini")
+          LM("openai/gpt-6-luna")
           return {lm_configured = true}
         end
       }
@@ -67,7 +67,7 @@ Feature: DSPy Language Model Configuration
           lm_configured = field.boolean{required = true}
         },
         function(input)
-          LM "openai/gpt-4o-mini" {
+          LM "openai/gpt-6-luna" {
             temperature = 0.5,
             max_tokens = 1000
           }
@@ -89,8 +89,8 @@ Feature: DSPy Language Model Configuration
         },
         function(input)
           -- Configure first LM
-          local lm1 = LM("openai/gpt-4o-mini")
-          local first = "gpt-4o-mini"
+          local lm1 = LM("openai/gpt-6-luna")
+          local first = "gpt-6-luna"
 
           -- Configure second LM
           local lm2 = LM("anthropic/claude-3-5-sonnet-20241022")
@@ -105,19 +105,19 @@ Feature: DSPy Language Model Configuration
       """
     When the procedure is parsed and executed
     Then the procedure should complete successfully
-    And the output first_model should be "gpt-4o-mini"
+    And the output first_model should be "gpt-6-luna"
     And the output second_model should be "claude-3-5-sonnet"
 
   # Environment Variable Integration
 
   Scenario: LM uses environment variable for API key
     Given environment variable "OPENAI_API_KEY" is set to "test-key"
-    When I configure an LM with "openai/gpt-4o-mini" without explicit api_key
+    When I configure an LM with "openai/gpt-6-luna" without explicit api_key
     Then the LM should use the environment API key
 
   Scenario: Override environment variable with explicit API key
     Given environment variable "OPENAI_API_KEY" is set to "env-key"
-    When I configure an LM with model "openai/gpt-4o-mini" and api_key "explicit-key"
+    When I configure an LM with model "openai/gpt-6-luna" and api_key "explicit-key"
     Then the LM should use "explicit-key" instead of environment key
 
   # Error Handling
@@ -135,14 +135,14 @@ Feature: DSPy Language Model Configuration
   # Advanced Configuration
 
   Scenario: Configure LM with custom API base URL
-    When I configure an LM with model "openai/gpt-4o-mini" and api_base "https://custom.api.com"
+    When I configure an LM with model "openai/gpt-6-luna" and api_base "https://custom.api.com"
     Then the LM should be available for use
     And the LM should use the custom API base
 
   Scenario: Configure LM with all parameters
     When I configure an LM with full configuration:
       | parameter    | value                    |
-      | model        | openai/gpt-4o-mini       |
+      | model        | openai/gpt-6-luna       |
       | temperature  | 0.7                      |
       | max_tokens   | 2000                     |
       | api_key      | test-key                 |
@@ -174,16 +174,16 @@ Feature: DSPy Language Model Configuration
           model_in_func2 = field.string{required = true}
         },
         function(input)
-          LM("openai/gpt-4o-mini")
+          LM("openai/gpt-6-luna")
 
           local function get_model_1()
             local lm = get_current_lm()
-            return "gpt-4o-mini"
+            return "gpt-6-luna"
           end
 
           local function get_model_2()
             local lm = get_current_lm()
-            return "gpt-4o-mini"
+            return "gpt-6-luna"
           end
 
           return {
@@ -195,5 +195,5 @@ Feature: DSPy Language Model Configuration
       """
     When the procedure is parsed and executed
     Then the procedure should complete successfully
-    And the output model_in_func1 should be "gpt-4o-mini"
-    And the output model_in_func2 should be "gpt-4o-mini"
+    And the output model_in_func1 should be "gpt-6-luna"
+    And the output model_in_func2 should be "gpt-6-luna"

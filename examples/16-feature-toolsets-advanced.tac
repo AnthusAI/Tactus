@@ -19,7 +19,7 @@ local done = require("tactus.tools.done")
 -- Agent 1: Uses config-defined combined toolset
 analyst = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a financial analyst with access to calculation tools.
 List the available tools and then call the done Tool.]],
     initial_message = "What tools do you have available?",
@@ -32,7 +32,7 @@ List the available tools and then call the done Tool.]],
 -- Agent 2: Uses filtering to include only specific tools
 calculator = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a calculator with access to mathematical functions.
 List your tools and call done when finished.]],
     initial_message = "What mathematical tools can you use?",
@@ -46,7 +46,7 @@ List your tools and call done when finished.]],
 -- Agent 3: Uses prefixing for namespacing
 prefixed_agent = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You have prefixed tools. List them and call done.]],
     initial_message = "Show me your prefixed tools",
     tools = {
@@ -59,7 +59,7 @@ prefixed_agent = Agent {
 -- Agent 4: Uses exclusion to remove specific tools
 restricted = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You have most tools except excluded ones. List them and call done.]],
     initial_message = "What tools do you have?",
     tools = {
@@ -72,7 +72,7 @@ restricted = Agent {
 -- Agent 5: Explicitly no tools (for observation/analysis only)
 observer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are an observer with no tools. Just respond with your observation.]],
     initial_message = "Observe that you have no tools available.",
     tools = {}  -- Explicitly empty - NO tools at all

@@ -78,7 +78,7 @@ Model "urgent_classifier" {
     fallback = {
         type = "llm",
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         prompt = "Is this feedback urgent? Respond 'urgent' or 'not_urgent': {text}"
     }
 }
@@ -119,7 +119,7 @@ Model "urgent-classifier" {
                 trainer = "llm",
                 hyperparameters = {
                     provider = "openai",
-                    model = "gpt-4o-mini",
+                    model = "gpt-6-luna",
                     prompt = "Classify: {text}"
                 }
             },

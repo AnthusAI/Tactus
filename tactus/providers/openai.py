@@ -16,6 +16,7 @@ class OpenAIProvider:
     KNOWN_MODELS = {
         "gpt-4o",
         "gpt-4o-mini",
+        "gpt-6-luna",
         "gpt-4-turbo",
         "gpt-4-turbo-preview",
         "gpt-4",

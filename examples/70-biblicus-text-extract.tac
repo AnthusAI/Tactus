@@ -37,7 +37,7 @@ Procedure {
     function(input)
         local result = text.extract({
             text = input.input_text,
-            client = {provider = "openai", model = "gpt-4o-mini"},
+            client = {provider = "openai", model = "gpt-6-luna"},
             prompt_template = "Extract the names mentioned in the text.",
         })
 

@@ -28,7 +28,7 @@ Feature: Default Provider and Model Settings
   Scenario: Default model setting
   Given a Lua DSL file with content:
   """
-  default_model = "gpt-4o-mini"
+  default_model = "gpt-6-luna"
 
   worker = Agent {
   provider = "openai",
@@ -89,7 +89,7 @@ Feature: Default Provider and Model Settings
   Given a Lua DSL file with content:
   """
   default_provider = "openai"
-  default_model = "gpt-4o-mini"
+  default_model = "gpt-6-luna"
 
   worker1 = Agent {
   system_prompt = "Work 1",

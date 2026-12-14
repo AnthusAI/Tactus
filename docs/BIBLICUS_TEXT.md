@@ -17,7 +17,7 @@ Each operation accepts a `client` table that mirrors Biblicus `LlmClientConfig`:
 ```lua
 client = {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     api_key = "optional",
     api_base = "optional",
     temperature = 0.2,
@@ -32,7 +32,7 @@ client = {
 }
 ```
 
-If you pass a full LiteLLM model string (e.g. `openai/gpt-4o-mini`) you may omit
+If you pass a full LiteLLM model string (e.g. `openai/gpt-6-luna`) you may omit
 `provider`.
 
 ## Text Operations
@@ -52,7 +52,7 @@ only need to provide the user instruction in `prompt_template`.
 ```lua
 local result = text.extract({
     text = "Alice met Bob in Paris.",
-    client = { provider = "openai", model = "gpt-4o-mini" },
+    client = { provider = "openai", model = "gpt-6-luna" },
     prompt_template = "Extract the person names in the text.",
 })
 ```
@@ -62,7 +62,7 @@ local result = text.extract({
 ```lua
 local result = text.annotate({
     text = "Ada wrote code.",
-    client = { provider = "openai", model = "gpt-4o-mini" },
+    client = { provider = "openai", model = "gpt-6-luna" },
     prompt_template = "Label the word code as artifact.",
     allowed_attributes = {"label"}
 })
@@ -73,7 +73,7 @@ local result = text.annotate({
 ```lua
 local result = text.link({
     text = "Alice met Bob and Bob waved.",
-    client = { provider = "openai", model = "gpt-4o-mini" },
+    client = { provider = "openai", model = "gpt-6-luna" },
     prompt_template = "Link repeated names to their first mention.",
     id_prefix = "link_"
 })
@@ -84,7 +84,7 @@ local result = text.link({
 ```lua
 local result = text.redact({
     text = "The secret is safe.",
-    client = { provider = "openai", model = "gpt-4o-mini" },
+    client = { provider = "openai", model = "gpt-6-luna" },
     prompt_template = "Redact the word secret.",
     redaction_types = nil
 })
@@ -95,7 +95,7 @@ local result = text.redact({
 ```lua
 local result = text.slice({
     text = "First sentence. Second sentence.",
-    client = { provider = "openai", model = "gpt-4o-mini" },
+    client = { provider = "openai", model = "gpt-6-luna" },
     prompt_template = "Split the text into two slices at the sentence boundary.",
 })
 ```

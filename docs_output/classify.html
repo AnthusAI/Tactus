@@ -285,7 +285,7 @@ local LLMClassifier = require(&#34;tactus.text.classify.llm&#34;)
 local classifier = LLMClassifier:new {
     classes = {&#34;Yes&#34;, &#34;No&#34;},
     prompt = &#34;Is this a question?&#34;,
-    model = &#34;openai/gpt-4o-mini&#34;
+    model = &#34;openai/gpt-6-luna&#34;
 }
 local result = classifier:classify(&#34;How are you?&#34;)
 

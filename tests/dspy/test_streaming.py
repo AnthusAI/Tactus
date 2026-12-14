@@ -43,7 +43,7 @@ class TestStreamingConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
         )
         assert agent.log_handler is log_handler
@@ -53,7 +53,7 @@ class TestStreamingConfiguration:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             disable_streaming=True,
         )
         assert agent.disable_streaming is True
@@ -65,7 +65,7 @@ class TestStreamingConfiguration:
             "test_agent",
             {
                 "system_prompt": "Test",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "log_handler": log_handler,
             },
         )
@@ -77,7 +77,7 @@ class TestStreamingConfiguration:
             "test_agent",
             {
                 "system_prompt": "Test",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "disable_streaming": True,
             },
         )
@@ -96,7 +96,7 @@ class TestShouldStream:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
         )
         assert agent._should_stream() is False
 
@@ -106,7 +106,7 @@ class TestShouldStream:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
         )
         assert agent._should_stream() is True
@@ -117,7 +117,7 @@ class TestShouldStream:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
             disable_streaming=True,
         )
@@ -133,7 +133,7 @@ class TestShouldStream:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
             output_schema={"result": {"type": "string", "required": True}},
         )
@@ -146,7 +146,7 @@ class TestShouldStream:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
             # Default output_schema is {"response": {"type": "string", "required": False}}
         )
@@ -265,7 +265,7 @@ class TestStreamingWithExistingEventLoop:
         agent = DSPyAgentHandle(
             name="test_agent",
             system_prompt="Test prompt",
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             log_handler=log_handler,
         )
 

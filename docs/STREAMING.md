@@ -24,7 +24,7 @@ When you have an `output` block defined, the system will:
 ```lua
 -- STREAMING WORKS - even with outputs defined
 storyteller = Agent {
-    model = "openai/gpt-4o-mini",
+    model = "openai/gpt-6-luna",
     system_prompt = "You are a creative storyteller...",
 }
 
