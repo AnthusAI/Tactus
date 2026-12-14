@@ -154,13 +154,13 @@ def test_merge_configs_multiple(config_manager):
     configs = [
         {"tool_paths": ["./common"], "model": "gpt-4o"},
         {"tool_paths": ["./specific"], "temperature": 0.7},
-        {"model": "gpt-4o-mini"},
+        {"model": "gpt-6-luna"},
     ]
 
     result = config_manager._merge_configs(configs)
 
     assert result["tool_paths"] == ["./common", "./specific"]
-    assert result["model"] == "gpt-4o-mini"  # Last one wins
+    assert result["model"] == "gpt-6-luna"  # Last one wins
     assert result["temperature"] == 0.7
 
 

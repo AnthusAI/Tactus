@@ -9,16 +9,16 @@ from tactus.model_params import (
 
 def test_lite_llm_model_id():
     assert lite_llm_model_id("openai/gpt-5.4-mini") == "gpt-5.4-mini"
-    assert lite_llm_model_id("gpt-4o-mini") == "gpt-4o-mini"
+    assert lite_llm_model_id("gpt-6-luna") == "gpt-6-luna"
 
 
 def test_is_openai_gpt5_family_model():
     assert is_openai_gpt5_family_model("openai/gpt-5.4-mini") is True
     assert is_openai_gpt5_family_model("openai/gpt-5-mini") is True
-    assert is_openai_gpt5_family_model("openai/gpt-4o-mini") is False
+    assert is_openai_gpt5_family_model("openai/gpt-4o") is False
 
 
 def test_default_temperature_for_model():
     assert default_temperature_for_model("openai/gpt-5.4-mini") is None
-    assert default_temperature_for_model("openai/gpt-4o-mini") == 0.0
+    assert default_temperature_for_model("openai/gpt-4o") == 0.0
     assert default_temperature_for_model("anthropic/claude-3-5-sonnet-20241022") == 0.0

@@ -12,7 +12,7 @@ from tactus.testing.mock_hitl import MockHITLHandler
 AGENT_OUTPUT_PROCEDURE_TEMPLATE = textwrap.dedent("""
     speaker = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Reply briefly.",
         AGENT_OUTPUT_BLOCK
     }

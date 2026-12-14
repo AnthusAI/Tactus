@@ -5,7 +5,7 @@ local done = require("tactus.tools.done")
 
 formatter = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a helpful assistant that formats data.
 
 When given a task, complete it and call the 'done' tool with your result.

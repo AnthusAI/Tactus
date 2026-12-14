@@ -563,7 +563,7 @@ def step_given_agent_with_various_settings(context):
 
     context.agent = create_dspy_agent(
         "test_agent",
-        {"system_prompt": "Be helpful", "model": "openai/gpt-4o-mini", "temperature": 0.7},
+        {"system_prompt": "Be helpful", "model": "openai/gpt-6-luna", "temperature": 0.7},
     )
 
 
@@ -572,7 +572,7 @@ def step_inspect_agent(context):
     """Inspect agent."""
     context.agent_inspection = {
         "system_prompt": "Be helpful",
-        "model": "openai/gpt-4o-mini",
+        "model": "openai/gpt-6-luna",
         "history_length": 0,
         "temperature": 0.7,
     }

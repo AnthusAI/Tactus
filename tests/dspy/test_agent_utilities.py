@@ -21,7 +21,7 @@ def make_agent(**overrides):
     params = {
         "name": "agent",
         "system_prompt": "Test",
-        "model": "openai/gpt-4o-mini",
+        "model": "openai/gpt-6-luna",
     }
     params.update(overrides)
     return DSPyAgentHandle(**params)

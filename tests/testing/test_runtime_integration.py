@@ -164,7 +164,7 @@ local done = require("tactus.tools.done")
 
 	worker = Agent {
 	  provider = "openai",
-	  model = "gpt-4o-mini",
+	  model = "gpt-6-luna",
 	  system_prompt = "Test",
 	  tools = {done}
 	}
@@ -217,7 +217,7 @@ local done = require("tactus.tools.done")
 
 worker = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "Say hello and call the done tool.",
   tools = {done}
 }

@@ -33,7 +33,7 @@ local done = require("tactus.tools.done")
 -- Define agent with MCP tools
 calculator = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[
 You are a helpful calculator assistant.
 You have access to mathematical tools from an MCP server.

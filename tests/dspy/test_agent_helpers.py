@@ -230,11 +230,11 @@ def test_cost_split_follows_the_models_per_token_prices():
     from tactus.dspy.agent import split_cost_between_prompt_and_completion
 
     prompt_cost, completion_cost = split_cost_between_prompt_and_completion(
-        "gpt-4o-mini", 24, 7, 7.8e-06
+        "gpt-6-luna", 23, 11, 7.8e-06
     )
 
-    assert prompt_cost == pytest.approx(3.6e-06, rel=0.01)
-    assert completion_cost == pytest.approx(4.2e-06, rel=0.01)
+    assert prompt_cost == pytest.approx(2.3e-06, rel=0.01)
+    assert completion_cost == pytest.approx(5.5e-06, rel=0.01)
     assert prompt_cost + completion_cost == pytest.approx(7.8e-06)
 
 
@@ -252,5 +252,5 @@ def test_cost_split_falls_back_to_token_share_for_an_unpriced_model():
 def test_cost_split_is_zero_without_tokens_or_cost():
     from tactus.dspy.agent import split_cost_between_prompt_and_completion
 
-    assert split_cost_between_prompt_and_completion("gpt-4o-mini", 0, 0, 1.0) == (0.0, 0.0)
-    assert split_cost_between_prompt_and_completion("gpt-4o-mini", 5, 5, 0.0) == (0.0, 0.0)
+    assert split_cost_between_prompt_and_completion("gpt-6-luna", 0, 0, 1.0) == (0.0, 0.0)
+    assert split_cost_between_prompt_and_completion("gpt-6-luna", 5, 5, 0.0) == (0.0, 0.0)

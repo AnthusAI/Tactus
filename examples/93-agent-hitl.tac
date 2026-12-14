@@ -46,7 +46,7 @@ Toolset "hitl_approval" {
 }
 
 deployment_reviewer = Agent {
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     provider = "openai",
     tool_choice = "required",
 

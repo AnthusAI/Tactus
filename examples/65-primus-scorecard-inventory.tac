@@ -5,7 +5,7 @@ local done = require("tactus.tools.done")
 
 scorecard_inventory_agent = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[
 You are a reporting agent.
 You must do exactly two tool calls in this order:

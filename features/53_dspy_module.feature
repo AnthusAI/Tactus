@@ -5,7 +5,7 @@ Feature: DSPy Module Creation and Strategies
 
   Background:
     Given dspy is installed as a dependency
-    And an LM is configured with "openai/gpt-4o-mini"
+    And an LM is configured with "openai/gpt-6-luna"
 
   # Module Creation with Different Strategies
 

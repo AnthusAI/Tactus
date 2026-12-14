@@ -17,12 +17,12 @@ class TestLLMModelBackend:
     def test_llm_backend_initialization(self):
         """Test LLM backend initializes correctly."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify sentiment as positive or negative",
             temperature=0.0,
         )
 
-        assert backend.model == "openai/gpt-4o-mini"
+        assert backend.model == "openai/gpt-6-luna"
         assert backend.system_prompt == "Classify sentiment as positive or negative"
         assert backend.temperature == 0.0
 
@@ -51,7 +51,7 @@ class TestLLMModelBackend:
     def test_llm_backend_predict_success(self):
         """Test LLM backend successfully predicts with valid response."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify sentiment",
         )
 
@@ -73,7 +73,7 @@ class TestLLMModelBackend:
     def test_llm_backend_parse_direction_start(self):
         """Test LLM backend parses from start for fine-tuned models."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="start",
         )
@@ -97,7 +97,7 @@ class TestLLMModelBackend:
     def test_llm_backend_parse_direction_end(self):
         """Test LLM backend parses from end for chain-of-thought."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="end",
         )
@@ -121,7 +121,7 @@ class TestLLMModelBackend:
     def test_llm_backend_retry_on_invalid_response(self):
         """Test LLM backend returns raw response text without JSON retries/parsing."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             retries=2,
         )
@@ -148,7 +148,7 @@ class TestLLMModelBackend:
     def test_llm_backend_fails_after_max_retries(self):
         """Test LLM backend surfaces raw response when content is not JSON."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             retries=2,
         )
@@ -169,7 +169,7 @@ class TestLLMModelBackend:
     def test_llm_backend_cost_tracking(self):
         """Test LLM backend tracks cumulative costs."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
         )
 
@@ -203,7 +203,7 @@ class TestModelPrimitiveLLMBackend:
         """Test Model primitive creates LLM backend for type='llm'."""
         config = {
             "type": "llm",
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "system_prompt": "Classify sentiment",
             "input": {"text": "string"},
             "output": {"label": "string", "confidence": "float"},
@@ -212,7 +212,7 @@ class TestModelPrimitiveLLMBackend:
         model = ModelPrimitive("sentiment_classifier", config)
 
         assert isinstance(model.backend, LLMModelBackend)
-        assert model.backend.model == "openai/gpt-4o-mini"
+        assert model.backend.model == "openai/gpt-6-luna"
 
     def test_model_primitive_passes_runtime_gpt5_controls_to_llm_backend(self):
         """Test Model primitive forwards runtime controls to type='llm' backend."""
@@ -270,7 +270,7 @@ class TestModelPrimitiveLLMBackend:
         """Test Model primitive predict with LLM backend."""
         config = {
             "type": "llm",
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "system_prompt": "Classify sentiment",
             "input": {"text": "string"},
             "output": {"label": "string"},
@@ -303,7 +303,7 @@ class TestModelPrimitiveLLMBackend:
         """Test Model primitive validates input before LLM backend call."""
         config = {
             "type": "llm",
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "system_prompt": "Classify",
             "input": {"text": "string", "lang": "string"},
         }
@@ -322,7 +322,7 @@ class TestModelPrimitiveLLMBackend:
     async def test_llm_backend_async_predict(self):
         """Test LLM backend async predict() wrapper."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify sentiment",
         )
 
@@ -343,7 +343,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_non_dict_input(self):
         """Test LLM backend with non-dict input (str branch)."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify sentiment",
         )
 
@@ -367,7 +367,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_string_output_from_agent(self):
         """Test LLM backend when agent_result.output is string instead of dict."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify sentiment",
         )
 
@@ -386,7 +386,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_parse_error_start_no_json(self):
         """Test LLM backend returns raw text when no JSON is present."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="start",
             retries=0,  # No retries to test error path
@@ -406,7 +406,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_parse_error_start_invalid_json(self):
         """Test LLM backend returns raw text when JSON-looking content is invalid."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="start",
             retries=0,
@@ -426,7 +426,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_parse_error_end_no_json(self):
         """Test LLM backend returns raw text when response does not end with JSON."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="end",
             retries=0,
@@ -446,7 +446,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_parse_error_end_invalid_json(self):
         """Test LLM backend returns raw text for invalid JSON fragments."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             parse_direction="end",
             retries=0,
@@ -466,7 +466,7 @@ class TestModelPrimitiveLLMBackend:
     def test_llm_backend_agent_exception_propagates(self):
         """Test that exceptions from agent propagate correctly."""
         backend = LLMModelBackend(
-            model="openai/gpt-4o-mini",
+            model="openai/gpt-6-luna",
             system_prompt="Classify",
             retries=1,
         )

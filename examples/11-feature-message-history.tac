@@ -4,7 +4,7 @@
 
 chatbot = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "You are a helpful chatbot. Answer questions concisely.",
 }
 

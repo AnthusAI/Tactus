@@ -16,7 +16,7 @@ Procedure {
     -- Define an LLM-based sentiment classifier Model
     local classifier = Model "sentiment_classifier" {
         type = "llm",
-        model = "openai/gpt-4o-mini",
+        model = "openai/gpt-6-luna",
 
         -- System prompt describes the classification task
         system_prompt = [[

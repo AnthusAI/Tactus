@@ -38,7 +38,7 @@ build new workflows around the legacy `.turn()` spelling.
 
 ```lua
 my_agent = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   system_prompt = "You are helpful and concise.",
   tools = { /* ... */ }
 }
@@ -54,8 +54,8 @@ Procedure {
 
 Model naming note:
 
-- Preferred: `model = "provider/model"` (LiteLLM format, e.g. `"openai/gpt-4o-mini"`).
-- Supported: `provider = "openai", model = "gpt-4o-mini"` (Tactus will normalize to `"openai/gpt-4o-mini"`).
+- Preferred: `model = "provider/model"` (LiteLLM format, e.g. `"openai/gpt-6-luna"`).
+- Supported: `provider = "openai", model = "gpt-6-luna"` (Tactus will normalize to `"openai/gpt-6-luna"`).
 
 Agents are non-deterministic by nature; you typically structure correctness around:
 
@@ -70,7 +70,7 @@ A turn's `result.output` is the agent's reply as plain text unless that agent de
 
 ```lua
 local speaker = Agent {
-    model = "openai/gpt-4o-mini",
+    model = "openai/gpt-6-luna",
     system_prompt = "Reply in one sentence.",
 }
 
@@ -92,7 +92,7 @@ The same value applies to streaming and non-streaming calls:
 
 ```lua
 assistant = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   request_timeout = 60,
 }
 ```
@@ -104,7 +104,7 @@ stack without sending an inference request:
 from tactus.dspy import prewarm_agent_runtime
 
 prewarm_agent_runtime(
-    "openai/gpt-4o-mini",
+    "openai/gpt-6-luna",
     request_timeout=60,
 )
 ```
@@ -122,7 +122,7 @@ turn already supplies the latest user message:
 
 ```lua
 assistant = Agent {
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   steering_enabled = false,
 }
 ```

@@ -85,7 +85,7 @@ async def test_tcp_transport_sends_request_and_yields_events(monkeypatch: pytest
     events = []
     async for event in client.llm_chat(
         provider="openai",
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         messages=[{"role": "user", "content": "hi"}],
         stream=True,
     ):
@@ -177,7 +177,7 @@ async def test_tls_transport_uses_ssl_context(monkeypatch: pytest.MonkeyPatch):
     events = []
     async for event in client.llm_chat(
         provider="openai",
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         messages=[{"role": "user", "content": "hi"}],
         stream=False,
     ):

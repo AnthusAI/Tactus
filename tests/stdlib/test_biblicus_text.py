@@ -16,9 +16,9 @@ def test_normalize_client_config_parses_provider_prefix(monkeypatch):
         "_require_biblicus_text",
         lambda: {"LlmClientConfig": DummyClientConfig},
     )
-    config = biblicus_text._normalize_client_config({"model": "openai/gpt-4o-mini"})
+    config = biblicus_text._normalize_client_config({"model": "openai/gpt-6-luna"})
     assert config.payload["provider"] == "openai"
-    assert config.payload["model"] == "gpt-4o-mini"
+    assert config.payload["model"] == "gpt-6-luna"
 
 
 def test_normalize_client_config_requires_dict():
@@ -51,10 +51,10 @@ def test_normalize_client_config_strips_explicit_provider_prefix(monkeypatch):
         lambda: {"LlmClientConfig": DummyClientConfig},
     )
     config = biblicus_text._normalize_client_config(
-        {"provider": "openai", "model": "openai/gpt-4o-mini"}
+        {"provider": "openai", "model": "openai/gpt-6-luna"}
     )
     assert config.payload["provider"] == "openai"
-    assert config.payload["model"] == "gpt-4o-mini"
+    assert config.payload["model"] == "gpt-6-luna"
 
 
 def test_normalize_client_config_requires_provider(monkeypatch):
@@ -64,7 +64,7 @@ def test_normalize_client_config_requires_provider(monkeypatch):
         lambda: {"LlmClientConfig": DummyClientConfig},
     )
     try:
-        biblicus_text._normalize_client_config({"model": "gpt-4o-mini"})
+        biblicus_text._normalize_client_config({"model": "gpt-6-luna"})
     except ValueError as exc:
         assert "client.provider is required" in str(exc)
     else:
@@ -93,7 +93,7 @@ def test_prepare_request_strips_mock_text_when_mock_mode_zero(monkeypatch):
     monkeypatch.setenv("TACTUS_MOCK_MODE", "0")
     monkeypatch.setattr(biblicus_text, "_normalize_client_config", lambda _c: "client")
     payload = biblicus_text._prepare_request(
-        {"client": {"provider": "openai", "model": "gpt-4o-mini"}, "mock_marked_up_text": "x"}
+        {"client": {"provider": "openai", "model": "gpt-6-luna"}, "mock_marked_up_text": "x"}
     )
     assert "mock_marked_up_text" not in payload
     os.environ.pop("TACTUS_MOCK_MODE", None)
@@ -247,7 +247,7 @@ def test_extract_calls_biblicus(monkeypatch):
             "apply_text_extract": lambda _req: DummyResponse(),
         },
     )
-    result = biblicus_text.extract({"client": {"provider": "openai", "model": "gpt-4o-mini"}})
+    result = biblicus_text.extract({"client": {"provider": "openai", "model": "gpt-6-luna"}})
     assert result == {"ok": True}
 
 
@@ -270,7 +270,7 @@ def test_slice_calls_biblicus(monkeypatch):
             "apply_text_slice": lambda _req: DummyResponse(),
         },
     )
-    result = biblicus_text.slice({"client": {"provider": "openai", "model": "gpt-4o-mini"}})
+    result = biblicus_text.slice({"client": {"provider": "openai", "model": "gpt-6-luna"}})
     assert result == {"ok": True}
 
 
@@ -293,7 +293,7 @@ def test_annotate_calls_biblicus(monkeypatch):
             "apply_text_annotate": lambda _req: DummyResponse(),
         },
     )
-    result = biblicus_text.annotate({"client": {"provider": "openai", "model": "gpt-4o-mini"}})
+    result = biblicus_text.annotate({"client": {"provider": "openai", "model": "gpt-6-luna"}})
     assert result == {"ok": True}
 
 
@@ -316,7 +316,7 @@ def test_redact_calls_biblicus(monkeypatch):
             "apply_text_redact": lambda _req: DummyResponse(),
         },
     )
-    result = biblicus_text.redact({"client": {"provider": "openai", "model": "gpt-4o-mini"}})
+    result = biblicus_text.redact({"client": {"provider": "openai", "model": "gpt-6-luna"}})
     assert result == {"ok": True}
 
 
@@ -339,7 +339,7 @@ def test_link_calls_biblicus(monkeypatch):
             "apply_text_link": lambda _req: DummyResponse(),
         },
     )
-    result = biblicus_text.link({"client": {"provider": "openai", "model": "gpt-4o-mini"}})
+    result = biblicus_text.link({"client": {"provider": "openai", "model": "gpt-6-luna"}})
     assert result == {"ok": True}
 
 
@@ -394,7 +394,7 @@ def test_mock_marked_up_text_passes_through_in_mock_mode(monkeypatch):
 
     result = biblicus_text.extract(
         {
-            "client": {"provider": "openai", "model": "gpt-4o-mini"},
+            "client": {"provider": "openai", "model": "gpt-6-luna"},
             "text": "Alice met Bob.",
             "mock_marked_up_text": "<span>Alice</span> met <span>Bob</span>.",
         }

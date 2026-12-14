@@ -6,15 +6,15 @@ from tactus.dspy.agent import DSPyAgentHandle, _normalize_model_for_litellm
 
 
 def test_normalize_model_for_litellm_passthrough():
-    assert _normalize_model_for_litellm("openai/gpt-4o-mini", None) == "openai/gpt-4o-mini"
+    assert _normalize_model_for_litellm("openai/gpt-6-luna", None) == "openai/gpt-6-luna"
 
 
 def test_normalize_model_for_litellm_colon_provider_separator():
-    assert _normalize_model_for_litellm("openai:gpt-4o-mini", None) == "openai/gpt-4o-mini"
+    assert _normalize_model_for_litellm("openai:gpt-6-luna", None) == "openai/gpt-6-luna"
 
 
 def test_normalize_model_for_litellm_combines_provider_and_model():
-    assert _normalize_model_for_litellm("gpt-4o-mini", "openai") == "openai/gpt-4o-mini"
+    assert _normalize_model_for_litellm("gpt-6-luna", "openai") == "openai/gpt-6-luna"
 
 
 def test_normalize_model_for_litellm_does_not_rewrite_version_colon_when_provider_given():
@@ -42,13 +42,13 @@ def test_agent_scoped_lm_uses_normalized_model(monkeypatch):
     agent = DSPyAgentHandle(
         name="agent",
         provider="openai",
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
         reasoning_effort="xhigh",
         verbosity="low",
     )
     agent({"message": "hello"})
 
-    assert called["model"] == "openai/gpt-4o-mini"
+    assert called["model"] == "openai/gpt-6-luna"
     assert called["kwargs"]["reasoning_effort"] == "xhigh"
     assert called["kwargs"]["verbosity"] == "low"
 

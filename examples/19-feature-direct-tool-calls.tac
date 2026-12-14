@@ -49,7 +49,7 @@ local done = require("tactus.tools.done")
 -- Agent for summarizing (only has done tool - doesn't need calculation tools)
 summarizer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a helpful assistant that summarizes calculation results.
 
 Given the calculation results in the context, provide a brief, friendly summary

@@ -15,7 +15,7 @@ GREETER_PROCEDURE_WITHOUT_POLICY = textwrap.dedent("""
 
     greeter = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Greet the person by name using say_hello, then call done.",
         tools = { done },
         inline_tools = {

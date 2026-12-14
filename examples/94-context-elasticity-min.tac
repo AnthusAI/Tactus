@@ -35,7 +35,7 @@ budgeted_context = Context {
 
 Brief = Agent {
   provider = "openai",
-  model = "gpt-4o-mini",
+  model = "gpt-6-luna",
   system_prompt = "You are a helpful assistant.",
   context = budgeted_context
 }

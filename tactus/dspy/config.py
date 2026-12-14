@@ -106,7 +106,7 @@ def configure_lm(
     Configure the default Language Model for DSPy operations.
 
     This uses LiteLLM's model naming convention:
-    - OpenAI: "openai/gpt-4o", "openai/gpt-4o-mini"
+    - OpenAI: "openai/gpt-4o", "openai/gpt-6-luna"
     - Anthropic: "anthropic/claude-3-5-sonnet-20241022"
     - AWS Bedrock: "bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0"
     - Google: "gemini/gemini-pro"

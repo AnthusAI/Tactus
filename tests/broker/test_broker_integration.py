@@ -85,7 +85,7 @@ async def test_brokered_lm_non_streaming(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setenv("TACTUS_BROKER_SOCKET", str(socket_path))
 
         async with BrokerServer(socket_path, openai_backend=_FakeOpenAIBackend()):
-            lm = BrokeredLM("openai/gpt-4o-mini")
+            lm = BrokeredLM("openai/gpt-6-luna")
             resp = await lm.aforward(messages=[{"role": "user", "content": "hi"}])
 
     assert resp.choices[0].message.content == "hello"
@@ -101,7 +101,7 @@ async def test_brokered_lm_streaming_sends_model_response_stream_chunks(
         monkeypatch.setenv("TACTUS_BROKER_SOCKET", str(socket_path))
 
         async with BrokerServer(socket_path, openai_backend=_FakeOpenAIBackend()):
-            lm = BrokeredLM("openai/gpt-4o-mini")
+            lm = BrokeredLM("openai/gpt-6-luna")
             send_stream = _FakeSendStream()
 
             with dspy.settings.context(send_stream=send_stream):

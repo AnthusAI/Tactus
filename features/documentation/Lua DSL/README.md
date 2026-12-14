@@ -883,7 +883,7 @@ agent "greeter" {
 }
 
 agent "researcher" {
-    model = "gpt-4o-mini",  -- Override default for cost savings
+    model = "gpt-6-luna",  -- Override default for cost savings
     system_prompt = [[
         Research interesting facts about the name: {params.name}
         Provide 2-3 interesting findings.

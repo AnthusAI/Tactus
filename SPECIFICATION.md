@@ -1626,7 +1626,7 @@ local done = require("tactus.tools.done")
 
 greeter = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "You are a friendly greeter.",
     tools = {done}
 }
@@ -1685,7 +1685,7 @@ analyst = Agent {
 summarizer = Agent {
     provider = "openai",
     model = {
-        name = "gpt-4o-mini",
+        name = "gpt-6-luna",
         temperature = 0.3,
         max_tokens = 500
     },
@@ -1737,7 +1737,7 @@ specialist = Agent {
 }
 
 Procedure {
-    default_model = "gpt-4o-mini",
+    default_model = "gpt-6-luna",
     default_provider = "openai",
 
     function(input)
@@ -1754,7 +1754,7 @@ local done = require("tactus.tools.done")
 
 openai_agent = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "Fast processing with OpenAI.",
     tools = {done}
 }
@@ -1778,7 +1778,7 @@ local done = require("tactus.tools.done")
 
 simple_agent = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = "You are a helpful assistant.",
     tools = {done}
 }
@@ -1805,7 +1805,7 @@ local done = require("tactus.tools.done")
 
 efficient_agent = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     module = "Raw",
     system_prompt = "You are concise.",
     tools = {done}
@@ -1845,7 +1845,7 @@ Configure the language model for DSPy modules using `LM()`:
 
 ```lua
 -- LM uses LiteLLM format: "provider/model-name"
-LM("openai/gpt-4o-mini")
+LM("openai/gpt-6-luna")
 
 -- For reasoning models
 LM("openai/gpt-5", {
@@ -1912,7 +1912,7 @@ outline_generator = Module {
 Chain modules to build complex workflows:
 
 ```lua
-LM("openai/gpt-4o-mini")
+LM("openai/gpt-6-luna")
 
 -- Step 1: Generate outline
 outline_gen = Module {
