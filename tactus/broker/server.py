@@ -91,6 +91,30 @@ def _usage_from_completion(completion: Any) -> dict[str, int]:
     }
 
 
+def _host_priced_cost_of_usage(model: Any, usage: dict[str, int]) -> Optional[float]:
+    """
+    Price a call on the host, where the full model price list is installed.
+
+    The sandbox container's own price list can be older than the host's, so a
+    model the host knows can look unmapped inside the container and cost 0.
+    """
+    if not isinstance(model, str) or not model:
+        return None
+    try:
+        from litellm.cost_calculator import cost_per_token
+
+        prompt_cost, completion_cost = cost_per_token(
+            model=model,
+            prompt_tokens=usage.get("prompt_tokens", 0),
+            completion_tokens=usage.get("completion_tokens", 0),
+            call_type="completion",
+        )
+        return float(prompt_cost) + float(completion_cost)
+    except Exception as pricing_error:
+        logger.warning("Could not price '%s' on the host: %s", model, pricing_error)
+        return None
+
+
 def _flatten_exceptions(exc: BaseException) -> list[BaseException]:
     """Flatten BaseExceptionGroup into a list of leaf exceptions."""
     if isinstance(exc, BaseExceptionGroup):
@@ -984,6 +1008,7 @@ class _BaseBrokerServer:
                 done_data = {
                     "text": accumulated_text,
                     "usage": streamed_usage,
+                    "cost": _host_priced_cost_of_usage(model, streamed_usage),
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
@@ -1036,6 +1061,7 @@ class _BaseBrokerServer:
             done_data = {
                 "text": text,
                 "usage": _usage_from_completion(resp),
+                "cost": _host_priced_cost_of_usage(model, _usage_from_completion(resp)),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data
@@ -1385,6 +1411,7 @@ class _BaseBrokerServer:
                 done_data = {
                     "text": accumulated_text,
                     "usage": streamed_usage,
+                    "cost": _host_priced_cost_of_usage(model, streamed_usage),
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
@@ -1437,6 +1464,7 @@ class _BaseBrokerServer:
             done_data = {
                 "text": text,
                 "usage": _usage_from_completion(resp),
+                "cost": _host_priced_cost_of_usage(model, _usage_from_completion(resp)),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data
@@ -2158,6 +2186,7 @@ class BrokerServer(_BaseBrokerServer):
                 done_data = {
                     "text": accumulated_text,
                     "usage": streamed_usage,
+                    "cost": _host_priced_cost_of_usage(model, streamed_usage),
                 }
                 if tool_calls_accumulator:
                     done_data["tool_calls"] = tool_calls_accumulator
@@ -2218,6 +2247,7 @@ class BrokerServer(_BaseBrokerServer):
             done_data = {
                 "text": text,
                 "usage": _usage_from_completion(resp),
+                "cost": _host_priced_cost_of_usage(model, _usage_from_completion(resp)),
             }
             if tool_calls_data:
                 done_data["tool_calls"] = tool_calls_data

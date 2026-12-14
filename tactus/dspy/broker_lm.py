@@ -34,6 +34,18 @@ def _split_provider_model(model: str) -> tuple[str, str]:
 DEFAULT_BROKERED_MAX_TOKENS = 4000
 
 
+def _with_host_priced_cost(host_priced_cost, model_response):
+    """
+    Record the cost the host worked out, where LiteLLM looks for it.
+
+    The container's own price list may not know a model the host does, so the
+    host's price is used instead of letting the container price the call at 0.
+    """
+    if isinstance(host_priced_cost, (int, float)) and not isinstance(host_priced_cost, bool):
+        model_response._hidden_params["response_cost"] = float(host_priced_cost)
+    return model_response
+
+
 class BrokeredLM(dspy.BaseLM):
     """
     A DSPy-compatible LM that delegates completion calls to the broker.
@@ -127,6 +139,7 @@ class BrokeredLM(dspy.BaseLM):
             chunks: list[ModelResponseStream] = []
             tool_calls_data = None
             streamed_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+            host_priced_cost = None
             async for event in self._client.llm_chat(
                 provider="openai",
                 model=model_id,
@@ -158,6 +171,7 @@ class BrokeredLM(dspy.BaseLM):
                     data = event.get("data") or {}
                     tool_calls_data = data.get("tool_calls")
                     streamed_usage = data.get("usage") or streamed_usage
+                    host_priced_cost = data.get("cost")
                     logger.debug(
                         f"[BROKER_LM] Stream complete with {len(tool_calls_data) if tool_calls_data else 0} tool calls"
                     )
@@ -193,22 +207,26 @@ class BrokeredLM(dspy.BaseLM):
                 message_data["tool_calls"] = tool_calls_data
                 finish_reason = "tool_calls"
 
-            return ModelResponse(
-                model=model_id,
-                choices=[
-                    {
-                        "index": 0,
-                        "finish_reason": finish_reason,
-                        "message": message_data,
-                    }
-                ],
-                usage=streamed_usage,
+            return _with_host_priced_cost(
+                host_priced_cost,
+                ModelResponse(
+                    model=model_id,
+                    choices=[
+                        {
+                            "index": 0,
+                            "finish_reason": finish_reason,
+                            "message": message_data,
+                        }
+                    ],
+                    usage=streamed_usage,
+                ),
             )
 
         # Non-streaming path
         final_text = ""
         tool_calls_data = None
         usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        host_priced_cost = None
         async for event in self._client.llm_chat(
             provider="openai",
             model=model_id,
@@ -226,6 +244,7 @@ class BrokeredLM(dspy.BaseLM):
                 final_text = data.get("text") or ""
                 tool_calls_data = data.get("tool_calls")
                 usage = data.get("usage") or usage
+                host_priced_cost = data.get("cost")
                 break
             if event_type == "error":
                 err = event.get("error") or {}
@@ -237,14 +256,17 @@ class BrokeredLM(dspy.BaseLM):
             # Keep tool calls as plain dictionaries (already in OpenAI format from broker)
             message_data["tool_calls"] = tool_calls_data
 
-        return ModelResponse(
-            model=model_id,
-            choices=[
-                {
-                    "index": 0,
-                    "finish_reason": "tool_calls" if tool_calls_data else "stop",
-                    "message": message_data,
-                }
-            ],
-            usage=usage,
+        return _with_host_priced_cost(
+            host_priced_cost,
+            ModelResponse(
+                model=model_id,
+                choices=[
+                    {
+                        "index": 0,
+                        "finish_reason": "tool_calls" if tool_calls_data else "stop",
+                        "message": message_data,
+                    }
+                ],
+                usage=usage,
+            ),
         )
