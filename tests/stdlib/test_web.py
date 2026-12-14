@@ -239,3 +239,7 @@ def test_deep_research_reserved_api_is_not_implemented():
     assert result["ok"] is False
     assert result["provider"] == "gemini"
     assert result["error"]["code"] == "NOT_IMPLEMENTED"
+
+
+def test_openai_default_model_is_gpt_6_luna():
+    assert impl.DEFAULT_OPENAI_MODEL == "gpt-6-luna"

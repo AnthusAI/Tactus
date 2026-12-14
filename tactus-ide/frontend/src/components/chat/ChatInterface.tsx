@@ -27,7 +27,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ workspaceRoot }) =
     sendMessage,
   } = useChatSSE(workspaceRoot, {
     provider: 'openai',
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     temperature: 0.7,
     max_tokens: 4000,
   });

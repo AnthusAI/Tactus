@@ -50,7 +50,7 @@ def start_conversation():
             "workspace_root": "/path/to/workspace",
             "config": {
                 "provider": "openai",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 ...
             }
         }
@@ -154,7 +154,7 @@ def stream_message():
             "message": "user message",
             "config": {
                 "provider": "openai",
-                "model": "gpt-4o",
+                "model": "gpt-6-luna",
                 "temperature": 0.7,
                 "max_tokens": 4000
             }

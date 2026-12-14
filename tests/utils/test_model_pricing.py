@@ -53,3 +53,8 @@ def test_get_model_pricing_unknown_model_uses_default():
 def test_get_model_pricing_single_token_name_uses_default():
     pricing = get_model_pricing("unknown", provider="openai")
     assert pricing == DEFAULT_PRICING
+
+
+def test_gpt_6_luna_is_priced():
+    pricing = get_model_pricing("gpt-6-luna", "openai")
+    assert pricing == {"input": 0.10, "output": 0.50}
