@@ -411,3 +411,43 @@ def test_brokered_lm_forward_uses_syncify(monkeypatch):
     assert captured["fn"].__self__ is lm
     assert captured["fn"].__func__ is lm.aforward.__func__
     assert captured["kwargs"]["prompt"] == "hi"
+
+
+@pytest.mark.asyncio
+async def test_brokered_lm_uses_the_cost_the_host_priced_without_streaming():
+    events = [
+        {
+            "event": "done",
+            "data": {
+                "text": "Paris",
+                "usage": {"prompt_tokens": 23, "completion_tokens": 11, "total_tokens": 34},
+                "cost": 7.8e-06,
+            },
+        }
+    ]
+    lm = BrokeredLM(model="openai/gpt-6-luna", socket_path="sock")
+    lm._client = DummyClient(events)
+
+    response = await lm.aforward(messages=[{"role": "user", "content": "Capital of France?"}])
+
+    assert response._hidden_params["response_cost"] == 7.8e-06
+
+
+@pytest.mark.asyncio
+async def test_brokered_lm_leaves_cost_unset_when_the_host_sent_none():
+    events = [
+        {
+            "event": "done",
+            "data": {
+                "text": "Paris",
+                "usage": {"prompt_tokens": 23, "completion_tokens": 11, "total_tokens": 34},
+                "cost": None,
+            },
+        }
+    ]
+    lm = BrokeredLM(model="openai/gpt-6-luna", socket_path="sock")
+    lm._client = DummyClient(events)
+
+    response = await lm.aforward(messages=[{"role": "user", "content": "Capital of France?"}])
+
+    assert "response_cost" not in response._hidden_params

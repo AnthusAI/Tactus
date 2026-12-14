@@ -19,7 +19,7 @@ SUPPORT_PROCEDURE_TEMPLATE = textwrap.dedent("""
 
     support = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Refund the order, then call done.",
         tools = { done },
         inline_tools = {

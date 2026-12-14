@@ -110,7 +110,7 @@ def test_validate_file_rejects_non_task_declarations_in_include(tmp_path):
         Task "fetch" { entry = function() end }
         alpha = Agent {
             provider = "openai",
-            model = "gpt-4o-mini",
+            model = "gpt-6-luna",
             system_prompt = "Test."
         }
         """,

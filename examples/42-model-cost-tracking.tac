@@ -17,7 +17,7 @@ Procedure {
     -- LLM Model with cost tracking
     local llm_classifier = Model "llm_classifier" {
         type = "llm",
-        model = "openai/gpt-4o-mini",
+        model = "openai/gpt-6-luna",
         system_prompt = "Classify sentiment as positive, negative, or neutral. Return JSON: {\"label\": string}",
         input = { text = "string" },
         output = { label = "string" },

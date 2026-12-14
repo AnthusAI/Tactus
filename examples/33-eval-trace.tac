@@ -17,7 +17,7 @@ search = Tool {
 
 researcher = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a research assistant.
 
 When given a topic, search for information and then provide a summary.
@@ -29,7 +29,7 @@ When given a topic, search for information and then provide a summary.
 
 reviewer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a quality reviewer.
 
 Review the research and call 'done' with your assessment.]],

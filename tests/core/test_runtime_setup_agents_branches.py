@@ -223,7 +223,7 @@ async def test_setup_agents_infers_provider_prefix_from_model_colon(monkeypatch)
         agents={
             "agent": {
                 "system_prompt": "system",
-                "model": "openai:gpt-4o-mini",
+                "model": "openai:gpt-6-luna",
             }
         }
     )
@@ -243,7 +243,7 @@ async def test_setup_agents_infers_provider_prefix_from_model_colon(monkeypatch)
 
     await runtime._setup_agents(context={})
 
-    assert captured["model"] == "openai/gpt-4o-mini"
+    assert captured["model"] == "openai/gpt-6-luna"
 
 
 @pytest.mark.asyncio
@@ -256,7 +256,7 @@ async def test_setup_agents_infers_provider_prefix_from_model_slash(monkeypatch)
         agents={
             "agent": {
                 "system_prompt": "system",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
             }
         }
     )
@@ -276,7 +276,7 @@ async def test_setup_agents_infers_provider_prefix_from_model_slash(monkeypatch)
 
     await runtime._setup_agents(context={})
 
-    assert captured["model"] == "openai/gpt-4o-mini"
+    assert captured["model"] == "openai/gpt-6-luna"
 
 
 @pytest.mark.asyncio
@@ -289,7 +289,7 @@ async def test_setup_agents_requires_provider_when_model_has_no_prefix(monkeypat
         agents={
             "agent": {
                 "system_prompt": "system",
-                "model": "gpt-4o-mini",
+                "model": "gpt-6-luna",
             }
         }
     )

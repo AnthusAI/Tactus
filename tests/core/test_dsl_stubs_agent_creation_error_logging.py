@@ -20,7 +20,7 @@ def test_agent_immediate_creation_unexpected_error_is_logged(monkeypatch) -> Non
     handle = stubs["Agent"](
         {
             "provider": "openai",
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "system_prompt": "x",
         }
     )

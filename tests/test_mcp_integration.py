@@ -77,7 +77,7 @@ procedure: |
 agents:
     test_agent:
         provider: "openai"
-        model: "gpt-4o-mini"
+        model: "gpt-6-luna"
         system_prompt: "You are a test agent. Call the add_numbers tool with a=5 and b=3."
         initial_message: "Start"
         tools:

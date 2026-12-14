@@ -12,7 +12,7 @@ local done = require("tactus.tools.done")
 
 analyst = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[
 You are a data analyst.
 

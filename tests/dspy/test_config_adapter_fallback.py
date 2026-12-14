@@ -22,5 +22,5 @@ def test_configure_llm_adapter_fallback(monkeypatch):
     )
 
     monkeypatch.setattr(dspy_config, "dspy", dummy_dspy)
-    dspy_config.configure_lm("openai/gpt-4o-mini")
+    dspy_config.configure_lm("openai/gpt-6-luna")
     assert created["fallback"] is True

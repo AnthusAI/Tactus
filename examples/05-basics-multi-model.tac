@@ -16,7 +16,7 @@ IMPORTANT: You MUST call the 'done' tool when finished, passing your research as
 
 summarizer = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a summarizer. Create a brief 1-2 paragraph summary of the provided text.
 IMPORTANT: You MUST call the 'done' tool when finished, passing your summary as the 'reason' argument.
 ]],
@@ -81,7 +81,7 @@ Procedure {
         return {
           research = research,
           summary = summary,
-          models_used = {"gpt-4o", "gpt-4o-mini"}
+          models_used = {"gpt-4o", "gpt-6-luna"}
         }
     end
 }

@@ -17,7 +17,7 @@ local done = require("tactus.tools.done")
 -- Agent with access to local tools
 assistant = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a helpful assistant with access to tools for calculations.
 
 IMPORTANT WORKFLOW:

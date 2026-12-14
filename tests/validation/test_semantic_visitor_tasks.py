@@ -12,7 +12,7 @@ def test_include_tasks_requires_task_only_source():
         IncludeTasks("tasks.tac")
         alpha = Agent {
             provider = "openai",
-            model = "gpt-4o-mini",
+            model = "gpt-6-luna",
             system_prompt = "Test."
         }
         """)

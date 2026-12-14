@@ -4,7 +4,7 @@
 
 extractor = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You extract city information. Return ONLY structured data with these fields:
 - city: city name
 - country: country name

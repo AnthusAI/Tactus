@@ -6,7 +6,7 @@ local sentiment = models.LLMModel{
   name = "sentiment",
   classes = {"positive", "negative"},
   prompt = "Classify sentiment as positive or negative.",
-  model = "openai/gpt-4o-mini",
+  model = "openai/gpt-6-luna",
   temperature = 0.0
 }
 

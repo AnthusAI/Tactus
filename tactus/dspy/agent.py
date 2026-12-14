@@ -100,6 +100,44 @@ def tool_calls_saved_with_turn(tool_calls: list) -> list:
 DEFAULT_MAX_TOOL_FOLLOWUP_ROUNDS = 16
 
 
+def split_cost_between_prompt_and_completion(
+    model: str, prompt_tokens: int, completion_tokens: int, total_cost: float
+) -> tuple[float, float]:
+    """
+    Split a call's total cost into prompt and completion parts.
+
+    Prompt and completion tokens are priced differently, so the split follows
+    the model's per-token prices when LiteLLM knows them. Only when it does not
+    is the total split by the share of tokens.
+    """
+    prompt_tokens = int(prompt_tokens or 0)
+    completion_tokens = int(completion_tokens or 0)
+    total_tokens = prompt_tokens + completion_tokens
+    if total_tokens <= 0 or total_cost <= 0:
+        return 0.0, 0.0
+
+    try:
+        from litellm.cost_calculator import cost_per_token
+
+        priced_prompt, priced_completion = cost_per_token(
+            model=model,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            call_type="completion",
+        )
+        priced_total = float(priced_prompt) + float(priced_completion)
+        if priced_total > 0:
+            prompt_share = float(priced_prompt) / priced_total
+            return total_cost * prompt_share, total_cost * (1.0 - prompt_share)
+    except Exception:
+        pass
+
+    return (
+        total_cost * (prompt_tokens / total_tokens),
+        total_cost * (completion_tokens / total_tokens),
+    )
+
+
 @dataclass(frozen=True)
 class ToolExecutionOutcome:
     had_tool_calls: bool = False
@@ -186,9 +224,9 @@ def _normalize_model_for_litellm(model: Optional[str], provider: Optional[str]) 
     Normalize Agent model/provider configuration to LiteLLM's expected format.
 
     Supported inputs:
-    - model="openai/gpt-4o-mini" (already normalized)
-    - model="openai:gpt-4o-mini" (colon provider separator -> slash)
-    - provider="openai", model="gpt-4o-mini" (combine to "openai/gpt-4o-mini")
+    - model="openai/gpt-6-luna" (already normalized)
+    - model="openai:gpt-6-luna" (colon provider separator -> slash)
+    - provider="openai", model="gpt-6-luna" (combine to "openai/gpt-6-luna")
 
     Note: Some provider model IDs (e.g., Bedrock) may contain ':' as part of the model ID
     (version suffix). If provider is provided and the model does not start with
@@ -519,13 +557,12 @@ class DSPyAgentHandle:
 
         total_cost = float(total_cost or 0.0)
 
-        # Approximate prompt/completion split by token ratio
-        if total_tokens > 0 and total_cost > 0:
-            prompt_cost = total_cost * (prompt_tokens / total_tokens)
-            completion_cost = total_cost * (completion_tokens / total_tokens)
-        else:
-            prompt_cost = 0.0
-            completion_cost = 0.0
+        prompt_cost, completion_cost = split_cost_between_prompt_and_completion(
+            str(model) if model is not None else "",
+            prompt_tokens,
+            completion_tokens,
+            total_cost,
+        )
 
         cost_stats = CostStats(
             total_cost=total_cost,
@@ -1064,12 +1101,12 @@ class DSPyAgentHandle:
         # Calculate per-token costs (approximate)
         # Note: LiteLLM provides total cost, we can approximate prompt/completion split
         # based on token ratios
-        if total_tokens > 0 and total_cost > 0:
-            prompt_cost = total_cost * (prompt_tokens / total_tokens)
-            completion_cost = total_cost * (completion_tokens / total_tokens)
-        else:
-            prompt_cost = 0.0
-            completion_cost = 0.0
+        prompt_cost, completion_cost = split_cost_between_prompt_and_completion(
+            str(last_call.get("model") or self.model or ""),
+            prompt_tokens,
+            completion_tokens,
+            total_cost,
+        )
 
         # Extract duration from response metadata
         response = last_call.get("response")

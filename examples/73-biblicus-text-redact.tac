@@ -35,7 +35,7 @@ Procedure {
     function(input)
         local result = text.redact({
             text = input.input_text,
-            client = {provider = "openai", model = "gpt-4o-mini"},
+            client = {provider = "openai", model = "gpt-6-luna"},
             prompt_template = "Wrap the word secret in <span> tags and return the updated text.",
             redaction_types = nil,
         })

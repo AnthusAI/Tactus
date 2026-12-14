@@ -233,7 +233,7 @@ def setup_default_mocks():
     """Set up default mock providers for common OpenAI models."""
     openai_models = [
         "gpt-4o",
-        "gpt-4o-mini",
+        "gpt-6-luna",
         "gpt-4-turbo",
         "gpt-4-turbo-preview",
         "o1",

@@ -51,7 +51,7 @@ Feature: tactus validate catches mistakes and explains them
       }
       helper = Agent {
         provider = "openai",
-        model = "gpt-4o-mini",
+        model = "gpt-6-luna",
         system_prompt = "Help",
         tools = {serch_web}
       }

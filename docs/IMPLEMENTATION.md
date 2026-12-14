@@ -1236,7 +1236,7 @@ This enables structured agent outputs that are validated and exposed as `result.
 **Example:**
 ```lua
 Extractor = Agent {
-    model = "openai/gpt-4o-mini",
+    model = "openai/gpt-6-luna",
     output = {
         city = {type = "string", required = true},
         country = {type = "string", required = true},

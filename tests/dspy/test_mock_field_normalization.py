@@ -15,7 +15,7 @@ def test_mock_message_field_normalized_to_response():
     agent = DSPyAgentHandle(
         name="test_agent",
         system_prompt="Test agent",
-        model="openai/gpt-4o-mini",
+        model="openai/gpt-6-luna",
         registry=None,
         mock_manager=None,
     )
@@ -37,7 +37,7 @@ def test_mock_response_field_not_overwritten():
     agent = DSPyAgentHandle(
         name="test_agent",
         system_prompt="Test agent",
-        model="openai/gpt-4o-mini",
+        model="openai/gpt-6-luna",
         registry=None,
         mock_manager=None,
     )
@@ -60,7 +60,7 @@ def test_mock_without_message_field():
     agent = DSPyAgentHandle(
         name="test_agent",
         system_prompt="Test agent",
-        model="openai/gpt-4o-mini",
+        model="openai/gpt-6-luna",
         registry=None,
         mock_manager=None,
     )
@@ -83,7 +83,7 @@ def test_mock_data_with_tool_calls():
     agent = DSPyAgentHandle(
         name="test_agent",
         system_prompt="Test agent",
-        model="openai/gpt-4o-mini",
+        model="openai/gpt-6-luna",
         registry=None,
         mock_manager=None,
     )

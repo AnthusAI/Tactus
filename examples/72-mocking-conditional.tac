@@ -59,7 +59,7 @@ Mocks {
 -- Agent that uses conditional tools
 assistant = Agent {
     provider = "openai",
-    model = "gpt-4o-mini",
+    model = "gpt-6-luna",
     system_prompt = [[You are a helpful assistant with translation and calculation tools.
 
 You have access to:

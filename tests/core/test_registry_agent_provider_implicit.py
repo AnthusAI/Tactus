@@ -6,7 +6,7 @@ def test_validate_allows_agent_provider_omitted_when_model_is_provider_slash_mod
     builder.register_agent(
         "World",
         {
-            "model": "openai/gpt-4o-mini",
+            "model": "openai/gpt-6-luna",
             "system_prompt": "You are World.",
         },
     )
@@ -22,7 +22,7 @@ def test_validate_allows_agent_provider_omitted_when_model_is_provider_colon_mod
     builder.register_agent(
         "World",
         {
-            "model": "openai:gpt-4o-mini",
+            "model": "openai:gpt-6-luna",
             "system_prompt": "You are World.",
         },
     )
@@ -38,7 +38,7 @@ def test_validate_allows_agent_provider_omitted_when_model_is_dict_with_provider
     builder.register_agent(
         "World",
         {
-            "model": {"name": "openai/gpt-4o-mini", "temperature": 0.5},
+            "model": {"name": "openai/gpt-6-luna", "temperature": 0.5},
             "system_prompt": "You are World.",
         },
     )
@@ -54,7 +54,7 @@ def test_validate_rejects_agent_provider_omitted_when_model_has_no_provider_pref
     builder.register_agent(
         "World",
         {
-            "model": "gpt-4o-mini",
+            "model": "gpt-6-luna",
             "system_prompt": "You are World.",
         },
     )

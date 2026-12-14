@@ -94,7 +94,7 @@ def _make_agent(monkeypatch, **kwargs):
         "_build_module",
         lambda self: types.SimpleNamespace(module=lambda **_kw: dspy.Prediction(response="ok")),
     )
-    return DSPyAgentHandle(name="agent", model="openai/gpt-4o-mini", **kwargs)
+    return DSPyAgentHandle(name="agent", model="openai/gpt-6-luna", **kwargs)
 
 
 def _patch_import_for(module_name, monkeypatch, error=True):
@@ -899,7 +899,7 @@ class TestCallAndExecute:
 
         result = agent._execute_turn({"message": "hi", "context": {"x": 1}})
 
-        assert create_lm_calls["model"] == "openai/gpt-4o-mini"
+        assert create_lm_calls["model"] == "openai/gpt-6-luna"
         assert create_lm_calls["kwargs"]["tool_choice"] == "auto"
         assert result["tools"] == ["tool"]
         assert result["context"] == {"x": 1}
@@ -937,7 +937,7 @@ class TestCallAndExecute:
 
     def test_execute_turn_without_overrides(self, monkeypatch):
         agent = _make_agent(monkeypatch, initial_message="hello")
-        agent.model = "openai:gpt-4o-mini"
+        agent.model = "openai:gpt-6-luna"
         monkeypatch.setattr("tactus.dspy.config.get_current_lm", lambda: None)
         monkeypatch.setattr("tactus.dspy.config.configure_lm", lambda *_args, **_kwargs: None)
         monkeypatch.setattr(agent, "_convert_toolsets_to_dspy_tools_sync", lambda: [])
@@ -1632,7 +1632,7 @@ class TestAgentUtilities:
             return types.SimpleNamespace(module=lambda **_kw: dspy.Prediction(response="ok"))
 
         monkeypatch.setattr("tactus.dspy.agent.create_module", fake_create_module)
-        DSPyAgentHandle(name="agent", toolsets=[DummyToolset({})], model="openai/gpt-4o-mini")
+        DSPyAgentHandle(name="agent", toolsets=[DummyToolset({})], model="openai/gpt-6-luna")
 
         assert "tools" in captured["signature"]
 
@@ -1644,7 +1644,7 @@ class TestAgentUtilities:
             return types.SimpleNamespace(module=lambda **_kw: dspy.Prediction(response="ok"))
 
         monkeypatch.setattr("tactus.dspy.agent.create_module", fake_create_module)
-        DSPyAgentHandle(name="agent", model="openai/gpt-4o-mini")
+        DSPyAgentHandle(name="agent", model="openai/gpt-6-luna")
 
         assert "tools" not in captured["signature"]
 
@@ -1690,7 +1690,7 @@ class TestCreateAgent:
             "agent",
             {
                 "system_prompt": "hi",
-                "model": "openai/gpt-4o-mini",
+                "model": "openai/gpt-6-luna",
                 "output": {"x": {"type": "string"}},
             },
         )

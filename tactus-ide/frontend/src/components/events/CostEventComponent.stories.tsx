@@ -70,7 +70,7 @@ export const WithCacheHit: Story = {
       event_type: 'cost',
       timestamp: baseTimestamp,
       agent_name: 'cached_agent',
-      model: 'gpt-4o-mini',
+      model: 'gpt-6-luna',
       provider: 'openai',
       prompt_tokens: 1000,
       completion_tokens: 300,

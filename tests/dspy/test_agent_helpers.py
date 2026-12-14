@@ -224,3 +224,33 @@ def test_prediction_to_value_accepts_json_in_a_code_fence():
     prediction = TactusPrediction(dspy.Prediction(response='```json\n{"story": "item-1"}\n```'))
 
     assert agent._prediction_to_value(prediction) == {"story": "item-1"}
+
+
+def test_cost_split_follows_the_models_per_token_prices():
+    from tactus.dspy.agent import split_cost_between_prompt_and_completion
+
+    prompt_cost, completion_cost = split_cost_between_prompt_and_completion(
+        "gpt-6-luna", 23, 11, 7.8e-06
+    )
+
+    assert prompt_cost == pytest.approx(2.3e-06, rel=0.01)
+    assert completion_cost == pytest.approx(5.5e-06, rel=0.01)
+    assert prompt_cost + completion_cost == pytest.approx(7.8e-06)
+
+
+def test_cost_split_falls_back_to_token_share_for_an_unpriced_model():
+    from tactus.dspy.agent import split_cost_between_prompt_and_completion
+
+    prompt_cost, completion_cost = split_cost_between_prompt_and_completion(
+        "no-such-model-anywhere", 30, 10, 4.0
+    )
+
+    assert prompt_cost == pytest.approx(3.0)
+    assert completion_cost == pytest.approx(1.0)
+
+
+def test_cost_split_is_zero_without_tokens_or_cost():
+    from tactus.dspy.agent import split_cost_between_prompt_and_completion
+
+    assert split_cost_between_prompt_and_completion("gpt-6-luna", 0, 0, 1.0) == (0.0, 0.0)
+    assert split_cost_between_prompt_and_completion("gpt-6-luna", 5, 5, 0.0) == (0.0, 0.0)
