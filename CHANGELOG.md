@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.57.1 (2026-12-15)
+
+### Bug Fixes
+
+- **sandbox**: Report host-priced cost for sandboxed model calls and document it (#199)
+  ([#199](https://github.com/AnthusAI/Tactus/pull/199),
+  [`57b9515`](https://github.com/AnthusAI/Tactus/commit/57b9515759f4294a1322eab29ff1f06e2727d66e))
+
+### Documentation
+
+- **agentcore**: Record the 37.6-minute background run on AWS (tcts-f9fd8b) (#190)
+  ([#190](https://github.com/AnthusAI/Tactus/pull/190),
+  [`ae52c60`](https://github.com/AnthusAI/Tactus/commit/ae52c60cf0e91074733db135e15ab686788b98ba))
+
+
 ## v0.57.0 (2026-12-12)
 
 ### Bug Fixes
