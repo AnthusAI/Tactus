@@ -79,9 +79,7 @@ def run_budget_named_by_operator(
     max_tokens = _positive_number_or_none(max_tokens_on_command_line, int)
     max_cost = _positive_number_or_none(max_cost_on_command_line, float)
     if max_tokens is None:
-        max_tokens = _positive_number_or_none(
-            os.environ.get(MAX_TOKENS_ENVIRONMENT_VARIABLE), int
-        )
+        max_tokens = _positive_number_or_none(os.environ.get(MAX_TOKENS_ENVIRONMENT_VARIABLE), int)
     if max_cost is None:
         max_cost = _positive_number_or_none(os.environ.get(MAX_COST_ENVIRONMENT_VARIABLE), float)
     for configuration_path in operator_policy_configuration_paths_most_specific_first():
@@ -89,9 +87,7 @@ def run_budget_named_by_operator(
             break
         if not configuration_path.is_file():
             continue
-        settings = configuration_file_contents(configuration_path).get(
-            RUN_BUDGET_CONFIGURATION_KEY
-        )
+        settings = configuration_file_contents(configuration_path).get(RUN_BUDGET_CONFIGURATION_KEY)
         if not isinstance(settings, dict):
             continue
         if max_tokens is None:

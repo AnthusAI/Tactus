@@ -1511,7 +1511,9 @@ def run(
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                     control_handler=terminal_control_handler_for_sandbox(console),
                     require_command_permit=require_command_permit is True,
-                    run_budget_max_tokens=max_run_tokens if isinstance(max_run_tokens, int) else None,
+                    run_budget_max_tokens=(
+                        max_run_tokens if isinstance(max_run_tokens, int) else None
+                    ),
                     run_budget_max_cost_usd=(
                         max_run_cost if isinstance(max_run_cost, (int, float)) else None
                     ),
