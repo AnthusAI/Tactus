@@ -10,9 +10,22 @@
   "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "22b36ef9-ee5b-4ca9-8383-a694f7577020",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: part done. #197 replaced gpt-4o-mini with gpt-6-luna in defaults, examples, docs and tests. Still mixed: the default_model in tactus/protocols/config.py is gpt-4o, and README.md and a few docs still use gpt-4o and gpt-5 names. PR 147 (default every OpenAI model to gpt-6-luna) covers those defaults but conflicts with develop and needs a rebase; it stays open for this item.\n",
+      "created_at": "2026-12-31T21:15:01.010605Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-true-up"
+      }
+    }
+  ],
   "created_at": "2026-12-10T19:45:22.186746Z",
-  "updated_at": "2026-12-10T19:45:22.187114Z",
+  "updated_at": "2026-12-31T21:15:01.019860Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

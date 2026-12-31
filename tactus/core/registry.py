@@ -52,7 +52,7 @@ class AgentDeclaration(BaseModel):
 
     name: str
     provider: Optional[str] = None
-    model: Union[str, Dict[str, Any]] = "gpt-4o"
+    model: Union[str, Dict[str, Any]] = "gpt-6-luna"
     system_prompt: Union[str, Any]  # String with {markers} or Lua function
     initial_message: Optional[str] = None
     tools: list[Any] = Field(default_factory=list)  # Tool/toolset references and expressions
@@ -133,6 +133,10 @@ class AgentMockConfig(BaseModel):
     temporal: list[dict[str, Any]] = Field(
         default_factory=list,
         description="Optional temporal mock turns (1-indexed by agent turn).",
+    )
+    is_automatic_placeholder: bool = Field(
+        default=False,
+        description="True when the runtime generated this mock because the author declared none.",
     )
 
 

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "67755434-8af1-4367-ba90-7293cac5cef9",
+  "issue_id": "tcts-14e091f8-049d-4cb1-bb88-830d1f66b032",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-09T18:40:35.427Z",
+  "actor_id": "home",
+  "payload": {
+    "title": "Default every OpenAI model to gpt-6-luna",
+    "description": "Ryan's standing rule: every OpenAI language-model call uses GPT-6 Luna (gpt-6-luna). develop still defaults to gpt-4o, gpt-4, gpt-4o-mini and gpt-5.4-mini in the runtime, registry, config, IDE, evaluator, stdlib web and classify. Change every default to gpt-6-luna; explicit model choices keep working; non-OpenAI providers untouched. Recreates closed PR #124 from current develop.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": null,
+    "labels": []
+  }
+}

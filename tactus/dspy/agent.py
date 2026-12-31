@@ -138,6 +138,9 @@ def split_cost_between_prompt_and_completion(
     )
 
 
+MAXIMUM_TURNS_FOR_AUTOMATIC_PLACEHOLDER_MOCK = 50
+
+
 @dataclass(frozen=True)
 class ToolExecutionOutcome:
     had_tool_calls: bool = False
@@ -303,7 +306,7 @@ class DSPyAgentHandle:
         Args:
             name: Agent name (used for tracking/logging)
             system_prompt: System prompt for the agent
-            model: Model name (in LiteLLM format, e.g., "openai/gpt-4o")
+            model: Model name (in LiteLLM format, e.g., "openai/gpt-6-luna")
             provider: Provider name (deprecated, use model instead)
             tools: List of tools available to the agent
             toolsets: List of toolset names to include
@@ -1117,7 +1120,7 @@ class DSPyAgentHandle:
         # Extract model info
         model = last_call.get("model", self.model or "unknown")
 
-        # Parse provider from model string (e.g., "openai/gpt-4o" -> "openai")
+        # Parse provider from model string (e.g., "openai/gpt-6-luna" -> "openai")
         provider = "unknown"
         if "/" in str(model):
             provider = str(model).split("/")[0]
@@ -3063,6 +3066,18 @@ class DSPyAgentHandle:
 
         # Get agent mock config from registry.agent_mocks
         mock_config = self.registry.agent_mocks[agent_name]
+
+        if (
+            getattr(mock_config, "is_automatic_placeholder", False)
+            and self._turn_count > MAXIMUM_TURNS_FOR_AUTOMATIC_PLACEHOLDER_MOCK
+        ):
+            raise RuntimeError(
+                f"Agent '{agent_name}' was called {self._turn_count} times in mock mode "
+                "without finishing. It has no mock, so it never calls the 'done' tool and a "
+                "loop waiting on it cannot end. Add a mock for it, for example in the spec: "
+                f'And the agent "{agent_name}" calls tool "done" with args {{}}, or in a '
+                f'Mocks {{}} block: {agent_name} = {{ tool_calls = {{ {{ tool = "done", args = {{}} }} }} }}'
+            )
 
         temporal_turns = getattr(mock_config, "temporal", None) or []
         if temporal_turns:

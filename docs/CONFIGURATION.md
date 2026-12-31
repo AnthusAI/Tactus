@@ -442,7 +442,7 @@ tool_paths:
 
 **Root config** (`.tactus/config.yml`):
 ```yaml
-default_model: "gpt-4o"
+default_model: "gpt-6-luna"
 ```
 
 **Sidecar** (`quick_task.tac.yml`):
@@ -450,7 +450,7 @@ default_model: "gpt-4o"
 default_model: "gpt-6-luna"
 ```
 
-**Result**: This specific procedure uses `gpt-6-luna` instead of the default `gpt-4o`.
+**Result**: This specific procedure uses `gpt-6-luna` instead of the root default.
 
 ### Example 3: Extend Tool Paths
 
@@ -480,7 +480,7 @@ tool_paths:
 ### Example 4: CLI Override
 
 ```bash
-# Root config has default_model: "gpt-4o"
+# Root config has default_model: "gpt-5"
 # Sidecar has default_model: "gpt-6-luna"
 
 # CLI argument overrides everything:

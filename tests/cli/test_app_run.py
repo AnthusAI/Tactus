@@ -17,7 +17,11 @@ class DummyValidator:
     def validate(self, _source, _mode):
         if self._should_raise:
             raise ValueError("invalid")
-        return type("Result", (), {"registry": self._registry})()
+        return type(
+            "Result",
+            (),
+            {"registry": self._registry, "valid": True, "errors": [], "warnings": []},
+        )()
 
 
 class DummyConfigManager:

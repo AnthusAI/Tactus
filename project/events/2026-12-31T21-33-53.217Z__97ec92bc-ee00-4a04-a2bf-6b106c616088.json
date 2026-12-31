@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "97ec92bc-ee00-4a04-a2bf-6b106c616088",
+  "issue_id": "tcts-52c4097a-77a1-44a3-b62b-932d0e673f08",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T21:33:53.217Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Ship the IDE frontend inside the pip package",
+    "description": "tactus ide on a pip install now explains that the frontend is missing. Bundling needs the frontend built at release time; the build imports Tactus-HITL-components from a sibling checkout (../Tactus-HITL-components) and fails without it, and the release build_command in pyproject.toml has no Node step.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": []
+  }
+}

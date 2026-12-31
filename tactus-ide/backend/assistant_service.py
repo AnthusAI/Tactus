@@ -69,7 +69,7 @@ class AssistantService:
 
         # Configure DSPy LM
         provider = self.config.get("provider", "openai")
-        model = self.config.get("model", "gpt-4o")
+        model = self.config.get("model", "gpt-6-luna")
         temperature = self.config.get("temperature", 0.7)
         max_tokens = self.config.get("max_tokens", 4000)
 

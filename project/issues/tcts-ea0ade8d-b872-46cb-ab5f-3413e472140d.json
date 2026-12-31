@@ -10,9 +10,17 @@
   "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "b310b334-d4e2-4c3a-87bf-4c136a863ca4",
+      "author": "unknown",
+      "text": "Fixed on branch claude/project-thread-6jy3rw (PR pending): clear messages; IDE frontend bundling filed separately.",
+      "created_at": "2026-12-31T21:33:53.612351Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:02.510886Z",
-  "updated_at": "2026-12-10T19:45:02.511227Z",
+  "updated_at": "2026-12-31T21:33:53.621676Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -831,6 +831,11 @@ def run(
     real_all: bool = typer.Option(
         False, "--real-all", help="Use real implementations for all tools (disable all mocks)"
     ),
+    skip_validation: bool = typer.Option(
+        False,
+        "--skip-validation",
+        help="Run even if the file fails validation (by default a failing file is refused)",
+    ),
     mock: Optional[list[str]] = typer.Option(None, "--mock", help="Mock specific tool(s) by name"),
     real: Optional[list[str]] = typer.Option(
         None, "--real", help="Use real implementation for specific tool(s)"
@@ -1066,6 +1071,28 @@ def run(
 
     # Read workflow file
     source_content = workflow_file.read_text()
+
+    if file_format == "lua" and not _coerce_bool(skip_validation):
+        from tactus.cli.validate_report import render_validation_report
+
+        try:
+            pre_run_validation_result = TactusValidator().validate(
+                source_content, ValidationMode.FULL
+            )
+        except Exception:
+            pre_run_validation_result = None
+        if pre_run_validation_result is not None and not getattr(
+            pre_run_validation_result, "valid", True
+        ):
+            console.print(f"Validating: [bold]{workflow_file.name}[/bold]")
+            render_validation_report(
+                console, workflow_file, source_content, pre_run_validation_result, False
+            )
+            console.print(
+                "[red]Refusing to run a file that fails validation.[/red] "
+                "Fix the errors above, or pass --skip-validation to run it anyway."
+            )
+            raise typer.Exit(1)
 
     input_schema = {}
     if file_format == "lua":
@@ -2845,7 +2872,16 @@ def ide(
     import threading
     import time
     import webbrowser
-    from tactus.ide import create_app
+
+    try:
+        from tactus.ide import create_app
+    except ModuleNotFoundError as missing_module_error:
+        console.print(
+            f"[red]Error:[/red] The IDE needs optional packages that are not installed "
+            f"(missing: {missing_module_error.name}).\n"
+            "Install them with: [cyan]pip install 'tactus\\[ide]'[/cyan]"
+        )
+        raise typer.Exit(1)
 
     launch_token = os.environ.get("TACTUS_IDE_TOKEN") or secrets.token_urlsafe(32)
 
@@ -2895,7 +2931,12 @@ def ide(
         console.print("\n[yellow]Frontend not built. Building now...[/yellow]")
 
         if not frontend_dir.exists():
-            console.print(f"[red]Error:[/red] Frontend directory not found: {frontend_dir}")
+            console.print(
+                "[red]Error:[/red] The IDE frontend is not included in the pip package "
+                f"(looked in {frontend_dir}).\n"
+                "Run the IDE from a source checkout of the Tactus repository "
+                "(git clone, then 'tactus ide'), or use the Tactus desktop app."
+            )
             raise typer.Exit(1)
 
         # Set environment variable for backend URL

@@ -5,9 +5,18 @@ Feature: CLI run exit codes
       """
       return does_not_exist()
       """
-    When I run "tactus run --no-sandbox" on the file
+    When I run "tactus run --no-sandbox --skip-validation" on the file
     Then the command should fail
     And the output should show "Workflow failed"
+
+  Scenario: CLI run refuses a file that fails validation
+    Given a Lua DSL file with content:
+      """
+      return does_not_exist()
+      """
+    When I run "tactus run --no-sandbox" on the file
+    Then the command should fail
+    And the output should show "Refusing to run a file that fails validation"
 
   Scenario: CLI run rejects invalid log level
     Given a Lua DSL file with content:

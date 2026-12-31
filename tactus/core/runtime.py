@@ -639,7 +639,8 @@ class TactusRuntime:
                     for agent_name in self.registry.agents.keys():
                         if agent_name not in self.registry.agent_mocks:
                             self.registry.agent_mocks[agent_name] = AgentMockConfig(
-                                message=f"Mocked response from {agent_name}"
+                                message=f"Mocked response from {agent_name}",
+                                is_automatic_placeholder=True,
                             )
 
                 # Merge external config (from .tac.yml) into self.config
@@ -2640,7 +2641,9 @@ class TactusRuntime:
             )
 
             # Handle model - can be string or dict with settings
-            model_config = agent_config.get("model") or self.config.get("default_model") or "gpt-4o"
+            model_config = (
+                agent_config.get("model") or self.config.get("default_model") or "gpt-6-luna"
+            )
             model_settings = None
 
             if isinstance(model_config, dict):

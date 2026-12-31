@@ -455,6 +455,16 @@ def step_impl(context, text):
     ), f"Expected '{text}' in system_prompt, got: {first_agent.system_prompt}"
 
 
+@then('the agent model should be "{model}"')
+def step_impl(context, model):
+    """Assert the first agent's resolved model."""
+    assert context.validation_result is not None
+    assert context.validation_result.registry is not None
+    agents = list(context.validation_result.registry.agents.values())
+    assert agents, "No agents found"
+    assert agents[0].model == model, f"Expected model {model!r}, got {agents[0].model!r}"
+
+
 @then("validation should have warnings")
 def step_impl(context):
     """Assert that validation succeeded but has warnings."""

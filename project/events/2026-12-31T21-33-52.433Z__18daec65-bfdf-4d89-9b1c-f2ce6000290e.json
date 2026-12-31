@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "18daec65-bfdf-4d89-9b1c-f2ce6000290e",
+  "issue_id": "tcts-e008420c-1d88-458c-9d42-28be9d08aa2d",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T21:33:52.433Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "tactus run did not refuse files that fail validation",
+    "description": "Fixed on this branch: run validates first and refuses, with --skip-validation as the escape hatch.",
+    "issue_type": "bug",
+    "status": "open",
+    "priority": 1,
+    "assignee": null,
+    "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+    "labels": []
+  }
+}

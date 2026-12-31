@@ -193,7 +193,7 @@ export function registerTactusLanguage() {
           insertText: [
             'agent("${1:agent_name}", {',
             '\tprovider = "${2:openai}",',
-            '\tmodel = "${3:gpt-4o}",',
+            '\tmodel = "${3:gpt-6-luna}",',
             '\tsystem_prompt = "${4:You are helpful}"',
             '})'
           ].join('\n'),
