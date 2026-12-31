@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "bf1165da-ed46-488d-a6d7-d16749ae7815",
+  "issue_id": "tcts-37caf42e-6a2a-4b31-a54a-7eb813155c28",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T21:18:33.386Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Remove the early-stage policy text from docs/TECHNICAL_DEBT.md",
+    "description": "The page said Tactus is early-stage and prefers breaking changes; the package is Production/Stable. Reworded in the front-door PR; breaking changes are recorded in UPGRADING.md.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 3,
+    "assignee": null,
+    "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+    "labels": []
+  }
+}

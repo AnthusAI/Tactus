@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work, or the docs say one thing and Tactus does another
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this is a security problem, stop and follow [SECURITY.md](https://github.com/AnthusAI/Tactus/blob/develop/SECURITY.md) instead of filing it here.
+  - type: input
+    id: version
+    attributes:
+      label: Tactus version
+      description: Output of `tactus --version`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+    validations:
+      required: true
+  - type: dropdown
+    id: sandbox
+    attributes:
+      label: How did you run it?
+      options:
+        - Docker sandbox (the default)
+        - With --no-sandbox
+        - AWS Lambda or AgentCore
+        - Not running a procedure (IDE, docs, install)
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest procedure and command that reproduce it
+      description: A short `.tac` file and the exact command. Remove secrets.
+      render: lua
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste the output. `tactus doctor` output helps for install problems.
+    validations:
+      required: true

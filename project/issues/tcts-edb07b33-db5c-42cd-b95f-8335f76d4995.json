@@ -10,9 +10,22 @@
   "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "6daff163-8878-471f-bd20-b7d8bb490057",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: confirmed on 2026-12-31 that Kanbus 0.42.0 from pip reads and writes this board (list, show, comment, close). The pin in pyproject.toml is still kanbus>=0.18.3; raising it to a version that works is a one-line change.\n",
+      "created_at": "2026-12-31T21:15:01.432315Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-true-up"
+      }
+    }
+  ],
   "created_at": "2026-12-10T19:45:06.364050Z",
-  "updated_at": "2026-12-10T19:45:06.364431Z",
+  "updated_at": "2026-12-31T21:15:01.441667Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "6f768b6b-e2f9-4714-99f7-6376814e573c",
+  "issue_id": "tcts-2dc7f2cb-d510-4992-86f1-a339268e65cd",
+  "event_type": "issue_created",
+  "occurred_at": "2026-12-31T21:18:32.923Z",
+  "actor_id": "unknown",
+  "payload": {
+    "title": "Draft a new README first screen that leads with policy and rules you can read",
+    "description": "Drafted in the front-door PR (README.md top section, marked DRAFT). Ryan to review the wording. Leads with policy enforced by the runtime, not durability, which became standard in 2026. Makes no claim about outside adoption.",
+    "issue_type": "task",
+    "status": "open",
+    "priority": 2,
+    "assignee": null,
+    "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+    "labels": []
+  }
+}

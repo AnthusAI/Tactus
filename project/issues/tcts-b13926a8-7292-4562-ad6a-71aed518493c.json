@@ -3,17 +3,32 @@
   "title": "Cut the README to about 250 lines and fix its stale instructions",
   "description": "It tells users to run python app.py and pytest --cov, neither of which works.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "task",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d85e1616-e6c9-42f8-9ad8-e3cd9b5d91d7",
+      "author": "unknown",
+      "text": "README cut from 1839 to about 110 lines; the old text lives in docs/OVERVIEW.md with the stale python app.py and pytest --cov instructions fixed.",
+      "created_at": "2026-12-31T21:18:41.945744Z",
+      "comment_type": "default"
+    },
+    {
+      "id": "510b4129-a068-41d1-92ba-b52fd741643b",
+      "author": "unknown",
+      "text": "README cut from 1839 to about 110 lines; old text in docs/OVERVIEW.md with stale instructions fixed.",
+      "created_at": "2026-12-31T21:18:56.872165Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:20.488202Z",
-  "updated_at": "2026-12-10T19:45:20.488588Z",
-  "closed_at": null,
+  "updated_at": "2026-12-31T21:18:56.883431Z",
+  "closed_at": "2026-12-31T21:18:42.819014Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
   "custom": {},

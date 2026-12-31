@@ -1,0 +1,19 @@
+name: Feature request or question
+description: Something you want Tactus to do, or a question about how to use it
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the goal and what you do today. The goal matters more than the proposed feature.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Tactus to do?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried or considered?

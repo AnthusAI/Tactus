@@ -17,10 +17,22 @@
       "text": "Moved to core milestone 7 on 2026-12-07. This is the work in PR 126, which stands as built and should be retargeted to develop.",
       "created_at": "2026-12-07T22:30:48.334931Z",
       "comment_type": "default"
+    },
+    {
+      "id": "8f3017e2-3112-4d88-bff6-ebb919c056e7",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: still not done on develop. broker/server.py still has parallel handler sets for each transport (about 2,000 lines). PR 126 was stacked on a Kanbus-plan PR, touched 198 files and no longer merges, so it was closed; its branch claude/project-thread-rb80w6 keeps the design (one _dispatch_request, handlers taking (request_id, params, write_event)). Redo it on current develop, where the broker has since gained a per-run token and single-use policy tickets (#182).\n",
+      "created_at": "2026-12-31T21:15:00.588541Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-true-up"
+      }
     }
   ],
   "created_at": "2026-12-07T17:34:59.089526Z",
-  "updated_at": "2026-12-07T22:30:48.346152Z",
+  "updated_at": "2026-12-31T21:15:00.598113Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
