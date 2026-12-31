@@ -109,6 +109,7 @@ search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
 researcher = Agent {
+  provider = "openai",
   model = "gpt-6-luna",
   system_prompt = "Research the topic thoroughly.",
   tools = {search, analyze, done}
@@ -1103,6 +1104,7 @@ classifier = Module {
 
 Modules are callable just like Agents or Tools:
 
+<!-- listing: skip because it excerpts a procedure whose module is declared above -->
 ```lua
 Procedure {
   function(input)
