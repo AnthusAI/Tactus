@@ -267,7 +267,7 @@ class TactusLSPHandler:
                     },
                     {
                         "label": "model",
-                        "documentation": "Model name (gpt-4o, claude-opus-4-5, etc.)",
+                        "documentation": "Model name (gpt-6-luna, claude-opus-4-5, etc.)",
                     },
                     {"label": "system_prompt", "documentation": "System prompt for the agent"},
                     {"label": "tools", "documentation": "Array of tools available to agent"},

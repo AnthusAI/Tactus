@@ -37,11 +37,11 @@ class LLMModelBackend:
         Initialize LLM model backend.
 
         Args:
-            model: Model name (in LiteLLM format, e.g., "openai/gpt-4o")
+            model: Model name (in LiteLLM format, e.g., "openai/gpt-6-luna")
             system_prompt: System prompt for the classification task
             provider: Provider name (deprecated, use model instead)
             temperature: Model temperature. None applies a model-specific default:
-                gpt-5 family omits temperature entirely; all others use 0.0.
+                gpt-5 and gpt-6 families omit temperature entirely; all others use 0.0.
             max_tokens: Maximum tokens for response
             reasoning_effort: Optional GPT-5-family reasoning effort control
             verbosity: Optional GPT-5-family response verbosity control
@@ -52,7 +52,7 @@ class LLMModelBackend:
         self.model = model
         self.system_prompt = system_prompt
         self.provider = provider
-        # Apply model-specific default: gpt-5 family → None (omit from API);
+        # Apply model-specific default: gpt-5 and gpt-6 families → None (omit from API);
         # all others → 0.0 (deterministic classification).
         if temperature is None:
             temperature = default_temperature_for_model(model)

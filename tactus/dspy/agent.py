@@ -306,7 +306,7 @@ class DSPyAgentHandle:
         Args:
             name: Agent name (used for tracking/logging)
             system_prompt: System prompt for the agent
-            model: Model name (in LiteLLM format, e.g., "openai/gpt-4o")
+            model: Model name (in LiteLLM format, e.g., "openai/gpt-6-luna")
             provider: Provider name (deprecated, use model instead)
             tools: List of tools available to the agent
             toolsets: List of toolset names to include
@@ -1120,7 +1120,7 @@ class DSPyAgentHandle:
         # Extract model info
         model = last_call.get("model", self.model or "unknown")
 
-        # Parse provider from model string (e.g., "openai/gpt-4o" -> "openai")
+        # Parse provider from model string (e.g., "openai/gpt-6-luna" -> "openai")
         provider = "unknown"
         if "/" in str(model):
             provider = str(model).split("/")[0]

@@ -25,6 +25,47 @@ Feature: Default Provider and Model Settings
   When I validate the file
   Then validation should succeed
 
+  Scenario: An agent with no model uses GPT-6 Luna
+  Given a Lua DSL file with content:
+  """
+  default_provider = "openai"
+
+  worker = Agent {
+  system_prompt = "Work",
+  tools = {}
+  }
+
+  main = Procedure "main" {
+    function(input)
+      return { result = "done" }
+    end
+  }
+  """
+  When I validate the file
+  Then validation should succeed
+  And the agent model should be "gpt-6-luna"
+
+  Scenario: An agent's chosen model is kept
+  Given a Lua DSL file with content:
+  """
+  default_provider = "openai"
+
+  worker = Agent {
+  model = "gpt-4o-mini",
+  system_prompt = "Work",
+  tools = {}
+  }
+
+  main = Procedure "main" {
+    function(input)
+      return { result = "done" }
+    end
+  }
+  """
+  When I validate the file
+  Then validation should succeed
+  And the agent model should be "gpt-4o-mini"
+
   Scenario: Default model setting
   Given a Lua DSL file with content:
   """

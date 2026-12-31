@@ -1,0 +1,33 @@
+{
+  "id": "tcts-14e091f8-049d-4cb1-bb88-830d1f66b032",
+  "title": "Default every OpenAI model to gpt-6-luna",
+  "description": "Ryan's standing rule: every OpenAI language-model call uses GPT-6 Luna (gpt-6-luna). develop still defaults to gpt-4o, gpt-4, gpt-4o-mini and gpt-5.4-mini in the runtime, registry, config, IDE, evaluator, stdlib web and classify. Change every default to gpt-6-luna; explicit model choices keep working; non-OpenAI providers untouched. Recreates closed PR #124 from current develop.",
+  "type": "bug",
+  "status": "closed",
+  "priority": 1,
+  "assignee": null,
+  "creator": null,
+  "parent": null,
+  "labels": [],
+  "dependencies": [],
+  "comments": [
+    {
+      "id": "79c16c2a-d637-48cb-86a1-0299bf1786dd",
+      "author": "home",
+      "text": "Every OpenAI default is now gpt-6-luna (runtime, registry, config, IDE, evaluator, stdlib web and classify, LSP snippets); gpt-6-luna priced and known; Gherkin + unit tests added.",
+      "created_at": "2026-12-09T18:40:46.404544Z",
+      "comment_type": "default"
+    }
+  ],
+  "created_at": "2026-12-09T18:40:35.427118Z",
+  "updated_at": "2026-12-09T18:40:47.174622Z",
+  "closed_at": "2026-12-09T18:40:47.171890Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude_code",
+    "model": "claude-opus-5-5",
+    "name": "Claude Code desktop"
+  }
+}
