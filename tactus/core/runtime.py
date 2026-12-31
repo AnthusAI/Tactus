@@ -639,7 +639,8 @@ class TactusRuntime:
                     for agent_name in self.registry.agents.keys():
                         if agent_name not in self.registry.agent_mocks:
                             self.registry.agent_mocks[agent_name] = AgentMockConfig(
-                                message=f"Mocked response from {agent_name}"
+                                message=f"Mocked response from {agent_name}",
+                                is_automatic_placeholder=True,
                             )
 
                 # Merge external config (from .tac.yml) into self.config

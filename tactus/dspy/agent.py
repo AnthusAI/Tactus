@@ -138,6 +138,9 @@ def split_cost_between_prompt_and_completion(
     )
 
 
+MAXIMUM_TURNS_FOR_AUTOMATIC_PLACEHOLDER_MOCK = 50
+
+
 @dataclass(frozen=True)
 class ToolExecutionOutcome:
     had_tool_calls: bool = False
@@ -3063,6 +3066,18 @@ class DSPyAgentHandle:
 
         # Get agent mock config from registry.agent_mocks
         mock_config = self.registry.agent_mocks[agent_name]
+
+        if (
+            getattr(mock_config, "is_automatic_placeholder", False)
+            and self._turn_count > MAXIMUM_TURNS_FOR_AUTOMATIC_PLACEHOLDER_MOCK
+        ):
+            raise RuntimeError(
+                f"Agent '{agent_name}' was called {self._turn_count} times in mock mode "
+                "without finishing. It has no mock, so it never calls the 'done' tool and a "
+                "loop waiting on it cannot end. Add a mock for it, for example in the spec: "
+                f'And the agent "{agent_name}" calls tool "done" with args {{}}, or in a '
+                f'Mocks {{}} block: {agent_name} = {{ tool_calls = {{ {{ tool = "done", args = {{}} }} }} }}'
+            )
 
         temporal_turns = getattr(mock_config, "temporal", None) or []
         if temporal_turns:

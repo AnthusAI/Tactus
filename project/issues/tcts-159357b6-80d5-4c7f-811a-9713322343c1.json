@@ -1,0 +1,20 @@
+{
+  "id": "tcts-159357b6-80d5-4c7f-811a-9713322343c1",
+  "title": "Docs claim the runtime starts in about a second; a hello world measures about 5 seconds",
+  "description": "Corrected in docs/WHEN_TO_USE_TACTUS.md and Tactus-web content. Measured 5.1 s (review) and 6.3 s (2026-12-31 container) on 0.57.1. Reducing start time is separate work.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-284f5943-b023-4bbe-8bc7-cd0a6fded075",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:33:52.845908Z",
+  "updated_at": "2026-12-31T21:33:52.846313Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}

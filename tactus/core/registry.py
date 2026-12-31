@@ -134,6 +134,10 @@ class AgentMockConfig(BaseModel):
         default_factory=list,
         description="Optional temporal mock turns (1-indexed by agent turn).",
     )
+    is_automatic_placeholder: bool = Field(
+        default=False,
+        description="True when the runtime generated this mock because the author declared none.",
+    )
 
 
 class TaskDeclaration(BaseModel):
