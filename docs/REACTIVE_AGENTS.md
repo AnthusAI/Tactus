@@ -44,6 +44,7 @@ Without `--session`, `tactus run` behaves as it always has. A named session stor
 
 A short-run procedure is a normal procedure whose input describes one event:
 
+<!-- listing: skip because the handler functions are defined elsewhere in the full example -->
 ```lua
 Procedure {
     input = {

@@ -1,0 +1,51 @@
+name: Report scheduled failure
+description: Opens or updates one issue per scheduled job when it fails, and closes it when the job passes again.
+inputs:
+  job-label:
+    description: Short stable name of the scheduled job, used as the issue label and title.
+    required: true
+  job-status:
+    description: Result of the job, as given by job.status.
+    required: true
+  github-token:
+    description: Token allowed to write issues.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/github-script@v7
+      env:
+        JOB_LABEL: ${{ inputs.job-label }}
+        JOB_STATUS: ${{ inputs.job-status }}
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const label = `scheduled-health: ${process.env.JOB_LABEL}`;
+          const title = `Scheduled health check failing: ${process.env.JOB_LABEL}`;
+          const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+          const { data: openIssues } = await github.rest.issues.listForRepo({
+            ...context.repo, state: 'open', labels: label, per_page: 1,
+          });
+          const existing = openIssues[0];
+          if (process.env.JOB_STATUS === 'success') {
+            if (existing) {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: existing.number,
+                body: `Passing again in ${runUrl}. Closing.`,
+              });
+              await github.rest.issues.update({
+                ...context.repo, issue_number: existing.number, state: 'closed',
+              });
+            }
+            return;
+          }
+          const body = `The scheduled job \`${process.env.JOB_LABEL}\` failed: ${runUrl}`;
+          if (existing) {
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: existing.number, body,
+            });
+          } else {
+            await github.rest.issues.create({
+              ...context.repo, title, body, labels: [label],
+            });
+          }

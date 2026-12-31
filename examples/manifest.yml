@@ -92,9 +92,32 @@ examples:
   - 97-test-resume-llm.tac
   - 98-test-resume-timeout.tac
 
+  # Previously unlisted examples, added so every in-repo example is tested
+  - 11-feature-message-history-transforms.tac
+  - 43-model-ensemble.tac
+  - 44-model-ab-test.tac
+  - 47-model-naive-bayes-train.tac
+  - 49-model-compare-train.tac
+  - 64-mcp-primus-docs.tac
+  - 65-primus-scorecard-inventory.tac
+  - 80-policy-hello-world.tac
+  - 81-policy-operator-refunds.tac
+  - 82-policy-approvals-and-limits.tac
+  - 83-policy-history-across-a-pause.tac
+  - 84-policy-procedure-code.tac
+  - 85-durable-long-running.tac
+  - 87-short-run-support-agent.tac
+
 support:
   - helpers/math_module.tac
   - helpers/product.tac
   - helpers/string_module.tac
   - helpers/sum.tac
   - helpers/text_tools.tac
+
+# Examples whose specifications need a real model. The nightly real-model suite runs them;
+# the regular suite cannot, because it has no model key.
+real_model_only:
+  - 41-model-llm-classifier.tac
+  - 42-model-cost-tracking.tac
+  - 42-model-stdlib-classify.tac

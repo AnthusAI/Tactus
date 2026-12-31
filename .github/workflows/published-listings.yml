@@ -1,0 +1,43 @@
+name: Published listings
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+concurrency:
+  group: published-listings-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-published-listings:
+    name: Every published listing validates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install poetry
+          python -m poetry install --extras "dev"
+
+      - name: Validate procedure listings in README and docs
+        run: python -m poetry run python scripts/check_published_listings.py
+
+      - name: Validate and test every example in the manifest
+        run: python -m poetry run pytest tests/testing/test_all_examples.py tests/test_check_published_listings.py -n0 -q

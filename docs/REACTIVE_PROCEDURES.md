@@ -355,6 +355,7 @@ Direct tool calls still work as before. A handler may call `send_email{...}` as 
 
 ## Reactive mode declaration
 
+<!-- listing: skip because it shows the mode declaration alone; the inbox is shown on the pages that follow -->
 ```lua
 Procedure {
     mode = "reactive"

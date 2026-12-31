@@ -1,0 +1,121 @@
+name: Scheduled health
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install poetry
+          python -m poetry install --extras "dev ml agentcore"
+
+      - name: Run tests marked integration, excluding those that need Docker or a model key
+        run: >
+          python -m poetry run pytest tests/ -m "integration and not docker"
+          --ignore=tests/decisions/test_real_providers.py
+          --ignore=tests/testing/test_runtime_integration.py
+          -n0 -v --tb=short --junitxml=integration.xml
+
+      - name: Report unexpected skipped tests as failures
+        run: >
+          python scripts/assert_no_skipped_tests.py integration.xml
+          --allow-skip-reason "could not import 'fastmcp'"
+          --allow-skip-reason "could not import 'mcp'"
+
+      - uses: ./.github/actions/report-scheduled-failure
+        if: always() && github.event_name == 'schedule'
+        with:
+          job-label: integration-tests
+          job-status: ${{ job.status }}
+          github-token: ${{ github.token }}
+
+  docker-sandbox:
+    name: Docker sandbox
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install poetry
+          python -m poetry install --extras "dev"
+
+      - name: Build the sandbox image from this checkout
+        run: python -m poetry run tactus sandbox rebuild --force
+
+      - name: Run the Docker sandbox tests
+        env:
+          TACTUS_RUN_DOCKER_TESTS: '1'
+        run: python -m poetry run pytest tests/ -m docker -n0 -v --tb=short --junitxml=docker.xml
+
+      - name: Report skipped tests as failures
+        run: python scripts/assert_no_skipped_tests.py docker.xml
+
+      - uses: ./.github/actions/report-scheduled-failure
+        if: always() && github.event_name == 'schedule'
+        with:
+          job-label: docker-sandbox
+          job-status: ${{ job.status }}
+          github-token: ${{ github.token }}
+
+  examples-against-latest-release:
+    name: Tactus-examples against the latest release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: AnthusAI/Tactus-examples
+          path: tactus-examples
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install the latest released Tactus from PyPI
+        run: pip install --upgrade "tactus[cli,aws,dev]"
+
+      - name: Show the installed version
+        run: pip show tactus | head -2
+
+      - name: Run every example in mock mode
+        working-directory: tactus-examples
+        run: ./scripts/test-all.sh
+
+      - uses: ./.github/actions/report-scheduled-failure
+        if: always() && github.event_name == 'schedule'
+        with:
+          job-label: examples-against-latest-release
+          job-status: ${{ job.status }}
+          github-token: ${{ github.token }}

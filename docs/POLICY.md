@@ -461,6 +461,7 @@ A procedure can pause in the middle of a run: to wait for a person, for child pr
 
 The full example is [`examples/83-policy-history-across-a-pause.tac`](../examples/83-policy-history-across-a-pause.tac). Its secretary sends two emails, then the procedure asks a person whether to send more and pauses until they answer:
 
+<!-- listing: skip because it excerpts the full example, whose agent is declared above the excerpt -->
 ```lua
 Procedure {
     function(input)

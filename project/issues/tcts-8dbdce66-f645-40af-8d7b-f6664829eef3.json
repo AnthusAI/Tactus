@@ -3,16 +3,26 @@
   "title": "Static analysis remediation program",
   "description": "",
   "type": "initiative",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": null,
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "92e0ca84-aa51-46f6-a1d1-d0f74b36aa53",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: every child of this item is closed, so the item is closed.",
+      "created_at": "2026-12-31T21:14:43.007943Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-04-02T22:53:12.371326Z",
-  "updated_at": "2026-04-02T22:53:12.371326Z",
-  "closed_at": null,
+  "updated_at": "2026-12-31T21:14:43.073882Z",
+  "closed_at": "2026-12-31T21:14:43.073568Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {}
 }

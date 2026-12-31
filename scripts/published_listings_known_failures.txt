@@ -1,0 +1,5 @@
+# Published listings that currently fail validation and are owned by another change.
+# Format: <markdown path>::<first ten characters of the sha1 of the listing body>
+# The check prints the key of every failing listing.
+README.md::c2d7457a01
+README.md::437bc248e1

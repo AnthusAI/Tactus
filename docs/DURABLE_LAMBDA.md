@@ -28,6 +28,7 @@ The adapter described on this page is built. It runs procedures with human appro
 
 The `.tac` file has no AWS in it. There is no Lambda primitive, no callback primitive, no AWS import, and no configuration of the function inside the procedure. The same file runs from the command line, in a worker, and as a durable function. Take a look at [`examples/85-durable-long-running.tac`](../examples/85-durable-long-running.tac):
 
+<!-- listing: skip because it excerpts the full example, whose agents are declared above the excerpt -->
 ```lua
 Procedure {
     input = {
