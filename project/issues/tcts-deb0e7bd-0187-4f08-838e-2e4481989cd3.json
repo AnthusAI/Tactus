@@ -29,10 +29,22 @@
         "model": "claude-fable-5-2",
         "name": "tactus-review"
       }
+    },
+    {
+      "id": "2ae9ffbd-8da6-4a9c-bac3-31461f1948aa",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: most of this is done. Merged: #162 (resolved paths for file rules, unconstrained and omitted arguments, counting docs), #166 (File and os.getenv confined to what the operator allows), #172 and #182 (require allow-list, intercept callback hidden from procedure code, signed checkpoint and policy-history files, stricter policy numbers). Remaining: re-run red-team exercises 1 to 3 against the current release to confirm each fix, add the matching rows to the review log in docs/THREAT_MODEL.md, and update risks R1, R2 and R7 there, which still describe the pre-fix state.\n",
+      "created_at": "2026-12-31T21:14:31.218457Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-true-up"
+      }
     }
   ],
   "created_at": "2026-12-10T22:59:16.084167Z",
-  "updated_at": "2026-12-11T00:27:16.433279Z",
+  "updated_at": "2026-12-31T21:14:31.227879Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

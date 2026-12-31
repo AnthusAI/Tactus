@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "35fee0e1-c53b-4818-9587-93dd1f390e53",
+  "issue_id": "tcts-f97b84ed-5381-4bfa-a53b-14987af8a024",
+  "event_type": "comment_added",
+  "occurred_at": "2026-12-31T21:14:30.801Z",
+  "actor_id": "unknown",
+  "payload": {
+    "comment_id": "d2d271a2-ee50-4c2d-9753-7770cda27c58",
+    "comment_author": "unknown",
+    "agent": {
+      "platform": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "name": "board-true-up"
+    }
+  }
+}
