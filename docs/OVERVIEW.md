@@ -468,26 +468,18 @@ local done = require("tactus.tools.done")
 greeter = Agent {
   provider = "openai",
   model = "gpt-6-luna",
-  system_prompt = [[
-    You are a friendly greeter. Greet the user by name: {input.name}
-    When done, call the done tool.
-  ]],
+  system_prompt = "Greet the user by name: {input.name}. When done, call the done tool.",
   tools = {done}
 }
 
 Procedure {
-  input = {
-    name = field.string{default = "World"}
-  },
-  output = {
-    greeting = field.string{required = true}
-  },
+  input = { name = field.string{default = "World"} },
+  output = { greeting = field.string{required = true} },
   function(input)
     repeat
       greeter()
-    until Tool.called("done")
-
-    return { greeting = Tool.last_result("done") }
+    until done.called()
+    return { greeting = done.last_call().args.reason }
   end
 }
 
@@ -495,8 +487,8 @@ Specification([[
 Feature: Greeting
   Scenario: Agent greets and completes
     Given the agent "greeter" calls tool "done" with args {"reason": "Hello, World!"}
-    When the greeter agent takes turns
-    Then the done tool should be called exactly once
+    When the procedure runs
+    Then the done tool should be called exactly 1 time
     And the procedure should complete successfully
 ]])
 ```
@@ -1749,7 +1741,7 @@ This provides the best of both worlds: zero-latency syntax checking with intelli
 tactus ide
 ```
 
-This needs the IDE extra: `pip install "tactus[ide]"`.
+Run this from a clone of the repository, after `pip install -e ".[ide]"`, with Node.js installed. The published package does not include the IDE frontend, so `tactus ide` fails after a plain `pip install "tactus[ide]"`.
 
 The command prints the address to open in your browser.
 

@@ -51,8 +51,8 @@ Procedure {
   function(input)
     repeat
       greeter()
-    until Tool.called("done")
-    return { greeting = Tool.last_result("done") }
+    until done.called()
+    return { greeting = done.last_call().args.reason }
   end
 }
 
@@ -60,8 +60,8 @@ Specification([[
 Feature: Greeting
   Scenario: Agent greets and completes
     Given the agent "greeter" calls tool "done" with args {"reason": "Hello, World!"}
-    When the greeter agent takes turns
-    Then the done tool should be called exactly once
+    When the procedure runs
+    Then the done tool should be called exactly 1 time
     And the procedure should complete successfully
 ]])
 ```
