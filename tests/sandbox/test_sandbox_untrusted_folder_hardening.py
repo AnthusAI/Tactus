@@ -211,3 +211,19 @@ def test_environment_allow_list_helper():
     assert container_environment_name_is_allowed("LANG", [])
     assert not container_environment_name_is_allowed("GITHUB_TOKEN", [])
     assert container_environment_name_is_allowed("GITHUB_TOKEN", ["GITHUB_TOKEN"])
+
+
+@pytest.mark.parametrize("name", ["GITHUB_TOKEN", "OPENAI_API_KEY", "DB_PASSWORD", "MY_SECRET"])
+def test_run_refuses_to_pass_a_credential_named_variable_even_when_allowed(name, tmp_path):
+    runner = ContainerRunner(
+        SandboxConfig(mount_current_dir=False, env={name: "value"}, env_allow=[name])
+    )
+
+    with pytest.raises(SandboxError, match="gateway"):
+        build_command(runner, tmp_path)
+
+
+def test_credential_named_variable_that_is_not_allowed_is_still_dropped(tmp_path):
+    runner = ContainerRunner(SandboxConfig(mount_current_dir=False, env={"GITHUB_TOKEN": "t"}))
+
+    assert "GITHUB_TOKEN=t" not in build_command(runner, tmp_path)

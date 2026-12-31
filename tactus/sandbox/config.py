@@ -5,6 +5,7 @@ Defines the SandboxConfig Pydantic model for controlling container execution.
 """
 
 import os
+import re
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -83,6 +84,17 @@ def container_environment_name_is_allowed(name: str, extra_allowed_names: list[s
         or name.startswith(CONTAINER_ENVIRONMENT_ALLOWED_PREFIXES)
         or name in extra_allowed_names
     )
+
+
+CREDENTIAL_NAME_PATTERN = re.compile(
+    r"(^|_)(API_?KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS?|PRIVATE_?KEY|ACCESS_?KEY|AUTH)(_|$)"
+    r"|^SSH_AUTH_SOCK$",
+    re.IGNORECASE,
+)
+
+
+def environment_name_looks_like_credential(name: str) -> bool:
+    return CREDENTIAL_NAME_PATTERN.search(name) is not None
 
 
 def _is_same_or_below(path: Path, directory: Path) -> bool:

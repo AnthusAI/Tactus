@@ -336,6 +336,7 @@ class DSPyAgentHandle:
         self.tools = tools or []
         self.toolsets = toolsets or []
         self.policy_decision_point: Optional[Any] = None
+        self.run_budget: Optional[Any] = None
         self.execution_context = execution_context
         self.model_attempt_authority: Optional[ModelAttemptAuthority] = kwargs.get(
             "model_attempt_authority"
@@ -1351,6 +1352,15 @@ class DSPyAgentHandle:
             policy_event = self._model_call_policy_event(ERROR_EVENT_KIND)
         self.policy_decision_point.record_outcome(policy_event)
 
+    def _model_call_under_run_budget(self, make_model_call: Callable[[], Any]) -> Any:
+        if self.run_budget is None:
+            return self._model_call_under_policy(make_model_call)
+        self.run_budget.refuse_next_model_call_when_exhausted()
+        model_call_result = self._model_call_under_policy(make_model_call)
+        usage_stats, cost_stats = self._extract_last_call_stats()
+        self.run_budget.record_spend(usage_stats.total_tokens, cost_stats.total_cost)
+        return model_call_result
+
     def _model_call_under_policy(self, make_model_call: Callable[[], Any]) -> Any:
         if self.policy_decision_point is None:
             return make_model_call()
@@ -1650,7 +1660,7 @@ class DSPyAgentHandle:
         tool_followup_rounds = 0
         while True:
             try:
-                dspy_result = self._model_call_under_policy(
+                dspy_result = self._model_call_under_run_budget(
                     lambda: _stream_once(current_prompt_context)
                 )
             except ModelAttemptOutcomeUnknown:
@@ -1778,7 +1788,7 @@ class DSPyAgentHandle:
         forced_synthesis = False
         tool_followup_rounds = 0
         while True:
-            dspy_result = self._model_call_under_policy(
+            dspy_result = self._model_call_under_run_budget(
                 lambda: self._run_provider_attempt(
                     opts,
                     current_prompt_context,

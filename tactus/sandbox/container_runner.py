@@ -24,6 +24,7 @@ from .config import (
     DEFAULT_WORKSPACE_VOLUME,
     SandboxConfig,
     container_environment_name_is_allowed,
+    environment_name_looks_like_credential,
     reason_host_path_is_dangerous_to_mount,
 )
 from .docker_manager import (
@@ -583,6 +584,12 @@ class ContainerRunner:
 
         # User-configured additional env vars
         for key, value in self.config.env.items():
+            if key in self.config.env_allow and environment_name_looks_like_credential(key):
+                raise SandboxError(
+                    f"Refusing to pass {key} into the container: its name looks like a "
+                    "credential. Credentials belong at the gateway (the broker adds provider "
+                    "keys on the host side), not inside the container environment."
+                )
             if not container_environment_name_is_allowed(key, self.config.env_allow):
                 logger.warning(
                     "[SANDBOX] Not passing env var into container (not on the allow-list; "
@@ -684,6 +691,8 @@ class ContainerRunner:
         accept_changed_policy: bool = False,
         lua_sandbox_limits: Optional[Dict[str, Any]] = None,
         require_command_permit: bool = False,
+        run_budget_max_tokens: Optional[int] = None,
+        run_budget_max_cost_usd: Optional[float] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -851,6 +860,21 @@ class ContainerRunner:
 
             if command_permit_required_by_operator(require_command_permit):
                 broker_env["TACTUS_REQUIRE_COMMAND_PERMIT"] = "1"
+            from tactus.core.run_budget import (
+                MAX_COST_ENVIRONMENT_VARIABLE,
+                MAX_TOKENS_ENVIRONMENT_VARIABLE,
+                run_budget_named_by_operator,
+            )
+
+            operator_run_budget = run_budget_named_by_operator(
+                run_budget_max_tokens, run_budget_max_cost_usd
+            )
+            if operator_run_budget.max_total_tokens is not None:
+                broker_env[MAX_TOKENS_ENVIRONMENT_VARIABLE] = str(
+                    operator_run_budget.max_total_tokens
+                )
+            if operator_run_budget.max_cost_usd is not None:
+                broker_env[MAX_COST_ENVIRONMENT_VARIABLE] = str(operator_run_budget.max_cost_usd)
             docker_cmd = self._build_docker_command(
                 working_dir=working_dir,
                 mcp_servers_path=mcp_path if mcp_path.exists() else None,

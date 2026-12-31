@@ -195,8 +195,18 @@ Tactus runs procedures in Docker containers by default for security isolation. S
 Operator-only sandbox settings:
 
 - `sandbox.allow_dangerous_mounts: true` permits volumes that expose the Docker socket, `/`, your home directory or system and credential folders (`/etc`, `/var`, `/usr`, `~/.ssh`, `~/.aws`, `~/.config`, ...). They are refused by default and every mount is logged at run start.
-- `sandbox.env_allow: [NAME, ...]` adds names to the short list of environment variables allowed into the container (locale, `TZ`, `PYTHON*`, Tactus logging settings). Everything else, including provider keys and tokens, is dropped.
+- `sandbox.env_allow: [NAME, ...]` adds names to the short list of environment variables allowed into the container (locale, `TZ`, `PYTHON*`, Tactus logging settings). Everything else, including provider keys and tokens, is dropped. A name that looks like a credential (it contains `KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `CREDENTIAL` or `AUTH` as a word) is refused outright if you list it in `env_allow`: the run stops and explains that credentials belong at the gateway, where the broker adds provider keys on the host side.
 - `sandbox.dev_mode: true` (or `TACTUS_SANDBOX_DEV_MODE=1`) mounts the live Tactus package and the `src` directory of a Biblicus checkout read-only. It is off by default, even for editable installs, and a warning lists the mounted host paths.
+
+### Per-run spending cap
+
+An operator can cap what one run spends on models. The cap counts tokens and dollars across every agent in the run, including sub-procedures, and refuses the next model call once a limit is reached (the call in progress finishes, so a run can overshoot by one call). Procedures and their sidecar files cannot set or raise it.
+
+- `tactus run --max-run-tokens 200000 --max-run-cost 1.50`
+- `TACTUS_MAX_RUN_TOKENS` and `TACTUS_MAX_RUN_COST_USD` environment variables
+- In `~/.tactus/config.yml`: `run_budget: {max_tokens: 200000, max_cost_usd: 1.5}`
+
+The command line wins over the environment, which wins over configuration files. In the sandbox the host resolves the limits and passes them to the container. Cost comes from the provider's price table, so a model with no known price counts tokens only.
 
 ### Basic Sandbox Settings
 

@@ -10,9 +10,29 @@
   "parent": "tcts-55198938-7ec4-4f0b-a259-1a0141eaea3e",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "d2d271a2-ee50-4c2d-9753-7770cda27c58",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: the deprecation step shipped in #182. cli. and plugin. tools now warn when no operator policy permits them, and deny when --require-command-permit or procedure_access.require_command_permit is set (tactus/policy/command_permit_decision_point.py, tests/policy/test_command_permit_without_policy.py). Still open: making deny the default, which is a breaking change that needs a decision from Ryan and a release note in docs/UPGRADING.md.\n",
+      "created_at": "2026-12-31T21:14:30.801451Z",
+      "comment_type": "default",
+      "agent": {
+        "platform": "claude-code",
+        "model": "claude-sonnet-5-5",
+        "name": "board-true-up"
+      }
+    },
+    {
+      "id": "fe43e75c-8f49-4a23-ac27-612f5be09fea",
+      "author": "unknown",
+      "text": "2026-12-31: left unchanged on purpose. Making deny the default waits on Ryan's answer about whether outside teams run Tactus in production (deprecation period if yes).",
+      "created_at": "2026-12-31T21:22:11.371230Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:44:57.706635Z",
-  "updated_at": "2026-12-10T19:44:57.707005Z",
+  "updated_at": "2026-12-31T21:22:11.381930Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

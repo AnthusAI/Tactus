@@ -3,7 +3,7 @@
   "title": "Update required status checks after CI matrix changes",
   "description": "Keep GitHub required checks aligned with active CI job names and matrix values.",
   "type": "epic",
-  "status": "open",
+  "status": "closed",
   "priority": 2,
   "assignee": null,
   "creator": null,
@@ -13,9 +13,19 @@
     "ci"
   ],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "1460efed-dfef-45a7-90ce-933e9fba746b",
+      "author": "unknown",
+      "text": "Board true-up 2026-12-31: every child of this item is closed, so the item is closed.",
+      "created_at": "2026-12-31T21:14:43.987764Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-03-13T21:29:12.534622Z",
-  "updated_at": "2026-03-13T21:29:12.534622Z",
-  "closed_at": null,
+  "updated_at": "2026-12-31T21:14:44.051761Z",
+  "closed_at": "2026-12-31T21:14:44.051474Z",
+  "right_now_summary": null,
+  "right_now_updated_at": null,
   "custom": {}
 }
