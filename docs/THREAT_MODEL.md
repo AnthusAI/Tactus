@@ -122,7 +122,7 @@ Status words: **Controlled** means a default control stops it. **Partly** means 
 | --- | --- | --- | --- |
 | F1 | Someone other than the intended approver answers a `Human` request | The channel decides who can answer. The CLI control socket is owner-only | Partly: Tactus records no identity for the answer |
 | F2 | A user believes a claim in our documentation that the runtime does not keep | This page and the trust model. Listings and claims are not yet tested in CI | Partly. See R11 |
-| F3 | A vulnerability is found and there is no private way to report it | See [Reporting a problem](#reporting-a-problem) | Partly: no `SECURITY.md` yet |
+| F3 | A vulnerability is found and there is no private way to report it | See [Reporting a problem](#reporting-a-problem) | Partly: `SECURITY.md` is published; GitHub private reporting must be switched on |
 
 ## Risk register
 
@@ -144,7 +144,7 @@ Likelihood and impact are each rated low, medium or high for a typical user who 
 | R12 | No per-run spending cap; a loop runs up cost | Medium | Medium | Medium | A token and cost budget per run, enforceable by operator policy | tcts-0db6b9 |
 | R13 | Secrets or personal data in tool results reach the provider and the logs | Medium | Medium | Medium | Redaction hooks for tool results and logs; rename and document the debug flag | tcts-ca9c57 |
 | R14 | Prompt injection redirects an agent | High | Depends on the tools | Medium to High | No fix exists. Keep narrowing what an agent can reach; publish patterns; red-team exercise 1 | tcts-47fd46 |
-| R15 | No private channel for vulnerability reports | Medium | Medium | Medium | Add `SECURITY.md` with a contact and supported versions | tcts-b65d83 |
+| R15 | No private channel for vulnerability reports | Medium | Medium | Medium | `SECURITY.md` is published; enable GitHub private vulnerability reporting | tcts-b65d83 |
 
 ## How the risks set priorities
 
@@ -172,7 +172,7 @@ Exercises 1 to 3 need a real model and no cloud account. They are the ones to ru
 
 ## Reporting a problem
 
-Until a `SECURITY.md` is published (R15), please do not open a public issue for a vulnerability. Write to info@anthus.ai with "Tactus security" in the subject.
+Please do not open a public issue for a vulnerability. Follow [SECURITY.md](../SECURITY.md). Until GitHub private vulnerability reporting is switched on for the repository, you can instead write to info@anthus.ai with "Tactus security" in the subject.
 
 ## Review log
 

@@ -10,9 +10,17 @@
   "parent": "tcts-a58c8a50-d4b5-41ec-9e7a-05ee8f75607b",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "fa69ba49-ae48-445f-99e0-7eada27b6a78",
+      "author": "unknown",
+      "text": "Done in the front-door PR: CONTRIBUTING.md, bug and feature issue templates, PR template. Not done: collapsing the five agent instruction files into two.",
+      "created_at": "2026-12-31T21:18:41.513613Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:31.044179Z",
-  "updated_at": "2026-12-10T19:45:31.044567Z",
+  "updated_at": "2026-12-31T21:18:41.525023Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -7,14 +7,14 @@
 
 ## Policy: Intentional Breaking Changes
 
-Tactus is early-stage. We **prefer breaking changes** over compatibility shims when they improve elegance, consistency, safety, or long-term maintainability.
+Tactus is in production use, so breaking changes are deliberate and announced. We still **prefer breaking changes** over compatibility shims when they improve elegance, consistency, safety, or long-term maintainability, and every one is recorded in [UPGRADING.md](UPGRADING.md) so users can find it.
 
 Guidelines:
 - **No backward compatibility**: no aliases, no duplicated fields, no “accept both” parameter support, no silent fallbacks.
 - If we standardize on a single shape (e.g., `result.output`), we **remove** any legacy access patterns.
 - When a breaking change is made, update `SPECIFICATION.md`, `IMPLEMENTATION.md`, and examples in the same sweep (and keep the test suite passing continuously).
 
-## Active Technical Debt (Prioritized for Early Breaking Changes)
+## Active Technical Debt (Prioritized)
 
 ## Active Technical Debt (Non-Breaking Correctness / Robustness)
 

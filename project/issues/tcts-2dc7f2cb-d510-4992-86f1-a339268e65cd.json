@@ -1,0 +1,20 @@
+{
+  "id": "tcts-2dc7f2cb-d510-4992-86f1-a339268e65cd",
+  "title": "Draft a new README first screen that leads with policy and rules you can read",
+  "description": "Drafted in the front-door PR (README.md top section, marked DRAFT). Ryan to review the wording. Leads with policy enforced by the runtime, not durability, which became standard in 2026. Makes no claim about outside adoption.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:18:32.922852Z",
+  "updated_at": "2026-12-31T21:18:32.923609Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {}
+}
