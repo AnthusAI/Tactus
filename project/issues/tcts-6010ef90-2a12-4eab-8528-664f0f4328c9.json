@@ -17,10 +17,17 @@
       "text": "Runtime: provider is optional when default_provider is set or the model is a provider/model or provider:model name with prefix openai, anthropic, bedrock, gemini or ollama (tactus/core/registry.py). Fixed the claim in docs/OVERVIEW.md.",
       "created_at": "2026-12-31T21:18:42.376266Z",
       "comment_type": "default"
+    },
+    {
+      "id": "51ad1558-a374-4723-85d2-fda6d5b6267a",
+      "author": "unknown",
+      "text": "Provider is optional with default_provider or a provider/model name (openai, anthropic, bedrock, gemini, ollama); see tactus/core/registry.py. Claim fixed in docs/OVERVIEW.md.",
+      "created_at": "2026-12-31T21:18:57.405624Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-10-20T04:32:59.770740Z",
-  "updated_at": "2026-12-31T21:18:43.264381Z",
+  "updated_at": "2026-12-31T21:18:57.416971Z",
   "closed_at": "2026-12-31T21:18:43.264014Z",
   "right_now_summary": null,
   "right_now_updated_at": null,
