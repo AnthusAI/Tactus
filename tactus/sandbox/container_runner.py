@@ -24,6 +24,7 @@ from .config import (
     DEFAULT_WORKSPACE_VOLUME,
     SandboxConfig,
     container_environment_name_is_allowed,
+    environment_name_looks_like_credential,
     reason_host_path_is_dangerous_to_mount,
 )
 from .docker_manager import (
@@ -583,6 +584,12 @@ class ContainerRunner:
 
         # User-configured additional env vars
         for key, value in self.config.env.items():
+            if key in self.config.env_allow and environment_name_looks_like_credential(key):
+                raise SandboxError(
+                    f"Refusing to pass {key} into the container: its name looks like a "
+                    "credential. Credentials belong at the gateway (the broker adds provider "
+                    "keys on the host side), not inside the container environment."
+                )
             if not container_environment_name_is_allowed(key, self.config.env_allow):
                 logger.warning(
                     "[SANDBOX] Not passing env var into container (not on the allow-list; "
