@@ -691,6 +691,8 @@ class ContainerRunner:
         accept_changed_policy: bool = False,
         lua_sandbox_limits: Optional[Dict[str, Any]] = None,
         require_command_permit: bool = False,
+        run_budget_max_tokens: Optional[int] = None,
+        run_budget_max_cost_usd: Optional[float] = None,
     ) -> ExecutionResult:
         """
         Execute a procedure in a sandboxed container.
@@ -858,6 +860,21 @@ class ContainerRunner:
 
             if command_permit_required_by_operator(require_command_permit):
                 broker_env["TACTUS_REQUIRE_COMMAND_PERMIT"] = "1"
+            from tactus.core.run_budget import (
+                MAX_COST_ENVIRONMENT_VARIABLE,
+                MAX_TOKENS_ENVIRONMENT_VARIABLE,
+                run_budget_named_by_operator,
+            )
+
+            operator_run_budget = run_budget_named_by_operator(
+                run_budget_max_tokens, run_budget_max_cost_usd
+            )
+            if operator_run_budget.max_total_tokens is not None:
+                broker_env[MAX_TOKENS_ENVIRONMENT_VARIABLE] = str(
+                    operator_run_budget.max_total_tokens
+                )
+            if operator_run_budget.max_cost_usd is not None:
+                broker_env[MAX_COST_ENVIRONMENT_VARIABLE] = str(operator_run_budget.max_cost_usd)
             docker_cmd = self._build_docker_command(
                 working_dir=working_dir,
                 mcp_servers_path=mcp_path if mcp_path.exists() else None,

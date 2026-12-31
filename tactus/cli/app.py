@@ -29,6 +29,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
 from rich.table import Table
+from tactus.core.run_budget import run_budget_named_by_operator
 from tactus.cli.commands import models
 from tactus.cli.commands import agentcore as agentcore_commands
 from tactus.cli.commands import inbox as inbox_commands
@@ -909,6 +910,23 @@ def run(
             "user configuration."
         ),
     ),
+    max_run_tokens: Optional[int] = typer.Option(
+        None,
+        "--max-run-tokens",
+        help=(
+            "Refuse further model calls once the run has used this many tokens, across all "
+            "agents and sub-procedures. Also TACTUS_MAX_RUN_TOKENS or run_budget.max_tokens in "
+            "the user configuration."
+        ),
+    ),
+    max_run_cost: Optional[float] = typer.Option(
+        None,
+        "--max-run-cost",
+        help=(
+            "Refuse further model calls once the run has spent this many US dollars. Also "
+            "TACTUS_MAX_RUN_COST_USD or run_budget.max_cost_usd in the user configuration."
+        ),
+    ),
     accept_changed_policy: bool = typer.Option(
         False,
         "--accept-changed-policy",
@@ -1390,6 +1408,10 @@ def run(
         accept_changed_policy=accept_changed_policy is True,
         accept_unverified_state=accept_unverified_state is True,
         require_command_permit=require_command_permit is True,
+        run_budget=run_budget_named_by_operator(
+            max_run_tokens if isinstance(max_run_tokens, int) else None,
+            max_run_cost if isinstance(max_run_cost, (int, float)) else None,
+        ),
         allowed_file_directories=(
             [str(folder) for folder in (allow_files or [])] if isinstance(allow_files, list) else []
         ),
@@ -1489,6 +1511,10 @@ def run(
                     lua_sandbox_limits=merged_config.get("lua_sandbox") or None,
                     control_handler=terminal_control_handler_for_sandbox(console),
                     require_command_permit=require_command_permit is True,
+                    run_budget_max_tokens=max_run_tokens if isinstance(max_run_tokens, int) else None,
+                    run_budget_max_cost_usd=(
+                        max_run_cost if isinstance(max_run_cost, (int, float)) else None
+                    ),
                 )
             )
 

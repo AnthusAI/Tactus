@@ -112,6 +112,7 @@ class TactusRuntime:
         allowed_file_directories: Optional[Sequence[Union[str, Path]]] = None,
         allowed_environment_variables: Optional[Sequence[str]] = None,
         require_command_permit: bool = False,
+        run_budget: Optional[Any] = None,
         accept_changed_policy: bool = False,
         accept_unverified_state: bool = False,
         reactive_session_state: Optional[Any] = None,
@@ -281,6 +282,7 @@ class TactusRuntime:
         self.allowed_file_directories = list(allowed_file_directories or ())
         self.allowed_environment_variables = list(allowed_environment_variables or ())
         self.require_command_permit = require_command_permit
+        self.run_budget = run_budget
         self.procedure_code_access: Optional[Any] = None
         self.caller_policy_decision_point = caller_policy_decision_point
         self.accept_changed_policy = accept_changed_policy
@@ -773,6 +775,7 @@ class TactusRuntime:
             # Setup models for ML inference
             await self._setup_models()
 
+            self._attach_run_budget_to_agents()
             await self._install_policy_layers()
             if self.stop_after_installing_policy:
                 raise PolicyInstalledWithoutRunning()
@@ -1233,6 +1236,17 @@ class TactusRuntime:
         for agent in self.agents.values():
             if hasattr(agent, "policy_decision_point"):
                 agent.policy_decision_point = self.policy_decision_point
+
+    def _attach_run_budget_to_agents(self) -> None:
+        if self.run_budget is None:
+            from tactus.core.run_budget import run_budget_named_by_operator
+
+            self.run_budget = run_budget_named_by_operator()
+        if not self.run_budget.has_any_limit():
+            return
+        for agent in self.agents.values():
+            if hasattr(agent, "run_budget"):
+                agent.run_budget = self.run_budget
 
     def _procedure_code_toolsets_and_action_groups_for_policy(
         self,
@@ -4891,6 +4905,7 @@ class TactusRuntime:
             operator_policy_source_label=self.operator_policy_source_label,
             caller_policy_decision_point=self.policy_decision_point,
             accept_changed_policy=self._accepts_changed_policy(),
+            run_budget=self.run_budget,
         )
         runtime.procedure_name_for_policy = Path(procedure_name).stem
         runtime.host_policy_message_sender = self.host_policy_message_sender

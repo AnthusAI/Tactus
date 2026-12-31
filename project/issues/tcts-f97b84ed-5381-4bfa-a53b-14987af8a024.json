@@ -22,10 +22,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-true-up"
       }
+    },
+    {
+      "id": "fe43e75c-8f49-4a23-ac27-612f5be09fea",
+      "author": "unknown",
+      "text": "2026-12-31: left unchanged on purpose. Making deny the default waits on Ryan's answer about whether outside teams run Tactus in production (deprecation period if yes).",
+      "created_at": "2026-12-31T21:22:11.371230Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T19:44:57.706635Z",
-  "updated_at": "2026-12-31T21:14:30.810673Z",
+  "updated_at": "2026-12-31T21:22:11.381930Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

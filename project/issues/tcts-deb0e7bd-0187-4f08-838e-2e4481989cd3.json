@@ -41,10 +41,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-true-up"
       }
+    },
+    {
+      "id": "3d3c76fc-1dca-454f-8be0-ddf64f948321",
+      "author": "unknown",
+      "text": "2026-12-31: THREAT_MODEL review log updated. Exercises 1 to 3 still need a real-model re-run (OpenAI key on the Mac; not available from the cloud container). Remains open for that.",
+      "created_at": "2026-12-31T21:22:10.772255Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T22:59:16.084167Z",
-  "updated_at": "2026-12-31T21:14:31.227879Z",
+  "updated_at": "2026-12-31T21:22:10.789440Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
