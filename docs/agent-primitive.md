@@ -36,6 +36,7 @@ Agents are called like functions.
 The callable form is the canonical API. Use `agent({message = "..."})`; do not
 build new workflows around the legacy `.turn()` spelling.
 
+<!-- listing: skip because the tools list is elided with a placeholder -->
 ```lua
 my_agent = Agent {
   model = "openai/gpt-6-luna",

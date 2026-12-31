@@ -3,16 +3,24 @@
   "title": "Scheduled job for integration tests, the Docker sandbox and Tactus-examples against the latest release",
   "description": "The 63 integration tests and the sandbox path are only run by hand. Tactus-examples is not run against new releases.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "task",
-  "status": "open",
+  "status": "in_progress",
   "priority": 2,
   "assignee": null,
   "creator": null,
   "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "ac1e0218-35e8-4c68-bcc7-fbd9ee29bcef",
+      "author": "unknown",
+      "text": "Added .github/workflows/scheduled-health.yml (daily): integration tests, Docker sandbox with skip detection, and Tactus-examples against the latest PyPI release; failures open or update one issue per job via .github/actions/report-scheduled-failure.",
+      "created_at": "2026-12-31T21:31:52.933625Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:05.930775Z",
-  "updated_at": "2026-12-10T19:45:05.931136Z",
+  "updated_at": "2026-12-31T21:31:53.507659Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

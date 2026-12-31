@@ -1,0 +1,25 @@
+{
+  "id": "tcts-51440179-19a1-4655-8505-58f55659a7bc",
+  "title": "Nightly real-model suite reports pass rates with gpt-6-luna",
+  "description": "Every night, run the specifications of every manifest example whose agents use gpt-6-luna, three runs per scenario, plus the real-provider integration tests. Report per-example and overall pass rates in the job summary and open or update one issue when the job fails. Needs the OPENAI_API_KEY Actions secret (Settings, Secrets and variables, Actions). Workflow: .github/workflows/nightly-real-model.yml; script: scripts/run_real_model_suite.py.",
+  "type": "task",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:31:59.287957Z",
+  "updated_at": "2026-12-31T21:31:59.288872Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "name": "Test Tactus claims in CI"
+  }
+}

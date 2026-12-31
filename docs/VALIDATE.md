@@ -39,6 +39,7 @@ a.tac:1:1: error: Unknown block 'Proceduer'. Did you mean 'Procedure'?
 
 ### A misspelled field type
 
+<!-- listing: invalid because this page demonstrates a validation error -->
 ```lua
 Procedure {
   input = { name = field.strng{required = true} },
@@ -54,6 +55,7 @@ The field types are `string`, `number`, `boolean`, `array`, `object` and `intege
 
 ### An unknown key in a `Procedure` block
 
+<!-- listing: invalid because this page demonstrates a validation error -->
 ```lua
 Procedure {
   inputs = { name = field.string{required = true} },
@@ -69,6 +71,7 @@ Without this check the misspelled key is silently ignored and the procedure runs
 
 ### An undefined name
 
+<!-- listing: invalid because this page demonstrates a validation error -->
 ```lua
 local search_web = Tool { description = "Search", input = {}, function(args) return {} end }
 helper = Agent { provider = "openai", model = "gpt-6-luna", system_prompt = "Help",

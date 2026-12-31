@@ -3,16 +3,24 @@
   "title": "Every published code listing is executed in CI against the current release",
   "description": "README, docs/, the website, the three books and both example sets. Remove '|| true' from the book workflows; bump the Nutshell pin from 0.42.3; add the 15 unlisted in-repo examples (including all five policy examples) to the tested manifest.\n\nFound in the 2026-12-10 review (https://claude.ai/artifact/S8hjgPzeJ8XXL6XzrZzF6G).",
   "type": "story",
-  "status": "open",
+  "status": "in_progress",
   "priority": 1,
   "assignee": null,
   "creator": null,
   "parent": "tcts-01a2d887-897e-4151-9883-983f79397089",
   "labels": [],
   "dependencies": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "492d2a39-2d3c-4244-89c7-c7d1b1bdfd8c",
+      "author": "unknown",
+      "text": "Tactus repo: scripts/check_published_listings.py validates every complete procedure listing in README.md and docs/ (new workflow published-listings.yml); the 17 unlisted in-repo examples are now in examples/manifest.yml (3 that need a real model sit under real_model_only and run nightly). Remaining: README listings owned by the front-door work (2 recorded in scripts/published_listings_known_failures.txt), and the book workflows (remove '|| true', bump the Nutshell pin) in their own repos.",
+      "created_at": "2026-12-31T21:31:52.197133Z",
+      "comment_type": "default"
+    }
+  ],
   "created_at": "2026-12-10T19:45:18.810359Z",
-  "updated_at": "2026-12-10T19:45:18.810743Z",
+  "updated_at": "2026-12-31T21:31:53.970564Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,

@@ -1,0 +1,25 @@
+{
+  "id": "tcts-0e3ed033-a514-41b0-9cc1-ceb844f7a7e9",
+  "title": "MCP integration tests never run in CI because mcp and fastmcp are not installed",
+  "description": "tests/test_mcp_integration.py and tests/fixtures/test_mcp_server.py skip at collection (could not import mcp / fastmcp), so MCP examples and fixtures are never exercised. Installing mcp and fastmcp with pip into the poetry environment breaks griffe and opentelemetry, so the dependency set needs fixing first. The scheduled health job tolerates these two skips for now; remove the allowance when fixed.",
+  "type": "bug",
+  "status": "open",
+  "priority": 2,
+  "assignee": null,
+  "creator": null,
+  "parent": "tcts-5b3858e7-885d-454a-9216-c1b93343191d",
+  "labels": [],
+  "dependencies": [],
+  "comments": [],
+  "created_at": "2026-12-31T21:31:59.809566Z",
+  "updated_at": "2026-12-31T21:31:59.809921Z",
+  "closed_at": null,
+  "right_now_summary": null,
+  "right_now_updated_at": null,
+  "custom": {},
+  "agent": {
+    "platform": "claude-code",
+    "model": "claude-sonnet-5-5",
+    "name": "Test Tactus claims in CI"
+  }
+}

@@ -495,6 +495,7 @@ The agent will receive an error message and can decide how to handle it (retry, 
 
 ### Checking if a Tool Was Called
 
+<!-- listing: skip because it excerpts a procedure whose agent and tools are declared above -->
 ```lua
 Procedure {
     function(input)
@@ -515,6 +516,7 @@ Procedure {
 
 ### Getting Tool Call Results
 
+<!-- listing: skip because it excerpts a procedure whose agent and tools are declared above -->
 ```lua
 Procedure {
     function(input)
@@ -533,6 +535,7 @@ Procedure {
 
 ### Tracking Multiple Calls
 
+<!-- listing: skip because it excerpts a procedure whose agent and tools are declared above -->
 ```lua
 Procedure {
     function(input)
