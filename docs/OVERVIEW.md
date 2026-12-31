@@ -109,7 +109,7 @@ search = mcp.brave_search.search
 analyze = mcp.analyze.analyze
 
 researcher = Agent {
-  model = "gpt-4o",
+  model = "gpt-6-luna",
   system_prompt = "Research the topic thoroughly.",
   tools = {search, analyze, done}
 }
@@ -554,7 +554,7 @@ analyze = mcp.analyze.analyze
 
 researcher = Agent {
   provider = "openai",
-  model = "gpt-4o",
+  model = "gpt-6-luna",
   system_prompt = "You are a research assistant.",
   tools = {search, analyze, done}
 }
@@ -989,14 +989,14 @@ search = mcp.brave_search.search
 
 researcher = Agent {
   provider = "openai",
-  model = "gpt-4o",  -- Use GPT-4o for complex research
+  model = "gpt-6-luna",  -- The research agent
   system_prompt = "Research the topic thoroughly...",
   tools = {search, done}
 }
 
 summarizer = Agent {
   provider = "openai",
-  model = "gpt-6-luna",  -- Use GPT-4o-mini for simple summarization
+  model = "gpt-6-luna",  -- The summarizer; give each agent the model that fits its job
   system_prompt = "Summarize the findings concisely...",
   tools = {done}
 }
@@ -1009,7 +1009,7 @@ local done = require("tactus.tools.done")
 
 openai_analyst = Agent {
   provider = "openai",
-  model = "gpt-4o",
+  model = "gpt-6-luna",
   system_prompt = "Analyze the data...",
   tools = {done}
 }
@@ -1030,7 +1030,7 @@ local done = require("tactus.tools.done")
 creative_writer = Agent {
   provider = "openai",
   model = {
-    name = "gpt-4o",
+    name = "gpt-6-luna",
     temperature = 0.9,  -- Higher creativity
     max_tokens = 2000
   },
@@ -1063,7 +1063,7 @@ aws_default_region: us-east-1
 
 # Optional defaults
 default_provider: openai
-default_model: gpt-4o
+default_model: gpt-6-luna
 ```
 
 ### DSPy Integration
@@ -1076,7 +1076,7 @@ Instead of hand-tuning prompts, define what you want the model to do using typed
 
 ```lua
 -- Configure the Language Model for DSPy
-LM("openai/gpt-4o")
+LM("openai/gpt-6-luna")
 
 -- Define a module with a typed signature
 summarizer = Module {
@@ -1375,7 +1375,7 @@ Tactus provides **comprehensive cost and performance tracking** for all LLM call
 
 ```
 💰 Cost researcher: $0.000375 (250 tokens, gpt-6-luna, 1.2s)
-💰 Cost summarizer: $0.000750 (500 tokens, gpt-4o, 2.1s)
+💰 Cost summarizer: $0.000750 (500 tokens, gpt-6-luna, 2.1s)
 
 ✓ Procedure completed: 2 iterations, 3 tools used
 
@@ -1537,7 +1537,7 @@ These frameworks are valuable if you're committed to a specific vendor's ecosyst
 - **Explicit Checkpoints**: Manual `checkpoint()` primitive for saving state at strategic points without suspending execution
 - **Imperative Lua DSL**: Define agent workflows with full programmatic control using a token-efficient, sandboxed language designed for AI manipulation
 - **Multi-Provider Support**: Use OpenAI and AWS Bedrock models in the same workflow
-- **Multi-Model Support**: Different agents can use different models (GPT-4o, Claude, etc.)
+- **Multi-Model Support**: Different agents can use different models (GPT-6 Luna, Claude, etc.)
 - **Human-in-the-Loop**: Built-in support for human approval, input, and review with automatic checkpointing
 - **Cost & Performance Tracking**: Granular tracking of costs, tokens, latency, retries, cache usage, and comprehensive metrics per agent and procedure
 - **BDD Testing**: First-class Gherkin specifications for testing agent behavior
@@ -1633,7 +1633,7 @@ Hello! I'll help you with that task.
 ✓ Agent researcher: Completed 1204ms
 → Tool done {"reason": "Task completed successfully"}
   Result: Done
-$ Cost researcher: $0.001267 (354 tokens, openai/gpt-4o, 1204ms)
+$ Cost researcher: $0.001267 (354 tokens, openai/gpt-6-luna, 1204ms)
 
 ✓ Procedure completed: 1 iterations, 1 tools used
 
@@ -1664,7 +1664,7 @@ Outputs:
 Agents:
   researcher:
     Provider: openai
-    Model: gpt-4o
+    Model: gpt-6-luna
     Tools: search, analyze, done
     Prompt: You are a research assistant...
 ```

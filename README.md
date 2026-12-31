@@ -33,7 +33,23 @@ A person who never wrote the procedure can add a second rule file when they run 
 pip install tactus
 ```
 
-Save this as `hello.tac`:
+**Step 1: run a procedure with no agent in it.** Save this as `nokey.tac`:
+
+```lua
+Procedure {
+  input = { name = field.string{default = "World"} },
+  output = { greeting = field.string{required = true} },
+  function(input)
+    return { greeting = "Hello, " .. input.name .. "!" }
+  end
+}
+```
+
+```bash
+tactus run nokey.tac --no-sandbox --param name=Ada
+```
+
+**Step 2: add an agent and test it with a mocked model.** Save this as `hello.tac`:
 
 ```lua
 local done = require("tactus.tools.done")
@@ -69,9 +85,13 @@ Feature: Greeting
 ```bash
 tactus validate hello.tac     # check the file
 tactus test hello.tac --mock  # run its specification; no model is called
+```
 
+**Step 3: run it with a real model.**
+
+```bash
 export OPENAI_API_KEY=your-key
-tactus run hello.tac --no-sandbox   # run with a real model on your machine
+tactus run hello.tac --no-sandbox
 ```
 
 `tactus run` uses a Docker container by default and stops if Docker is not available. `--no-sandbox` runs the procedure directly on your machine, where it can read your files and environment variables. Read [what each choice protects](docs/TRUST_MODEL.md) before you run a procedure you did not write. If something does not work, `tactus doctor` checks your install ([docs/DOCTOR.md](docs/DOCTOR.md)).

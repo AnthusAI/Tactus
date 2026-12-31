@@ -22,10 +22,17 @@
         "model": "claude-sonnet-5-5",
         "name": "board-true-up"
       }
+    },
+    {
+      "id": "bea1ed26-2e17-4c69-94aa-8f3e9d631ae5",
+      "author": "unknown",
+      "text": "Front-door PR 203: README has no gpt-4o; docs/OVERVIEW.md swept gpt-4o and gpt-4o-mini to gpt-6-luna (kept gpt-5 in the reasoning example). Code defaults are in PR 206. Other docs and examples not re-swept here.",
+      "created_at": "2026-12-31T21:36:21.762621Z",
+      "comment_type": "default"
     }
   ],
   "created_at": "2026-12-10T19:45:22.186746Z",
-  "updated_at": "2026-12-31T21:15:01.019860Z",
+  "updated_at": "2026-12-31T21:36:21.773930Z",
   "closed_at": null,
   "right_now_summary": null,
   "right_now_updated_at": null,
